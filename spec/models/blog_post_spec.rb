@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('script/agent_loop/ai_tells').to_s
+require Rails.root.join('script/agent_loop/voice').to_s
 
 RSpec.describe BlogPost do
   describe 'the posts in content/blog' do
@@ -15,8 +16,25 @@ RSpec.describe BlogPost do
     end
 
     it 'reads as Scott wrote it: none of the phrases that read as AI-written' do
-      tells = described_class.all.to_h { |post| [File.basename(post.path), AgentLoop::AiTells.found(post.body + post.summary)] }
+      titles = AgentLoop::AiTells.blog_titles(Rails.root)
+      tells = described_class.all.to_h do |post|
+        [File.basename(post.path), AgentLoop::AiTells.found(post.body + post.summary, titles: titles)]
+      end
       expect(tells.reject { |_, list| list.empty? }).to eq({})
+    end
+
+    it 'may link another post by a title the phrase check would refuse' do
+      titles = AgentLoop::AiTells.blog_titles(Rails.root)
+      title = titles.find { |t| t.include?('deep dive') }
+      link = "I wrote about it in [#{title}](/blog/agents-write-github-checks)."
+      expect(AgentLoop::AiTells.found(link)).not_to be_empty
+      expect(AgentLoop::AiTells.found(link, titles: titles)).to eq([])
+    end
+
+    it 'sounds like the posts Scott approved (work/announcements/voice_reference.yml)' do
+      voice = AgentLoop::Voice.new
+      off = described_class.all.to_h { |post| [File.basename(post.path), voice.problems(post.body)] }
+      expect(off.reject { |_, list| list.empty? }).to eq({})
     end
 
     it 'numbers each post once in the series' do
@@ -56,6 +74,19 @@ RSpec.describe BlogPost do
       expect(described_class.published(dir).map(&:slug)).to eq(%w[first same-day-later second newer older])
       expect { described_class.find_published!('draft', dir) }.to raise_error(ActiveRecord::RecordNotFound)
       expect(described_class.find_published!('older', dir).title).to eq('Older')
+    end
+
+    it 'sorts oldest first as the exact reverse, and by views with ties newest first' do
+      write('a.md', meta('old', '2026-12-01'), body)
+      write('b.md', meta('same-day-1', '2026-12-10').merge('position' => 1), body)
+      write('c.md', meta('same-day-2', '2026-12-10').merge('position' => 2), body)
+      write('d.md', meta('new', '2026-12-20'), body)
+      posts = described_class.published(dir)
+
+      expect(described_class.sorted(posts, 'newest').map(&:slug)).to eq(%w[new same-day-2 same-day-1 old])
+      expect(described_class.sorted(posts, 'oldest').map(&:slug)).to eq(%w[old same-day-1 same-day-2 new])
+      expect(described_class.sorted(posts, 'views', { 'old' => 9, 'same-day-1' => 3 }).map(&:slug))
+        .to eq(%w[old same-day-1 new same-day-2])
     end
 
     it 'reports a missing section, a bad slug, blank fields and misplaced or missing images' do

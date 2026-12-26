@@ -33,6 +33,56 @@ RSpec.describe 'Sentry initializer' do
     end
   end
 
+  # SENTRY_DSN and SENTRY_TRACES_SAMPLE_RATE are read once, when the
+  # initializer runs, so each case boots the app afresh (BootProbe,
+  # spec/support/boot_probe.rb). Two boots serve both examples. The DSN is a
+  # placeholder on the reserved .invalid domain, which nothing resolves, and the
+  # probe sends no event.
+  describe 'boot-time variables' do
+    placeholder_dsn = 'https://publickey@sentry.invalid/1'
+    probe = <<~RUBY
+      c = Sentry.configuration
+      { 'dsn_host' => c.dsn&.host, 'dsn_valid' => c.dsn&.valid?, 'sending_allowed' => c.sending_allowed?,
+        'traces_sample_rate' => c.traces_sample_rate, 'tracing_enabled' => c.tracing_enabled? }
+    RUBY
+    boots = {}
+
+    # Each boot is [probe result, everything the child printed].
+    define_method(:boot) do |env|
+      boots[env] ||= BootProbe.read_with_output(
+        rails_env: 'test', script: probe, env:,
+        unset: %w[SOLID_QUEUE_SHUTDOWN_TIMEOUT SENTRY_DSN SENTRY_TRACES_SAMPLE_RATE]
+      )
+    end
+
+    let(:without_dsn_boot) { boot('SENTRY_TRACES_SAMPLE_RATE' => 'abc') }
+    let(:with_dsn_boot) { boot('SENTRY_DSN' => placeholder_dsn, 'SENTRY_TRACES_SAMPLE_RATE' => '10') }
+    let(:without_dsn) { without_dsn_boot.first }
+    let(:with_dsn) { with_dsn_boot.first }
+    let(:without_dsn_output) { without_dsn_boot.last }
+    let(:with_dsn_output) { with_dsn_boot.last }
+
+    it 'SENTRY_DSN: absent leaves Sentry unable to send; present enables it' do
+      expect(without_dsn).to include('dsn_host' => nil, 'sending_allowed' => false, 'tracing_enabled' => false)
+      expect(with_dsn).to include('dsn_host' => 'sentry.invalid', 'dsn_valid' => true, 'sending_allowed' => true)
+    end
+
+    # "abc".to_f used to be 0.0 (no tracing), and 10 (meant as 10%?) was kept
+    # as 10.0, which sentry-ruby 7.3 treats as no sampler at all. Both now fall
+    # back to the 10% default with a boot warning naming only the variable;
+    # nothing is clamped (1.0 would trace every request and spend Sentry quota).
+    it 'SENTRY_TRACES_SAMPLE_RATE: a non-number or an out-of-range number falls back to 10%' do
+      expect(without_dsn).to include('traces_sample_rate' => 0.1)
+      expect(with_dsn).to include('traces_sample_rate' => 0.1, 'sending_allowed' => true, 'tracing_enabled' => true)
+
+      warning = '[boot] SENTRY_TRACES_SAMPLE_RATE is not a valid number in 0.0..1.0; using 0.1'
+      [without_dsn_output, with_dsn_output].each do |output|
+        # The one line naming the variable is the warning, which has no value in it.
+        expect(output.lines.grep(/SENTRY_TRACES_SAMPLE_RATE/).map(&:chomp)).to eq([warning])
+      end
+    end
+  end
+
   describe 'what the SDK may collect' do
     it 'keeps send_default_pii off' do
       expect(config.send_default_pii).to be(false)
@@ -95,6 +145,10 @@ RSpec.describe 'Sentry initializer' do
       end
     end
 
+    it 'keeps the redirect target out of redirect breadcrumbs' do
+      expect(items['redirect_to.action_controller']).to eq([:status])
+    end
+
     it 'keeps cache keys out of every cache and fragment breadcrumb' do
       cache_items = items.select { |name, _| name.start_with?('cache_') || name.include?('_fragment') }
 
@@ -132,11 +186,15 @@ RSpec.describe 'Sentry initializer' do
       expect(config.before_send_transaction).to be(config.before_send)
     end
 
-    it 'drops the Referer query string and returns the event itself' do
-      event = error_event('HTTP_REFERER' => 'https://www.example.com/discover?lat=27.95&lng=-82.45')
+    it 'removes the Referer and returns the event itself' do
+      event = error_event('HTTP_REFERER' => 'https://www.example.com/discover?lat=27.95&lng=-82.45',
+                          'HTTP_USER_AGENT' => 'SpecBrowser/1.0')
+      others = event.request.headers.except('Referer')
+      expect(event.request.headers).to have_key('Referer')
 
       expect(config.before_send.call(event, {})).to be(event)
-      expect(event.request.headers['Referer']).to eq('https://www.example.com/discover')
+      expect(event.request.headers).to eq(others)
+      expect(others).to include('User-Agent' => 'SpecBrowser/1.0')
     end
 
     it 'passes through an event with no Referer' do

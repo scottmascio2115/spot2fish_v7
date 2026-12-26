@@ -3,7 +3,7 @@
 //
 // Weighs what a deploy ships: the JavaScript bundles built exactly as
 // `NODE_ENV=production yarn build` builds them (esbuild.config.mjs, minified)
-// and the stylesheet as `yarn build:css` builds it, each gzipped at level 9,
+// and the stylesheets as `yarn build:css` builds them, each gzipped at level 9,
 // which is what the asset pipeline writes next to every file and what a
 // browser downloads. Nothing is written to disk.
 //
@@ -22,12 +22,21 @@ import { buildOptions } from "../esbuild.config.mjs"
 // Gzipped bytes. Sizes when set (2026-12): application.js 160.4 kB,
 // admin.js 96.5 kB, abraham.js 18.5 kB, application.css 19.8 kB.
 export const BUDGETS = {
-  "application.js": 165_000, // every page: Turbo, Stimulus, Material, Leaflet, flatpickr
+  // every page: Turbo, Stimulus, Material, Leaflet, flatpickr. +800 for S2F-202,
+  // which adds 1,455 B (waiting catches in the logbook, reasons, sign-out) after
+  // its markup moved to the page's HTML and its reasons became one module, on
+  // top of the 238 B of S2F-220 (light and moon card), merged first. +900 for
+  // S2F-203, which adds 907 B (the catch form keeps a simple catch) after it read
+  // the form with one FormData, shared the queue's helpers and left its markup,
+  // events and texts for the angler that never change to the page's HTML.
+  "application.js": 166_700,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,
   "application.css": 21_000,
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
+  "blog.css": 700,          // /blog only, likewise
+  "catch_share.css": 600,   // /c/<token> only, likewise
 }
 
 const gzipped = (bytes) => gzipSync(bytes, { level: 9 }).length
@@ -51,7 +60,7 @@ export async function measure() {
     const output = Object.entries(result.metafile.outputs).find(([path]) => basename(path) === name)?.[1]
     return { name, raw: file.contents.length, gzip: gzipped(file.contents), detail: heaviest(output) }
   })
-  for (const name of ["application", "agentic_flow"]) {
+  for (const name of ["application", "agentic_flow", "blog", "catch_share"]) {
     const css = sass.compile(`app/assets/stylesheets/${name}.scss`, { style: "compressed", loadPaths: ["node_modules"] }).css
     sizes.push({ name: `${name}.css`, raw: Buffer.byteLength(css), gzip: gzipped(Buffer.from(css)), detail: "" })
   }

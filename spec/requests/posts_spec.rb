@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'webmock/rspec/matchers'
 
 RSpec.describe 'Posts', type: :request do
+  include WebMock::API
+  include WebMock::Matchers
+
   let(:user) { create(:user) }
 
   describe 'POST /posts' do
@@ -55,10 +59,43 @@ RSpec.describe 'Posts', type: :request do
         expect(user.posts.last.link_provider).to eq('web')
       end
 
+      # S2F-180: an IPv4-compatible IPv6 answer (::/96) wraps the cloud
+      # metadata address; the post keeps its bare link card and nothing is fetched.
+      it 'never fetches a pasted link whose host resolves to an IPv4-compatible IPv6 address' do
+        WebMock.enable!
+        WebMock.disable_net_connect!
+        stub_request(:any, /.*/).to_return(status: 200, body: '<meta property="og:title" content="Metadata">')
+        allow(Resolv).to receive(:getaddresses).with('compat.example.test').and_return(['::169.254.169.254'])
+
+        perform_enqueued_jobs(only: UnfurlLinkJob) do
+          post posts_path, params: { post: { link_url: 'https://compat.example.test/latest/meta-data/' } }
+        end
+
+        expect(response).to redirect_to(feed_path)
+        saved = user.posts.last
+        expect(saved).to have_attributes(link_url: 'https://compat.example.test/latest/meta-data/',
+                                         link_provider: 'web', link_title: be_blank,
+                                         link_description: be_blank, link_image_url: be_blank)
+        expect(a_request(:any, /.*/)).not_to have_been_made
+      ensure
+        WebMock.allow_net_connect!
+        WebMock.reset!
+        WebMock.disable!
+      end
+
       it 'does not enqueue unfurling for a video link' do
         post posts_path, params: { post: { link_url: 'https://youtu.be/dQw4w9WgXcQ' } }
         expect(UnfurlLinkJob).not_to have_been_enqueued
         expect(user.posts.last.link_provider).to eq('youtube')
+      end
+
+      it 'does not enqueue unfurling for a shared-catch link' do
+        [create(:catch, :public), create(:catch, public: false)].each do |shared|
+          url = catch_share_url(CatchShare.token_for(shared))
+          post posts_path, params: { post: { link_url: url } }
+          expect(user.posts.last).to have_attributes(link_url: url, link_provider: 'web')
+        end
+        expect(UnfurlLinkJob).not_to have_been_enqueued
       end
 
       it 'enqueues photo moderation when a post is created with a photo', :photo_moderation do
@@ -84,6 +121,15 @@ RSpec.describe 'Posts', type: :request do
       expect(response.body).to include('<iframe')
     end
 
+    it "embeds a Vimeo link with Vimeo's tracking turned off" do
+      vimeo_post = create(:post, user: user, body: 'Watch this', link_url: 'https://vimeo.com/123456789')
+      get feed_path
+
+      frames = response.parsed_body.css('.m3-post-card__embed iframe').pluck('src')
+      expect(frames).to eq(['https://player.vimeo.com/video/123456789?dnt=1'])
+      expect(vimeo_post.reload.link_url).to eq('https://vimeo.com/123456789')
+    end
+
     it 'renders a blog post as a link card, not an iframe' do
       create(:post, user: user, body: 'Read this', link_url: 'https://example.com/post',
                     link_title: 'A Great Read')
@@ -103,6 +149,72 @@ RSpec.describe 'Posts', type: :request do
       create(:post, user: user, body: 'Read this', link_url: 'https://example.com/post',
                     link_title: 'A Great Read')
       get feed_path
+      expect(response.body).not_to include('turbo-cable-stream-source')
+    end
+  end
+
+  # S2F-167: such a post keeps no copy of the catch, so its card says nothing
+  # about it and never waits for a preview.
+  describe 'a shared-catch link' do
+    let(:shared) do
+      create(:catch, :public, user: create(:user, display_name: 'Dan Share'), fish: create(:fish, name: 'Walleye'))
+    end
+    let(:url) { catch_share_url(CatchShare.token_for(shared)) }
+    let(:card) { response.parsed_body.at_css('.m3-post-card__link-card') }
+
+    before do
+      sign_in user
+      create(:post, user: user, body: 'Look at this', link_url: url)
+    end
+
+    it 'shows a plain card for a shared-catch link' do
+      # Off or on, the link's flag changes nothing here: the card is a guard.
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:catch_share_link, anything).and_return(false)
+      get feed_path
+
+      expect(card.name).to eq('a')
+      expect(card['href']).to eq(url)
+      expect(card['target']).to eq('_blank')
+      expect(card['rel']).to eq('noopener noreferrer nofollow')
+      expect(card.at_css('.m3-post-card__link-title').text).to eq('A catch shared on Spot2fish')
+      expect(card.css('img, .m3-post-card__link-desc')).to be_empty
+      expect(response.body).not_to include('Loading preview')
+      expect(response.body).not_to include('Walleye')
+      expect(response.body).not_to include('Dan Share')
+
+      before = card.to_html
+      shared.update!(public: false)
+      get feed_path
+      expect(response.parsed_body.at_css('.m3-post-card__link-card').to_html).to eq(before)
+    end
+
+    it "shows the same plain card for the address of the catch's photo, and never fetches it" do
+      post posts_path, params: { post: { body: 'Just the photo', link_url: "#{url}/photo" } }
+      expect(UnfurlLinkJob).not_to have_been_enqueued
+      get post_path(user.posts.last)
+
+      expect(card['href']).to eq("#{url}/photo")
+      expect(card.at_css('.m3-post-card__link-title').text).to eq('A catch shared on Spot2fish')
+      expect(response.body).not_to include('Loading preview')
+      expect(response.body).not_to include('turbo-cable-stream-source')
+    end
+
+    it 'never prints preview text a post already holds' do
+      user.posts.last.update!(link_title: '24 in walleye', link_description: 'Caught in Duluth',
+                              link_image_url: 'https://example.com/fish.jpg')
+      get feed_path
+
+      expect(card.at_css('.m3-post-card__link-title').text).to eq('A catch shared on Spot2fish')
+      expect(response.body).not_to include('24 in walleye')
+      expect(response.body).not_to include('Caught in Duluth')
+      expect(response.body).not_to include('fish.jpg')
+    end
+
+    it 'does not subscribe a shared-catch link to preview updates' do
+      get feed_path
+
+      expect(card).to be_present
       expect(response.body).not_to include('turbo-cable-stream-source')
     end
   end

@@ -34,6 +34,29 @@ RSpec.describe 'Spots', type: :request do
         expect(response.body).not_to include('Someone Elses Spot')
       end
 
+      # Runtime env (S2F-125, S2F-139): the web layout builds the Maps script
+      # tag from ENV['GOOGLE_KEY'], else the :GOOGLE_KEY credential. A blank or
+      # whitespace-only variable counts as unset.
+      it 'puts GOOGLE_KEY (else the credential, also when blank) into the Maps script tag' do
+        create(:spot, users: [user], name: 'Maps Key Lake')
+        allow(ENV).to receive(:[]).and_call_original
+        allow(Rails.application.credentials).to receive(:dig).and_call_original
+        allow(Rails.application.credentials).to receive(:dig).with(:GOOGLE_KEY).and_return('test-credential-maps-key')
+        maps_src = lambda do |value|
+          allow(ENV).to receive(:[]).with('GOOGLE_KEY').and_return(value)
+          get spots_path
+          expect(response).to have_http_status(:ok)
+          tags = response.parsed_body.css('script[src*="maps.googleapis.com"]')
+          expect(tags.size).to eq(1)
+          tags.first['src']
+        end
+
+        expect(maps_src.call('test-maps-key')).to include('key=test-maps-key&')
+        expect(maps_src.call(nil)).to include('key=test-credential-maps-key&')
+        expect(maps_src.call('')).to include('key=test-credential-maps-key&')
+        expect(maps_src.call('  ')).to include('key=test-credential-maps-key&')
+      end
+
       it 'filters by name and sorts via params' do
         create(:spot, users: [user], name: 'Bass Cove')
         create(:spot, users: [user], name: 'Trout Run')
@@ -268,6 +291,36 @@ RSpec.describe 'Spots', type: :request do
         expect(coords).to include(exact)
         expect(seen_at(owner)).to be_nil
       end
+
+      # "Light and moon" (S2F-221): kept per angler and spot, on user_spots.
+      describe 'recording who was shown the Light and moon card' do
+        def showings(spot) = UserSpot.where(spot: spot).pluck(:user_id, :light_times_seen_at)
+
+        def card = response.parsed_body.at_css('#light_times')
+
+        it 'records the owner who opened the page, not their co-owner' do
+          spot = make_spot
+          spot.users << user
+          sign_in owner
+
+          get spot_path(spot)
+
+          expect(response).to have_http_status(:ok)
+          expect(card).to be_present
+          expect(showings(spot)).to contain_exactly([owner.id, now], [user.id, nil])
+        end
+
+        it 'records nobody when a non-owner is shown the card on a public spot' do
+          spot = make_spot(:public)
+
+          get spot_path(spot)
+
+          expect(response).to have_http_status(:ok)
+          expect(card).to be_present
+          expect(response.body).not_to include(exact)
+          expect(showings(spot)).to eq([[owner.id, nil]])
+        end
+      end
     end
 
     describe 'GET /spots/new' do
@@ -299,6 +352,30 @@ RSpec.describe 'Spots', type: :request do
     end
 
     describe 'GET /spots/:id/edit' do
+      # S2F-210 (delete_confirm): the spot's Delete link asks first; with the flag off it is as before.
+      describe 'the Delete spot link' do
+        let(:spot) { create(:spot, users: [user], name: 'Doomed Pond') }
+        let(:delete_link) { response.parsed_body.at_css(%(a[href="#{spot_path(spot)}"][data-turbo-method="delete"])) }
+
+        it 'asks "Delete this spot?" before deleting with delete_confirm on' do
+          get edit_spot_path(spot)
+
+          expect(delete_link.text).to include('Delete Doomed Pond Fishing Spot')
+          expect(delete_link['data-turbo-confirm']).to eq("Delete this spot? This can't be undone.")
+        end
+
+        it 'renders without a confirm, as before, with delete_confirm off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:delete_confirm, anything).and_return(false)
+
+          get edit_spot_path(spot)
+
+          expect(delete_link.text).to include('Delete Doomed Pond Fishing Spot')
+          expect(delete_link.attributes.keys)
+            .to contain_exactly('href', 'class', 'data-method', 'data-turbo-method', 'rel')
+        end
+      end
+
       it 'checks only the catches already pinned to the spot' do
         spot = create(:spot, users: [user])
         pinned = create(:catch, user: user, spot: spot)
@@ -635,6 +712,28 @@ RSpec.describe 'Spots', type: :request do
       it 'destroys the spot' do
         spot = create(:spot, users: [user])
         expect { delete spot_path(spot) }.to change(Spot, :count).by(-1)
+      end
+    end
+
+    # Owner CRUD goes through set_spot (current_user.spots), unlike show's
+    # viewability guard: another angler's spot, even a public one they can
+    # view, answers as not found to edit, update and destroy.
+    describe "another angler's public spot" do
+      let!(:theirs) { create(:spot, :public, users: [create(:user)], name: 'Their Reef', text: 'kept') }
+
+      it 'can be viewed but not edited, updated or destroyed' do
+        get spot_path(theirs)
+        expect(response).to have_http_status(:ok)
+
+        get edit_spot_path(theirs)
+        expect(flash[:alert]).to eq('Record not found')
+
+        patch spot_path(theirs), params: { spot: { name: 'Mine Now', text: 'taken' } }
+        expect(flash[:alert]).to eq('Record not found')
+        expect(theirs.reload).to have_attributes(name: 'Their Reef', text: 'kept')
+
+        expect { delete spot_path(theirs) }.not_to change(Spot, :count)
+        expect(flash[:alert]).to eq('Record not found')
       end
     end
 

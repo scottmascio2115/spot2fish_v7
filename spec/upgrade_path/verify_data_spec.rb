@@ -53,11 +53,16 @@ RSpec.describe UpgradePath::DataCheck do
     add_column(migrated, 'users', 'spot_patterns_seen_at', nil)
     add_column(migrated, 'users', 'trip_forecast_seen_at', nil)
     add_column(migrated, 'users', 'signup_source', nil)
+    add_column(migrated, 'users', 'share_recheck_done_at', nil)
     add_column(migrated, 'trips', 'creator_id', nil)
     add_column(migrated, 'catches', 'trophy_revoked_at', nil)
     add_column(migrated, 'catches', 'logged_via', nil)
+    add_column(migrated, 'catches', 'client_uuid', nil)
+    add_column(migrated, 'catches', 'sent_late', false)
     add_column(migrated, 'spots', 'want_to_try', false)
+    add_column(migrated, 'user_spots', 'light_times_seen_at', nil)
     migrated['solid_queue_jobs'] = table(%w[id], [])
+    migrated['deleted_catch_uuids'] = table(%w[id user_id client_uuid deleted_at], [])
     migrated
   end
 
@@ -140,6 +145,7 @@ RSpec.describe UpgradePath::DataCheck do
 
   it 'fails when the newest duplicate is kept instead of the first' do
     after['user_spots'] = table(%w[id spot_id user_id], [[2, 1, 1], [3, 2, 1]])
+    add_column(after, 'user_spots', 'light_times_seen_at', nil)
 
     expect(failures).to contain_exactly(a_string_matching(/\Auser_spots: 1 expected row\(s\) missing or changed, 1 /))
   end
@@ -317,6 +323,12 @@ RSpec.describe UpgradePath::DataCheck do
     after['solid_queue_jobs'] = table(%w[id], [[1]])
 
     expect(failures).to contain_exactly('solid_queue_jobs: a new table is not empty after the migrations')
+  end
+
+  it 'fails when the remembered catch uuids do not start out empty (S2F-205)' do
+    after['deleted_catch_uuids']['rows'] << { 'id' => 1 }
+
+    expect(failures).to contain_exactly('deleted_catch_uuids: a new table is not empty after the migrations')
   end
 
   describe '#unchanged' do

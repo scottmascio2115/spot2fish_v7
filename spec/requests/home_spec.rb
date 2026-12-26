@@ -48,6 +48,13 @@ RSpec.describe 'Home', type: :request do
       expect(response.body).to include(public_spots_map_path)
     end
 
+    it "embeds the demo video from YouTube's no-cookie address" do
+      get root_path
+
+      frames = response.parsed_body.css('iframe').pluck('src')
+      expect(frames).to eq(['https://www.youtube-nocookie.com/embed/VKieO1LZz6w?autoplay=0'])
+    end
+
     it 'remembers a known ref for the sign-up that may follow, without changing the page' do
       get root_path(ref: 'catch_share')
 
@@ -68,6 +75,24 @@ RSpec.describe 'Home', type: :request do
       get root_path
 
       expect(session[:signup_ref]).to eq('catch_share')
+    end
+
+    # Runtime env (S2F-125): layouts/_meta reads ENV['GOOGLE_SITE_VERIFICATION'].
+    it 'renders the google-site-verification meta tag only when GOOGLE_SITE_VERIFICATION is set' do
+      allow(ENV).to receive(:[]).and_call_original
+      verification_tags = lambda do |value|
+        allow(ENV).to receive(:[]).with('GOOGLE_SITE_VERIFICATION').and_return(value)
+        get root_path
+        expect(response).to have_http_status(:ok)
+        response.parsed_body.css('meta[name="google-site-verification"]')
+      end
+
+      set = verification_tags.call('test-verification-token')
+      expect(set.size).to eq(1)
+      expect(set.first['content']).to eq('test-verification-token')
+
+      expect(verification_tags.call(nil)).to be_empty
+      expect(verification_tags.call('')).to be_empty
     end
   end
 

@@ -78,6 +78,13 @@ test.describe('every public page, as a guest', () => {
     });
   }
 
+  // S2F-171. Reads the frame's address only: YouTube does not have to answer.
+  test('the landing page embeds its video from the no-cookie address', async ({ page }) => {
+    await expectPage(page, '/', (p) => p.locator('form[action="/users"]'));
+    await expect(page.getByTitle('Spot2Fish demo video')).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    await expect(page.locator('iframe[src*="//www.youtube.com"]')).toHaveCount(0);
+  });
+
   // Pages whose address depends on the data: reached by the links a visitor
   // (or a crawler) follows from the directory and the species index.
   test('a state hub, a city hub and a spot page render from the directory links', async ({ page }) => {
@@ -111,6 +118,66 @@ test.describe('every public page, as a guest', () => {
     expect(href, 'the blog index links to at least one post').toBeTruthy();
     await expectPage(page, href!, (p) => p.locator('article.blog-post h1'));
     await expect(page.getByRole('heading', { level: 2, name: 'Technical lesson learned' })).toBeVisible();
+  });
+
+  // The blog's styles are a stylesheet of its own. A Turbo visit brings it in
+  // and takes it out again without reloading the page.
+  test('the blog brings its own stylesheet and drops it on the way out', async ({ page }) => {
+    const sheet = page.locator('link[rel="stylesheet"][href*="/blog-"]');
+    const sameDocument = page.locator('html[data-same-document="yes"]');
+    await page.goto('/faq');
+    await expect(sheet).toHaveCount(0);
+    await page.waitForFunction(() =>
+      (window as unknown as { Turbo?: { session?: { started?: boolean } } }).Turbo?.session?.started === true);
+    await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+
+    await page.locator('footer').getByRole('link', { name: 'Engineering Blog', exact: true }).click();
+    await expect(h1(/engineering blog/i)(page)).toBeVisible();
+    await expect(sheet).toHaveCount(1);
+    await expect(page.locator('.blog-list')).toHaveCSS('list-style-type', 'none');
+
+    await page.locator('.blog-list__title a').first().click();
+    await expect(page.locator('article.blog-post h1')).toBeVisible();
+    await expect(sheet).toHaveCount(1);
+    await expect(page.locator('.blog-post__footer')).toHaveCSS('border-top-style', 'solid');
+
+    await page.locator('footer.m3-public-footer').getByRole('link', { name: 'FAQ', exact: true }).click();
+    await expect(page).toHaveURL(/\/faq$/);
+    await expect(sheet).toHaveCount(0);
+
+    // Back restores the post with its styles.
+    await page.goBack();
+    await expect(page.locator('.blog-post__footer')).toHaveCSS('border-top-style', 'solid');
+    await expect(sameDocument, 'every step was a Turbo visit').toHaveCount(1);
+  });
+
+  test('the blog index sorts by oldest, most viewed and newest', async ({ page }) => {
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const titles = () => page.locator('.blog-list__title').allTextContents();
+    const newest = await titles();
+    const sort = page.getByRole('navigation', { name: 'Sort posts' });
+
+    await sort.getByRole('link', { name: 'Oldest' }).click();
+    await expect(sort.locator('[aria-current]')).toHaveText('Oldest');
+    expect(await titles()).toEqual([...newest].reverse());
+
+    await sort.getByRole('link', { name: 'Most viewed' }).click();
+    await expect(sort.locator('[aria-current]')).toHaveText('Most viewed');
+    expect((await titles()).sort()).toEqual([...newest].sort());
+
+    await sort.getByRole('link', { name: 'Newest' }).click();
+    await expect(sort.locator('[aria-current]')).toHaveText('Newest');
+    await expect(page).toHaveURL(/\/blog$/);
+    expect(await titles()).toEqual(newest);
+  });
+
+  test('the blog sort control fits a phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const sort = page.getByRole('navigation', { name: 'Sort posts' });
+    for (const name of ['Newest', 'Oldest', 'Most viewed']) {
+      await expect(sort.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test('a species page renders from the species index', async ({ page }) => {
@@ -224,9 +291,110 @@ test.describe('every public page, as a guest', () => {
     await expect(heading(/this unsubscribe link isn.t valid/i)(page)).toBeVisible();
   });
 
+  // S2F-160. A shared catch link that does not work answers one 404 page that
+  // says nothing about why, and crawlers and caches are told to forget it.
+  test('a shared-catch link that is not valid is a 404 page', async ({ page }) => {
+    const response = await page.goto('/c/not-a-valid-link');
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()['x-robots-tag']).toBe('noindex, noarchive');
+    expect(response?.headers()['cache-control']).toContain('no-store');
+    expect(response?.headers()['referrer-policy']).toBe('strict-origin');
+    await expect(h1(/couldn.t find that page/i)(page)).toBeVisible();
+    await expect(page.locator('script[src*="googletagmanager"], script[src*="plausible"]')).toHaveCount(0);
+  });
+
+  // S2F-161. The photo behind such a link: an empty 404, with the same headers.
+  test('the photo of a shared-catch link that is not valid is an empty 404', async ({ request }) => {
+    const response = await request.get('/c/not-a-valid-link/photo');
+    expect(response.status()).toBe(404);
+    expect(response.headers()['x-robots-tag']).toBe('noindex, noarchive');
+    expect(response.headers()['cache-control']).toContain('no-store');
+    expect(response.headers()['referrer-policy']).toBe('strict-origin');
+    expect(await response.text()).toBe('');
+  });
+
   test('an address that does not exist is a 404, not an error', async ({ request }) => {
     expect((await request.get('/fishing-spots/no-such-spot-e2e')).status()).toBe(404);
     expect((await request.get('/fish/no-such-fish-e2e')).status()).toBe(404);
+  });
+});
+
+// S2F-170. The privacy policy says analytics is not loaded for a browser that
+// sends Do Not Track or Global Privacy Control. CI renders no analytics tag, so
+// there the first test can only pass: it proves the rule on the live site, in
+// the post-deploy gate. The tags themselves are in
+// spec/requests/analytics_signal_spec.rb.
+const ANALYTICS_HOSTS = /(^|\.)(googletagmanager\.com|google-analytics\.com|plausible\.io)$/;
+
+async function expectNoAnalytics(page: Page, header: string, paths: string[]): Promise<void> {
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    const { hostname } = new URL(request.url());
+    if (ANALYTICS_HOSTS.test(hostname)) requested.push(`${hostname} from ${page.url()}`);
+  });
+  await page.setExtraHTTPHeaders({ [header]: '1' });
+
+  for (const path of paths) {
+    await page.goto(path);
+    // The server saw the signal: without this the empty list means nothing.
+    await expect(page.locator('meta[name="privacy-signal"]'), path).toHaveAttribute('content', 'on');
+    expect(await page.evaluate(() => 'gtag' in window || 'plausible' in window), path).toBe(false);
+  }
+  expect(requested).toEqual([]);
+}
+
+for (const header of ['DNT', 'Sec-GPC']) {
+  test(`a browser that asks not to be tracked requests no analytics (${header}, signed in)`, async ({ page }) => {
+    await expectNoAnalytics(page, header, ['/trips', '/faq']);
+  });
+}
+
+test.describe('the privacy signals, as a guest', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  for (const header of ['DNT', 'Sec-GPC']) {
+    test(`a browser that asks not to be tracked requests no analytics (${header}, guest)`, async ({ page }) => {
+      await expectNoAnalytics(page, header, ['/', '/faq', '/fishing-spots/no-such-spot-e2e', '/users/sign_in']);
+    });
+  }
+
+  test('switching the privacy signal on reloads the next page once', async ({ page }) => {
+    // A page shows before its deferred bundle runs, and a link followed before
+    // Turbo has started is an ordinary page load: mark only once it has (S2F-174).
+    const mark = async () => {
+      await page.waitForFunction(() =>
+        (window as unknown as { Turbo?: { session?: { started?: boolean } } }).Turbo?.session?.started === true);
+      await page.evaluate(() => { document.documentElement.dataset.sameDocument = 'yes'; });
+    };
+    const marked = page.locator('html[data-same-document="yes"]');
+    const follow = async (name: string, path: string, landmark: Landmark) => {
+      await page.locator('footer').getByRole('link', { name, exact: true }).click();
+      await expect(page).toHaveURL(path);
+      await expect(landmark(page)).toBeVisible();
+    };
+
+    await page.goto('/faq');
+    await mark();
+    // Control: with nothing changed, a link is a Turbo visit in the same document.
+    await follow('Engineering Blog', '/blog', h1(/engineering blog/i));
+    await expect(marked).toHaveCount(1);
+
+    // The bundle arrives late for the reloaded page, as it can on the live site.
+    await page.route(/\/assets\/application-[^/]*\.js$/, async (route) => {
+      // sleep-ok: late scripts are the condition under test
+      await new Promise((resolve) => { setTimeout(resolve, 1000); });
+      await route.fallback();
+    });
+    await page.setExtraHTTPHeaders({ DNT: '1' });
+    await follow('Fishing Spot Finder', '/fishing-spot-finder', h1(/fishing spot finder/i));
+    await expect(marked).toHaveCount(0);
+
+    await mark();
+    // The landing page has another layout: still an ordinary visit.
+    await page.locator('header').getByRole('link', { name: 'Get started', exact: true }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('form[action="/users"]')).toBeVisible();
+    await expect(marked).toHaveCount(1);
   });
 });
 

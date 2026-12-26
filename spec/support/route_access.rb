@@ -22,6 +22,7 @@ module RouteAccess
     'marketing#fishing_spot_finder' => 'SEO landing page',
     'marketing#faq' => 'SEO page',
     'agentic_flows#show' => 'public engineering page',
+    'agentic_flows#view' => 'its view-count beacon, same rules as blog#view',
     'blog#index' => 'public engineering blog',
     'blog#show' => 'one engineering blog post (Markdown from content/blog)',
     'blog#view' => 'blog view-count beacon from signed-out readers: adds one deduplicated daily count, ' \
@@ -39,6 +40,13 @@ module RouteAccess
     'fish#index' => 'species catalog',
     'fish#show' => 'one species',
     'sitemap#index' => 'sitemap for crawlers',
+
+    # Not crawlable: the signed token in the path is the credential, and every
+    # rule is checked again on each request (CatchShare).
+    'catch_shares#show' => 'one public catch behind a link its angler sent: species, size, date, name, ' \
+                           'city and state; no spot details, throttled per IP',
+    'catch_shares#photo' => 'the photo of that catch, asked the same rules: only once screened safe, as a JPEG ' \
+                            'with no metadata, throttled with the page',
 
     # Skipper lets guests try a few prompts; AiController's guest, per-user and
     # global caps and Turnstile guard the cost.
@@ -113,9 +121,9 @@ module RouteAccess
   }.freeze
 
   # Actions outside the admin/ namespace that only an admin may run.
-  ADMIN_ONLY_OUTSIDE_NAMESPACE = {
-    'application#sentry_test' => 'raises on purpose so an admin can confirm errors reach Sentry'
-  }.freeze
+  # Empty: the Sentry test endpoint moved to Admin::SentryTestsController
+  # (S2F-184). Kept so a future exception has a home.
+  ADMIN_ONLY_OUTSIDE_NAMESPACE = {}.freeze
 
   class << self
     def public?(key)

@@ -2,6 +2,9 @@
 <html lang="en">
   <head>
     <%= render "layouts/meta" %>
+    <%# Whose waiting catches this page may send (S2F-201). Never in _meta, which
+        is also on public, shared-cacheable pages. %>
+    <%= tag.meta name: 'angler-id', content: current_user.id if user_signed_in? %>
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%# Onboarding-tour runtime (Shepherd + Abraham globals). Loaded without defer so
@@ -14,7 +17,7 @@
     <%= javascript_include_tag "abraham" %>
     <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
     <% if google_maps_needed? %>
-      <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'] || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
+      <script async src="https://maps.googleapis.com/maps/api/js?key=<%= ENV['GOOGLE_KEY'].presence || Rails.application.credentials.dig(:GOOGLE_KEY) %>&libraries=places&loading=async&callback=initMap"></script>
     <% end %>
     <% if turnstile_configured? %>
       <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>

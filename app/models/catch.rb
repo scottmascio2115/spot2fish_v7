@@ -44,6 +44,11 @@ class Catch < ApplicationRecord
   validates :logged_via, inclusion: { in: LOGGED_VIA }, allow_nil: true
 
   after_destroy :reevaluate_trophies
+  # A phone may send a deleted catch again: its UUID is remembered in the same
+  # transaction, so it stays deleted (S2F-205). Not when the account is being
+  # deleted: User is the only model that destroys catches through an
+  # association, and nothing of that angler's is kept.
+  after_destroy :remember_client_uuid, if: -> { client_uuid && !destroyed_by_association }
   # A catch competes for its species' length/weight trophies, so re-award on
   # every change. We hook `after_save`/`after_destroy` (not after_commit) so the
   # award runs in the same transaction as the catch — and because `has_one_attached`
@@ -79,6 +84,8 @@ class Catch < ApplicationRecord
   end
 
   private
+
+  def remember_client_uuid = ClientCatch.remember_deleted(user_id, client_uuid)
 
   # Re-award the current species, plus the previous one if the catch was moved to
   # a different species (so the old species doesn't keep a stale trophy).

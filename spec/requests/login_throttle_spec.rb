@@ -30,6 +30,7 @@ RSpec.describe 'Login rate limiting', type: :request do
     post user_session_path, params: login_params(email: 'rate-final@example.com')
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('logins/ip')
     expect(response.body).to include('Skipper needs a breather')
   end
 
@@ -46,6 +47,7 @@ RSpec.describe 'Login rate limiting', type: :request do
          headers: { 'REMOTE_ADDR' => '10.0.0.99' }
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('logins/email')
   end
 
   # Rails routes a format suffix or trailing slash to the same action, so they
@@ -60,6 +62,7 @@ RSpec.describe 'Login rate limiting', type: :request do
       post "#{user_session_path}#{suffix}", params: login_params(email: 'rate-final@example.com')
 
       expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq('logins/ip')
     end
   end
 
@@ -76,5 +79,6 @@ RSpec.describe 'Login rate limiting', type: :request do
          headers: { 'REMOTE_ADDR' => '10.0.0.99' }
 
     expect(response).to have_http_status(:too_many_requests)
+    expect(request.env['rack.attack.matched']).to eq('logins/email')
   end
 end

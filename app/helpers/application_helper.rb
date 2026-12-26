@@ -29,11 +29,13 @@ module ApplicationHelper
   # The persistent "Mark Spot" FAB (one-tap GPS spot create) follows the
   # signed-in angler to every page except forms and Skipper chat (its composer
   # owns the bottom edge). Suspended posters can't create spots at all
-  # (SpotsController#block_suspended_poster), so they never see it.
+  # (SpotsController#block_suspended_poster), so they never see it. A page can
+  # leave it out with `content_for :no_mark_spot_fab, 'true'` (the bite page,
+  # where it would lie over the species buttons).
   def show_mark_spot_fab?
     return false unless user_signed_in?
     return false if current_user.posting_suspended?
-    return false if controller_path == 'ai'
+    return false if controller_path == 'ai' || content_for?(:no_mark_spot_fab)
 
     MARK_SPOT_FAB_HIDDEN_ACTIONS.exclude?(action_name)
   end

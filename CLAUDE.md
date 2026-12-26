@@ -26,7 +26,7 @@ bin/rspec          # Ruby tests; --only-failures re-runs what failed last time
 yarn test          # JS tests (Vitest); yarn test:e2e for Playwright
 bin/e2e            # Playwright as CI runs it (fresh e2e DB + seed + Puma + stubs); bin/e2e e2e/pages.spec.ts -g <name>
 bin/rubocop        # Ruby lint, including the house cops (lib/rubocop/cop/spot2fish)
-bin/lint           # ERB lint, ESLint, tsc over e2e/, migration guard (also in .github/workflows/lint.yml)
+bin/lint           # ERB lint, ESLint, tsc over e2e/, migration guard, voice check (also in .github/workflows/lint.yml)
 ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)
 bin/ci-upgrade-path  # deployed schema + dirty data -> Procfile release -> verify schema, rows, SQL safety, pages (CI: upgrade-path.yml; scratch DB named *upgrade*; bump DEPLOYED_SHA in it after each prod deploy)
 ruby script/ci/workflow_policy.rb  # house rules for .github/workflows (with actionlint + zizmor: workflow-lint.yml)
@@ -38,6 +38,7 @@ bin/release-watch check|current|released <sha>|watch <sha>|slot|rollback <v>|fla
 bin/agent-scenarios due|prepare|grade|clean  # real agents on planted problems, only after a prompt changes (agent-scenarios skill)
 bin/catch-up-check --old-base A --old-head B --new-main C --new-head D  # is a card's catch-up merge clean (docs/agent_workflow.md step 7)
 bin/linkedin-post status|check <draft>|publish <draft> --scott-approved  # Scott's weekly LinkedIn post (linkedin-weekly skill): posts only on his "post it"; never run by the feature loop
+bin/voice-check [file]  # does a blog or LinkedIn post sound like the ones Scott approved (work/announcements/voice.md); in bin/lint, lint.yml and bin/linkedin-post
 bin/flag status|advance <name> --approved-by will-it-break,good-for-anglers|back <name>|cleanup  # feature-flag rollout, one stage at a time, then removal of retired or killed flags (flag-rollout skill, docs/feature_flags.yml)
 bin/post-deploy-check <https-url> [sha]  # post-deploy gate: curl checks of a live release (run by smoke.yml, then Playwright)
 bin/rails db:seed  # seed dev data: idempotent + deterministic; QA fixture users in the run-app skill (password "password")

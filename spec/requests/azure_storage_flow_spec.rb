@@ -105,9 +105,8 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(served.body.b).to eq(png)
     end
 
-    # Analysed the way production analyses it: production.rb sets
-    # `variant_processor = :mini_magick`, whose analyzer records the size; the
-    # test environment's default (:vips, gem not bundled) records none.
+    # Analysed the way production analyses it: both environments set
+    # `variant_processor = :mini_magick`, whose analyzer records the size.
     it 'is analysed from storage by the background job (a ranged and a full read)' do
       original = ActiveStorage.variant_processor
       ActiveStorage.variant_processor = :mini_magick
@@ -160,7 +159,7 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
 
       # test-off: a developer machine may have an ImageMagick without HEIC |
       # tracking: storage-azurite.yml installs one and sets AZURITE_REQUIRED, which turns this skip into a failure
-      skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending
+      skip 'needs ImageMagick with HEIC support' # rubocop:disable RSpec/Pending -- test-off skip tracked above; AZURITE_REQUIRED turns it into a failure in CI
     end
 
     def expect_jpeg(served)
@@ -218,6 +217,31 @@ RSpec.describe 'Uploads with the Azure storage service active', :azurite, type: 
       expect(sent.b).to start_with("\xFF\xD8\xFF".b)
       expect(PhotoScreening.find_by(blob_id: photo_post.photo.blob.id).status).to eq('safe')
       expect(Sentry).not_to have_received(:capture_exception)
+    end
+
+    # An iPhone photo, stored by an old release with its position still in it.
+    it 'is served on a shared catch page as a JPEG with no metadata, and no trace of the storage' do
+      shared_catch = create(:catch, :public, user: user, spot: nil)
+      blob = attach_screened_photo(shared_catch, bytes: file_fixture('gps.heic').binread, filename: 'IMG_0001.HEIC')
+      expect(PhotoMetadata.exif(service.download(blob.key))[:gps_entries]).to be > 0
+      photo_path = catch_share_photo_path(CatchShare.token_for(shared_catch))
+
+      get photo_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq('image/jpeg')
+      expect(TestImages.jpeg?(response.body)).to be(true)
+      expect(response.body).not_to match(/exif|gps/in)
+      expect(response.headers.to_h.to_s).not_to include(blob.key, 'IMG_0001', service.container)
+
+      # A lost rendition is made again; a lost original is a 404.
+      service.delete(blob.variant_records.sole.image.blob.key)
+      get photo_path
+      expect(TestImages.jpeg?(response.body)).to be(true)
+      service.delete(blob.variant_records.sole.image.blob.key)
+      service.delete(blob.key)
+      get photo_path
+      expect(response).to have_http_status(:not_found)
     end
 
     it 'still renders for a HEIC file that was already in the container before the adapter changed' do

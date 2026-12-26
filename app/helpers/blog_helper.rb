@@ -7,6 +7,17 @@ module BlogHelper
   MARKDOWN_EXTENSIONS = { fenced_code_blocks: true, tables: true, autolink: true,
                           no_intra_emphasis: true, strikethrough: true }.freeze
 
+  SORT_LABELS = { 'newest' => 'Newest', 'oldest' => 'Oldest', 'views' => 'Most viewed' }.freeze
+
+  # One segment of the /blog sort control. The default order links to plain
+  # /blog, so there is one address for it.
+  def blog_sort_link(sort, current)
+    active = sort == current
+    link_to SORT_LABELS.fetch(sort), blog_path(sort: (sort unless sort == BlogPost::DEFAULT_SORT)),
+            class: ['m3-segmented__segment', { 'm3-segmented__segment--active': active }],
+            aria: { current: ('true' if active) }
+  end
+
   def blog_markdown(text)
     renderer = Redcarpet::Render::HTML.new(filter_html: true, with_toc_data: true, link_attributes: { rel: 'noopener' })
     html = Redcarpet::Markdown.new(renderer, MARKDOWN_EXTENSIONS).render(text.to_s)
@@ -14,7 +25,7 @@ module BlogHelper
                    attributes: %w[href src alt title id rel])
   end
 
-  # "1,234 views" for a post past BlogPageView::PUBLIC_THRESHOLD, else nil.
+  # "1,234 views" for a post or /agentic-flow past BlogPageView::PUBLIC_THRESHOLD, else nil.
   def blog_view_count(total)
     count = BlogPageView.public_count(total)
     count && "#{number_with_delimiter(count)} views"

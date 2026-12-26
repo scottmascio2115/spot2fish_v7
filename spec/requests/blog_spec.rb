@@ -34,11 +34,69 @@ RSpec.describe 'Engineering blog' do
     expect(html).not_to include('<script', 'javascript:')
   end
 
+  # Tracked "dynamic", not "reload": one tracked "reload" on some pages only would
+  # make every Turbo visit into or out of the blog a second, full page load.
+  it 'links its own stylesheet, on the web and in the app' do
+    browsers = [{}, { 'User-Agent' => 'Turbo Native iOS' }]
+    browsers.product([blog_path, blog_post_path(post_record.slug)]).each do |headers, path|
+      get path, headers: headers
+      sheets = response.parsed_body.css('head link[rel=stylesheet]')
+      expect(sheets.pluck('href')).to match([%r{/application-}, %r{/blog-}])
+      expect(sheets.pluck('data-turbo-track')).to eq(%w[reload dynamic])
+    end
+
+    get faq_path
+    expect(response.parsed_body.css('link[rel=stylesheet]').pluck('href')).to match([%r{/application-}])
+    expect(Rails.application.assets['application.css'].to_s).not_to include('.blog-')
+  end
+
   it 'is linked from the agentic flow page and listed in the sitemap' do
     get agentic_flow_path
     expect(response.body).to include(%(href="#{blog_path}"))
     get '/sitemap.xml'
     expect(response.body).to include(blog_url, *BlogPost.published.map { |post| blog_post_url(post.slug) })
+  end
+
+  describe 'sorting the index' do
+    let(:newest) { BlogPost.published.map(&:slug) }
+
+    def listed = response.parsed_body.css('.blog-list__title a').map { |link| link['href'].delete_prefix('/blog/') }
+    def active_sort = response.parsed_body.css('.blog-sort [aria-current]').map { |link| link.text.strip }
+
+    it 'offers newest (the default, at plain /blog), oldest and most viewed' do
+      get blog_path
+      links = response.parsed_body.css('.blog-sort a').to_h { |link| [link.text.strip, link['href']] }
+      expect(links).to eq('Newest' => '/blog', 'Oldest' => '/blog?sort=oldest', 'Most viewed' => '/blog?sort=views')
+      expect(listed).to eq(newest)
+      expect(active_sort).to eq(['Newest'])
+    end
+
+    it 'lists the oldest first, with /blog still the canonical address' do
+      get blog_path(sort: 'oldest')
+      expect(listed).to eq(newest.reverse)
+      expect(active_sort).to eq(['Oldest'])
+      expect(response.parsed_body.at_css('link[rel=canonical]')['href']).to eq(blog_url)
+    end
+
+    it 'lists the most viewed first without printing counts below the threshold' do
+      rows = Array.new(2) do |i|
+        { page: newest.last, viewed_on: Time.zone.today, visitor_digest: format('%064x', i), created_at: Time.current }
+      end
+      BlogPageView.insert_all(rows)
+
+      get blog_path(sort: 'views')
+      expect(listed).to eq([newest.last, *newest[0..-2]])
+      expect(active_sort).to eq(['Most viewed'])
+      expect(response.parsed_body.css('.blog-views')).to be_empty
+    end
+
+    it 'falls back to newest for an unknown or malformed sort' do
+      ['/blog?sort=nope', '/blog?sort[]=oldest', '/blog?sort[a]=views'].each do |path|
+        get path
+        expect(listed).to eq(newest)
+        expect(active_sort).to eq(['Newest'])
+      end
+    end
   end
 
   describe 'view counts' do
@@ -107,6 +165,35 @@ RSpec.describe 'Engineering blog' do
       seed_views(BlogPageView::INDEX, 500)
       get blog_path
       expect(response.parsed_body.css('.blog-views')).to be_empty
+    end
+
+    context 'with Rack::Attack counting' do
+      include_context 'at the start of a throttle window'
+
+      # Rack::Attack counts in Rails.cache, a :null_store in test: give this
+      # example its own memory store and put the original back afterwards.
+      around do |example|
+        original = Rack::Attack.cache.store
+        Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+        example.run
+      ensure
+        Rack::Attack.cache.store = original
+      end
+
+      it '429s the 31st beacon in a minute from one address and stores nothing' do
+        30.times do
+          post(blog_post_views_path(post_record.slug), headers:)
+          expect(response).to have_http_status(:no_content)
+        end
+        expect(BlogPageView.totals).to eq(post_record.slug => 1)
+
+        # The index has not been counted for this reader yet, so had the beacon
+        # reached the app it would have stored a row.
+        expect { post(blog_views_path, headers:) }.not_to change(BlogPageView, :count)
+
+        expect(response).to have_http_status(:too_many_requests)
+        expect(request.env['rack.attack.matched']).to eq('blog_views/ip')
+      end
     end
   end
 end

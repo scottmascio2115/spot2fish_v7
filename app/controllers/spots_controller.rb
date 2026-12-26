@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLength
+class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLength -- owner CRUD plus viewability and report-hiding guards; size only, no split idea filed yet
   before_action :set_spot, only: %i[edit update destroy]
   before_action :set_viewable_spot, only: %i[show]
   before_action :block_suspended_poster, only: %i[create quick]
@@ -18,9 +18,12 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   end
 
   # "What works here" (S2F-062): an owner shown the panel is recorded for the
-  # admin count (at most one UPDATE, hourly).
+  # admin count (at most one UPDATE, hourly). "Light and moon" (S2F-221): the
+  # same for an owner shown the card at this spot (one UPDATE, which matches a
+  # row at most every 48 hours).
   def show
     SpotPatterns.mark_shown!(current_user, @spot)
+    LightTimes.mark_shown!(current_user, @spot)
   end
 
   def new

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -108,10 +108,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.datetime "updated_at", null: false
     t.datetime "trophy_revoked_at"
     t.string "logged_via"
+    t.uuid "client_uuid"
+    t.boolean "sent_late", default: false, null: false
     t.index ["caught_at"], name: "index_catches_on_caught_at"
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"
     t.index ["user_id", "caught_at"], name: "index_catches_on_user_id_and_caught_at"
+    t.index ["user_id", "client_uuid"], name: "index_catches_on_user_id_and_client_uuid", unique: true
     t.index ["user_id", "created_at"], name: "index_catches_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_catches_on_user_id"
     t.index ["user_id"], name: "index_catches_on_user_id_public", where: "(public = true)"
@@ -133,6 +136,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.bigint "commentable_id", null: false
     t.index ["commentable_type", "commentable_id"], name: "index_comments_on_commentable"
     t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "deleted_catch_uuids", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.uuid "client_uuid", null: false
+    t.datetime "deleted_at", null: false
+    t.index ["user_id", "client_uuid"], name: "index_deleted_catch_uuids_on_user_id_and_client_uuid", unique: true
   end
 
   create_table "device_tokens", force: :cascade do |t|
@@ -548,6 +558,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.bigint "user_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "light_times_seen_at"
     t.index ["spot_id"], name: "index_user_spots_on_spot_id"
     t.index ["user_id", "created_at"], name: "index_user_spots_on_user_id_and_created_at"
     t.index ["user_id", "spot_id"], name: "index_user_spots_on_user_id_and_spot_id", unique: true
@@ -595,6 +606,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.datetime "spot_patterns_seen_at"
     t.datetime "trip_forecast_seen_at"
     t.string "signup_source", limit: 30
+    t.datetime "share_recheck_done_at"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["created_at"], name: "index_users_on_created_at"
     t.index ["email"], name: "index_users_on_email", unique: true
@@ -613,6 +625,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   add_foreign_key "catches", "users"
   add_foreign_key "chats", "users"
   add_foreign_key "comments", "users"
+  add_foreign_key "deleted_catch_uuids", "users", on_delete: :cascade
   add_foreign_key "device_tokens", "users"
   add_foreign_key "follows", "users", column: "followed_id"
   add_foreign_key "follows", "users", column: "follower_id"

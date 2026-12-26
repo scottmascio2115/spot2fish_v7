@@ -2,9 +2,12 @@
 
 require 'rails_helper'
 require 'turbo/broadcastable/test_helper'
+require 'webmock/rspec/matchers'
 
 RSpec.describe UnfurlLinkJob, type: :job do
   include Turbo::Broadcastable::TestHelper
+  include WebMock::API
+  include WebMock::Matchers
 
   let(:post) { create(:post, body: nil, link_url: 'https://example.com/article', link_provider: 'web') }
   let(:metadata) do
@@ -79,6 +82,29 @@ RSpec.describe UnfurlLinkJob, type: :job do
         described_class.new.perform(post.id)
       end
 
+      # Deprecated IPv6 forms that wrap an IPv4 address (S2F-180): nothing is
+      # stubbed but DNS and the site, so a request would show up in WebMock.
+      it 'skips a link whose host resolves to ::127.0.0.1 or ::ffff:0:7f00:1 without fetching it' do
+        WebMock.enable!
+        WebMock.disable_net_connect!
+        page = stub_request(:any, /.*/)
+               .to_return(status: 200, body: '<meta property="og:title" content="Internal admin">')
+
+        %w[::127.0.0.1 ::ffff:0:7f00:1].each do |address|
+          allow(Resolv).to receive(:getaddresses).and_return([address])
+
+          described_class.new.perform(post.id)
+
+          expect(post.reload).to have_attributes(link_title: be_blank, link_description: be_blank,
+                                                 link_image_url: be_blank)
+        end
+        expect(page).not_to have_been_requested
+      ensure
+        WebMock.allow_net_connect!
+        WebMock.reset!
+        WebMock.disable!
+      end
+
       it 'proceeds for a host that resolves to a public address' do
         allow(Resolv).to receive(:getaddresses).and_return(['93.184.216.34'])
         allow_any_instance_of(described_class).to receive(:fetch_metadata).and_return(metadata)
@@ -86,6 +112,75 @@ RSpec.describe UnfurlLinkJob, type: :job do
         described_class.new.perform(post.id)
 
         expect(post.reload.link_title).to eq('Best Bass Spots')
+      end
+    end
+
+    # S2F-167: a post keeps no copy of a shared catch, which may turn private.
+    context 'with a shared-catch link' do
+      let(:share_url) { "https://spot2fish.com/c/#{CatchShare.token_for(create(:catch, :public))}" }
+      let(:html) { '<html><head><meta property="og:title" content="24 in walleye"></head></html>' }
+      let(:preview) { post.reload.attributes.values_at('link_title', 'link_description', 'link_image_url') }
+
+      before { allow(Resolv).to receive(:getaddresses).and_return(['93.184.216.34']) }
+
+      it 'never fetches a shared-catch link' do
+        post.update!(link_url: share_url)
+        expect(PublicPageFetcher).not_to receive(:fetch)
+
+        described_class.new.perform(post.id)
+
+        expect(preview).to all(be_nil)
+      end
+
+      it 'stores nothing when a link redirects to a shared catch' do
+        allow(PublicPageFetcher).to receive(:fetch).with(post.link_url)
+                                                   .and_return(PublicPageFetcher::Page.new(share_url, html))
+        expect(Turbo::StreamsChannel).not_to receive(:broadcast_update_to)
+
+        described_class.new.perform(post.id)
+
+        expect(PublicPageFetcher).to have_received(:fetch).once
+        expect(preview).to all(be_nil)
+      end
+
+      # Through the real fetcher: the check needs the address it ended at, after
+      # every hop, not the one that was pasted or the one the redirect spelled.
+      context 'when real redirects are followed' do
+        include WebMock::API
+        include WebMock::Matchers
+
+        around do |example|
+          WebMock.enable!
+          WebMock.disable_net_connect!
+          example.run
+        ensure
+          WebMock.allow_net_connect!
+          WebMock.reset!
+          WebMock.disable!
+        end
+
+        it 'stores nothing when a chain of redirects ends at a shared catch' do
+          share_path = URI(share_url).path
+          stub_request(:get, post.link_url).to_return(status: 301, headers: { 'Location' => 'http://spot2fish.com/x' })
+          stub_request(:get, 'http://spot2fish.com/x')
+            .to_return(status: 302, headers: { 'Location' => "/x/..#{share_path}?utm_source=short" })
+          page = stub_request(:get, "http://spot2fish.com#{share_path}?utm_source=short").to_return(body: html)
+
+          described_class.new.perform(post.id)
+
+          expect(page).to have_been_requested.once
+          expect(preview).to all(be_nil)
+        end
+      end
+
+      it "still unfurls another site's /c/ page" do
+        url = 'https://video.example.com/c/some-channel'
+        post.update!(link_url: url)
+        allow(PublicPageFetcher).to receive(:fetch).with(url).and_return(PublicPageFetcher::Page.new(url, html))
+
+        described_class.new.perform(post.id)
+
+        expect(post.reload.link_title).to eq('24 in walleye')
       end
     end
 

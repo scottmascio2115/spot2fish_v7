@@ -240,7 +240,7 @@ module AgentLoop
       attr_reader :label, :uncovered, :untaken, :uncalled, :skips, :unmeasured,
                   :executable, :covered, :arms, :arms_taken
 
-      def initialize(label:, scope:, coverage:, skips_class:, diff:, root:) # rubocop:disable Metrics/ParameterLists
+      def initialize(label:, scope:, coverage:, skips_class:, diff:, root:) # rubocop:disable Metrics/ParameterLists -- all required keywords, so a caller cannot swap two of them
         @label = label
         @scope = scope
         @coverage = coverage
@@ -471,7 +471,7 @@ module AgentLoop
     module_function
 
     # diff: AgentLoop::Diff. ruby: RubyCoverage or nil. js: JsCoverage or nil.
-    def checks(diff:, ruby: nil, js: nil, root: Dir.pwd) # rubocop:disable Naming/MethodParameterName
+    def checks(diff:, ruby: nil, js: nil, root: Dir.pwd) # rubocop:disable Naming/MethodParameterName -- js: names the language and matches the keys coverages(options) returns
       [
         ruby && Check.new(label: 'Ruby (app/, lib/)', scope: RUBY_SCOPE, coverage: ruby, skips_class: RubySkips, diff:,
                           root:),

@@ -49,6 +49,9 @@ application.register("geolocation", GeolocationController)
 import InfiniteScrollController from "./infinite_scroll_controller"
 application.register("infinite-scroll", InfiniteScrollController)
 
+import LightTimesController from "./light_times_controller"
+application.register("light-times", LightTimesController)
+
 import LightboxController from "./lightbox_controller"
 application.register("lightbox", LightboxController)
 
@@ -58,11 +61,23 @@ application.register("map", MapController)
 import NavDrawerController from "./nav_drawer_controller"
 application.register("nav-drawer", NavDrawerController)
 
+import OfflineBiteController from "./offline_bite_controller"
+application.register("offline-bite", OfflineBiteController)
+
+import OfflineCatchFormController from "./offline_catch_form_controller"
+application.register("offline-catch-form", OfflineCatchFormController)
+
+import OfflineWaitingController from "./offline_waiting_controller"
+application.register("offline-waiting", OfflineWaitingController)
+
 import PlaceSearchController from "./place_search_controller"
 application.register("place-search", PlaceSearchController)
 
 import RemovalsController from "./removals_controller"
 application.register("removals", RemovalsController)
+
+import ShareController from "./share_controller"
+application.register("share", ShareController)
 
 import SpotSearchController from "./spot_search_controller"
 application.register("spot-search", SpotSearchController)

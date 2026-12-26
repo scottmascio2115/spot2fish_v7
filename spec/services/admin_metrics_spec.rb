@@ -856,6 +856,146 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  # Light and moon (S2F-221): anglers shown the card on their own spot page, and
+  # those who logged a catch there the next day by the spot's solar date.
+  describe '#light_times_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.utc(2026, 12, 9, 12) }
+    let(:minnesota) { -94.42 }
+    # Noon on the 5th by the sun in Minnesota.
+    let(:showing) { Time.utc(2026, 12, 5, 18) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def shown(at = showing, long: minnesota, angler: create(:user))
+      create(:spot, users: [angler], lat: 46.87, long: long).tap { |spot| mark(angler, spot, at) }
+    end
+
+    def mark(angler, spot, at)
+      UserSpot.where(user: angler, spot: spot).update_all(light_times_seen_at: at)
+    end
+
+    def log_catch(spot, at:, angler: spot.users.first)
+      create(:catch, user: angler, spot: spot, created_at: at)
+    end
+
+    def stats = metrics.light_times_stats
+
+    it 'light_times_stats counts a catch at the shown spot on the next day only' do
+      log_catch(shown, at: showing + 1.day)
+
+      log_catch(shown, at: showing + 1.hour) # the same day
+      log_catch(shown, at: showing + 2.days)
+      log_catch(shown, at: showing - 1.day)
+      elsewhere = shown
+      log_catch(create(:spot, users: elsewhere.users, long: minnesota), at: showing + 1.day)
+      shared = shown
+      partner = create(:user)
+      shared.users << partner
+      log_catch(shared, at: showing + 1.day, angler: partner)
+
+      expect(stats).to eq(shown_anglers: 6, next_day_anglers: 1, next_day_pct: 17) # 16.6...
+      expect(stats[:next_day_pct]).to be_an(Integer)
+    end
+
+    it 'reads when the catch was logged, not the date the angler gave it' do
+      create(:catch, user: (spot = shown).users.first, spot: spot,
+                     created_at: showing + 2.days, caught_at: showing + 1.day)
+
+      expect(stats).to include(shown_anglers: 1, next_day_anglers: 0)
+    end
+
+    it "judges the next day by the spot's longitude, not UTC" do
+      # 02:00 UTC is still the evening before in Minnesota.
+      evening = Time.utc(2026, 12, 6, 2)
+      log_catch(shown(evening), at: Time.utc(2026, 12, 6, 14)) # the same UTC date, the next day there
+      log_catch(shown(Time.utc(2026, 12, 5, 14)), at: evening) # the next UTC date, the same day there
+      # 20:00 UTC is already the next morning in Tokyo.
+      log_catch(shown(Time.utc(2026, 12, 5, 10), long: 139.69), at: Time.utc(2026, 12, 5, 20))
+
+      expect(stats).to include(shown_anglers: 3, next_day_anglers: 2)
+    end
+
+    it 'the next day starts and ends at the solar midnight of the spot' do
+      # At longitude -90 the sun is six hours behind UTC.
+      midnight = Time.utc(2026, 12, 6, 6)
+      log_catch(shown(long: -90), at: midnight - 1.second)
+      expect(stats).to include(next_day_anglers: 0)
+
+      log_catch(shown(long: -90), at: midnight)
+      log_catch(shown(long: -90), at: midnight + 1.day - 1.second)
+      log_catch(shown(long: -90), at: midnight + 1.day)
+      expect(stats).to include(shown_anglers: 4, next_day_anglers: 2)
+    end
+
+    it 'counts an angler once across spots' do
+      angler = create(:user)
+      2.times { log_catch(shown(angler: angler), at: showing + 1.day) }
+      shown(angler: angler)
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 1, next_day_pct: 100)
+    end
+
+    it 'counts showings from the last 7 days, and not spots never shown' do
+      shown(now - 7.days)
+      log_catch(shown(now - 7.days - 1.second), at: now - 6.days)
+      log_catch(shown(nil), at: now - 1.day)
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 0, next_day_pct: 0)
+    end
+
+    it 'excludes test and house accounts' do
+      shown
+      %i[smoke_test official founder].each do |trait|
+        log_catch(shown(angler: create(:user, trait)), at: showing + 1.day)
+      end
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 0, next_day_pct: 0)
+    end
+
+    it 'leaves out deleted spots' do
+      shown
+      deleted = shown
+      log_catch(deleted, at: showing + 1.day)
+      deleted.update_column(:deleted_at, now)
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 0, next_day_pct: 0)
+    end
+
+    it 'a spot moved out of range does not break the panel' do
+      # NaN cannot be stored: the ll_to_earth index on spots refuses it.
+      [1e300, -1e300, 1e9, 180.01, -180.01].each do |long|
+        moved = shown
+        log_catch(moved, at: showing + 1.day)
+        moved.update_column(:long, long)
+      end
+      # The very edges of the map still count.
+      [180, -180].each { |long| log_catch(shown(long: long), at: showing + 1.day) }
+
+      expect(stats).to eq(shown_anglers: 7, next_day_anglers: 2, next_day_pct: 29)
+    end
+
+    it 'with nobody shown reports 0%' do
+      log_catch(create(:spot, users: [create(:user)]), at: now - 1.day)
+
+      expect(stats).to eq(shown_anglers: 0, next_day_anglers: 0, next_day_pct: 0)
+      expect(stats[:next_day_pct]).to be_an(Integer)
+    end
+
+    it 'uses at most 2 queries' do
+      3.times { log_catch(shown, at: showing + 1.day) }
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { stats }
+
+      expect(queries).to be_between(1, 2)
+    end
+  end
+
   # Smart catch form (S2F-101): form catches saved with the prefill kept or changed.
   describe '#smart_catch_form_stats' do
     include ActiveSupport::Testing::TimeHelpers
@@ -1195,19 +1335,98 @@ RSpec.describe AdminMetrics do
   end
 
   describe '#blog_view_stats' do
-    it 'lists the blog index then each published post, with all-time and 7-day visitors and public display' do
+    it 'lists the agentic page, the blog index and each published post with all-time and 7-day visitors' do
       post_record = BlogPost.published.first
       rows = [[post_record.slug, Time.zone.today, 'a'], [post_record.slug, 10.days.ago.to_date, 'b'],
-              [BlogPageView::INDEX, Time.zone.today, 'c']]
+              [BlogPageView::INDEX, Time.zone.today, 'c'], [BlogPageView::AGENTIC_FLOW, Time.zone.today, 'd']]
       BlogPageView.insert_all(rows.map do |page, on, digest|
         { page:, viewed_on: on, visitor_digest: digest * 64, created_at: Time.current }
       end)
 
       stats = described_class.new.blog_view_stats
-      expect(stats.first).to eq(label: 'Blog index (/blog)', total: 1, last_7d: 1, shown: false)
+      expect(stats.first).to eq(label: 'Agentic workflow page (/agentic-flow)', total: 1, last_7d: 1, shown: false)
+      expect(stats.second).to eq(label: 'Blog index (/blog)', total: 1, last_7d: 1, shown: false)
       expect(stats.find { |row| row[:label] == post_record.title })
         .to eq(label: post_record.title, total: 2, last_7d: 1, shown: false)
-      expect(stats.size).to eq(BlogPost.published.size + 1)
+      expect(stats.size).to eq(BlogPost.published.size + 2)
+    end
+  end
+
+  # Shared catch signups (S2F-164): accounts created from a shared catch link
+  # (users.signup_source, S2F-163), and how many of them did anything since.
+  describe '#catch_share_signup_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def signup(*traits, at: now - 1.day, source: 'catch_share', **attrs)
+      create(:user, *traits, created_at: at, signup_source: source, **attrs)
+    end
+
+    def log_catch(user, at: now - 1.hour)
+      create(:catch, :spotless, user: user, created_at: at)
+    end
+
+    def save_spot(user)
+      UserSpot.create!(user: user, spot: create(:spot), created_at: now - 1.hour)
+    end
+
+    # On someone else's public spot, so the report brings no save with it.
+    def post_bite_report(user)
+      create(:spot_report, user: user, spot: create(:spot, :public), created_at: now - 1.hour)
+    end
+
+    it 'catch_share_signup_stats counts the week, the total and the active ones' do
+      catcher = signup
+      log_catch(catcher)
+      log_catch(catcher)
+      save_spot(catcher) # several events, one angler
+      save_spot(signup(at: now - 7.days)) # the window's first instant is in
+      post_bite_report(signup(at: now - 7.days - 1.second)) # a second earlier is not
+      log_catch(signup(at: now - 60.days), at: now - 50.days) # active at any time counts
+      signup # nothing since
+      # Signups from anywhere else: only in the week's total, active or not.
+      log_catch(signup(source: nil))
+      signup(source: nil, at: now - 7.days)
+      save_spot(signup(source: nil, at: now - 8.days))
+
+      expect(metrics.catch_share_signup_stats).to eq(week: 3, all_week: 5, total: 5, active: 4)
+    end
+
+    it 'catch_share_signup_stats counts an account that is not confirmed yet' do
+      signup(confirmed_at: nil)
+
+      expect(metrics.catch_share_signup_stats).to eq(week: 1, all_week: 1, total: 1, active: 0)
+    end
+
+    it 'catch_share_signup_stats is all zeros with no signups' do
+      expect(metrics.catch_share_signup_stats).to eq(week: 0, all_week: 0, total: 0, active: 0)
+    end
+
+    it 'catch_share_signup_stats leaves out smoke and official accounts' do
+      log_catch(signup)
+      %i[smoke_test official founder].each do |trait|
+        excluded = signup(trait)
+        log_catch(excluded)
+        save_spot(excluded)
+        post_bite_report(excluded)
+      end
+
+      expect(metrics.catch_share_signup_stats).to eq(week: 1, all_week: 1, total: 1, active: 1)
+    end
+
+    it 'catch_share_signup_stats uses at most 2 queries whatever the number of signups' do
+      4.times { log_catch(signup) }
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { metrics.catch_share_signup_stats }
+
+      expect(queries).to be_between(1, 2)
     end
   end
 
@@ -1411,6 +1630,120 @@ RSpec.describe AdminMetrics do
       expect(series[this_week - 11.weeks])
         .to eq(form_catches: 1, with_size: 1, with_size_pct: 100, catches_per_active_angler: 1.0)
       expect(series.values.sum { |row| row[:form_catches] }).to eq(1)
+    end
+  end
+
+  # Catches sent late (S2F-204): catches the server marked sent_late, 7 days
+  # and by week, the number behind offline_catch_queue.
+  describe 'catches sent late' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    # Wednesday 9 December 2026, noon: this week started Monday 7 December.
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+    let(:this_week) { Date.new(2026, 12, 7) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at:, late: false, **attrs)
+      create(:catch, :spotless, user: user, created_at: at, sent_late: late, **attrs)
+    end
+
+    def count_queries(&)
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+      queries
+    end
+
+    def log_for_excluded_accounts
+      [create(:user, :smoke_test), create(:user, :official), create(:user, :founder)].each do |excluded|
+        log_catch(excluded, at: now - 1.hour, late: true)
+        log_catch(excluded, at: now - 1.hour)
+      end
+    end
+
+    it 'late_catch_stats counts marked catches over 7 days, excluding test and house accounts' do
+      first, second, on_time = create_list(:user, 3)
+      log_catch(first, at: now - 1.hour, late: true)
+      log_catch(first, at: now - 2.days, late: true)
+      log_catch(second, at: now - 7.days, late: true)
+      4.times { |i| log_catch(on_time, at: now - i.days) }
+      # A second past the 7 days: not counted, marked or not.
+      log_catch(on_time, at: now - 7.days - 1.second, late: true)
+      log_catch(on_time, at: now - 8.days)
+      log_for_excluded_accounts
+
+      stats = metrics.late_catch_stats
+      expect(stats).to eq(late: 3, all_catches: 7, late_pct: 43, late_anglers: 2) # 3 of 7 = 42.86
+      expect(stats[:late_pct]).to be_an(Integer)
+    end
+
+    it 'late_catch_stats is all zeros with no catches, and 0% when none was late' do
+      expect(metrics.late_catch_stats).to eq(late: 0, all_catches: 0, late_pct: 0, late_anglers: 0)
+
+      log_catch(create(:user), at: now - 1.hour)
+      expect(metrics.late_catch_stats).to eq(late: 0, all_catches: 1, late_pct: 0, late_anglers: 0)
+    end
+
+    it 'goes by the sent_late mark and the arrival time, never by an old caught_at' do
+      angler = create(:user)
+      # Logged by hand a month after the fish: not late.
+      log_catch(angler, at: now - 1.hour, caught_at: now - 30.days)
+      # Arrived today for a fish of 10 days ago: late, and counted today.
+      log_catch(angler, at: now - 2.hours, late: true, caught_at: now - 10.days)
+
+      expect(metrics.late_catch_stats).to eq(late: 1, all_catches: 2, late_pct: 50, late_anglers: 1)
+      series = metrics.late_catches_per_week
+      expect(series[this_week]).to eq(late: 1, all_catches: 2)
+      expect(series.except(this_week).values).to all(eq(late: 0, all_catches: 0))
+    end
+
+    it 'late_catches_per_week fills empty weeks with zeros' do
+      angler = create(:user)
+      log_catch(angler, at: this_week.in_time_zone, late: true)
+      log_catch(angler, at: this_week.in_time_zone - 1.second)
+      log_catch(angler, at: now - 3.weeks, late: true)
+      log_catch(angler, at: now - 3.weeks)
+      # The first instant of the oldest week counts, the minute before it does not.
+      oldest = this_week - 11.weeks
+      log_catch(angler, at: oldest.in_time_zone, late: true)
+      log_catch(angler, at: oldest.in_time_zone - 1.minute, late: true)
+      log_for_excluded_accounts
+
+      series = metrics.late_catches_per_week
+      expect(series.keys).to eq((0..11).map { |back| this_week - back.weeks }.reverse)
+      expect(series.keys).to eq(metrics.weekly_active_anglers.keys)
+      expect(series.reject { |_, row| row == { late: 0, all_catches: 0 } }).to eq(
+        this_week => { late: 1, all_catches: 1 },
+        this_week - 1.week => { late: 0, all_catches: 1 },
+        this_week - 3.weeks => { late: 1, all_catches: 2 },
+        oldest => { late: 1, all_catches: 1 }
+      )
+      expect(metrics.late_catches_per_week(weeks: 2).keys).to eq([this_week - 1.week, this_week])
+    end
+
+    it 'a late bite-mode catch counts in both panels' do
+      angler = create(:user)
+      log_catch(angler, at: now - 1.hour, late: true, logged_via: 'bite_mode')
+      log_catch(angler, at: now - 2.hours)
+
+      expect(metrics.bite_mode_stats).to include(bite_catches: 1, all_catches: 2, share_pct: 50)
+      expect(metrics.late_catch_stats).to eq(late: 1, all_catches: 2, late_pct: 50, late_anglers: 1)
+      expect(metrics.late_catches_per_week[this_week]).to eq(late: 1, all_catches: 2)
+    end
+
+    it 'late catch figures use a fixed number of queries' do
+      expect(count_queries { metrics.late_catch_stats }).to eq(1)
+      expect(count_queries { metrics.late_catches_per_week }).to eq(2)
+      create_list(:user, 5).each_with_index do |angler, i|
+        log_catch(angler, at: now - i.days, late: true)
+        log_catch(angler, at: now - i.weeks, late: i.even?)
+      end
+
+      expect(count_queries { metrics.late_catch_stats }).to eq(1)
+      expect(count_queries { metrics.late_catches_per_week }).to eq(2)
     end
   end
 end

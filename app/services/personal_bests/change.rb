@@ -19,7 +19,10 @@ class PersonalBests
 
     def capture_before = @before = @bests.winners_for(@fish_ids)
 
-    def capture_after = @after = @bests.winners_for(@fish_ids)
+    def capture_after
+      @changed_catches = {}
+      @after = @bests.winners_for(@fish_ids)
+    end
 
     # After capture_after: is `record` a PB now? (The stream renders with it.)
     def pb?(record) = pb_ids(@after).include?(record.id)
@@ -30,7 +33,7 @@ class PersonalBests
       before = @before&.fetch(record.fish_id, nil)
       return unless @after && before && before.id != record.id && @after[record.fish_id]&.id == record.id
 
-      PersonalBests.announcement_for(record, previous_best: before)
+      PersonalBests.announcement_for(record, previous_best: before, by_weight: @after[record.fish_id].by_weight)
     end
 
     # The success notice after the save or delete, with the line if any.
@@ -39,17 +42,21 @@ class PersonalBests
       [text, announcement(record)].compact.join(' ')
     end
 
-    # The catches, other than `except`, that gained or lost the PB.
+    # The catches, other than `except`, that gained or lost the PB. Loaded once:
+    # the controller asks before the stream does (S2F-162).
     def changed_catches(except: nil)
       return [] unless @after
 
-      ids = (pb_ids(@before) ^ pb_ids(@after)) - [except&.id]
+      @changed_catches[except&.id] ||= load_changed((pb_ids(@before) ^ pb_ids(@after)) - [except&.id])
+    end
+
+    private
+
+    def load_changed(ids)
       return [] if ids.empty?
 
       Catch.where(id: ids).includes(:fish, :spot, :user, :likes).with_attached_photo.order(:id).to_a
     end
-
-    private
 
     def pb_ids(winners)
       Set.new(winners.to_h.values.select { |winner| winner.measured >= MIN_MEASURED }.map(&:id))

@@ -623,6 +623,29 @@ RSpec.describe 'Catches', type: :request do
         get edit_catch_path(catch)
         expect(response).to have_http_status(:ok)
       end
+
+      # S2F-210 (delete_confirm): Delete catch asks first; with the flag off the link is as before.
+      describe 'the Delete catch link' do
+        let(:catch) { create(:catch, user: user, fish: fish, spot: spot) }
+        let(:delete_link) { response.parsed_body.at_css(%(a[href="#{catch_path(catch)}"][data-turbo-method="delete"])) }
+
+        it 'asks "Delete this catch?" before deleting with delete_confirm on' do
+          get edit_catch_path(catch)
+
+          expect(delete_link.text).to include('Delete catch')
+          expect(delete_link['data-turbo-confirm']).to eq("Delete this catch? This can't be undone.")
+        end
+
+        it 'renders without a confirm, as before, with delete_confirm off' do
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(:delete_confirm, anything).and_return(false)
+
+          get edit_catch_path(catch)
+
+          expect(delete_link.text).to include('Delete catch')
+          expect(delete_link.attributes.keys).to contain_exactly('href', 'class', 'data-turbo-method')
+        end
+      end
     end
 
     describe 'POST /catches' do
@@ -793,6 +816,23 @@ RSpec.describe 'Catches', type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
 
+      it 'stores the client_uuid the form carries, and a repeat logs nothing and changes nothing' do
+        named = valid_params.merge(client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11')
+
+        expect { post catches_path, params: named }.to change(user.catches, :count).by(1)
+        expect(user.catches.sole.client_uuid).to eq(named[:client_uuid])
+
+        expect { post catches_path, params: named.deep_merge(catch: { weight: '9' }) }.not_to change(Catch, :count)
+        expect(response).to redirect_to(catches_path)
+        expect(flash[:notice]).to eq('This catch was already saved. Open it to make changes.')
+        expect(user.catches.sole.weight).to eq(3.2)
+      end
+
+      it 'logs both of two identical forms that carry no client_uuid' do
+        expect { 2.times { post catches_path, params: valid_params } }.to change(user.catches, :count).by(2)
+        expect(user.catches.pluck(:client_uuid)).to eq([nil, nil])
+      end
+
       it 'enqueues photo moderation when a catch is logged with a photo', :photo_moderation do
         params = valid_params.deep_merge(catch: { photo: fixture_file_upload('sample.png', 'image/png') })
 
@@ -892,6 +932,28 @@ RSpec.describe 'Catches', type: :request do
         expect { delete catch_path(other) }.not_to change(Catch, :count)
         expect(response).to redirect_to(spots_path)
         expect(flash[:alert]).to eq('Record not found')
+      end
+
+      # S2F-205: every rule is in catch_client_uuid_spec.rb.
+      describe 'when the form that logged the catch is sent again' do
+        include ActiveSupport::Testing::TimeHelpers
+
+        around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+        it 'logs nothing and says the catch was deleted' do
+          form = { client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11',
+                   catch: { fish_id: fish.id, spot_id: spot.id, caught_at: '2026-12-21T09:00' } }
+          post catches_path, params: form
+          expect(flash[:notice]).to eq('Catch was successfully logged.')
+          delete catch_path(user.catches.sole)
+
+          expect { post catches_path, params: form }.not_to change(Catch, :count).from(0)
+
+          expect(response).to redirect_to(catches_path)
+          follow_redirect!
+          expect(response.parsed_body.at_css('.m3-snackbar').text)
+            .to include('This catch was deleted, so it was not logged again. To log it, start a new catch.')
+        end
       end
     end
 
@@ -1167,6 +1229,24 @@ RSpec.describe 'Catches', type: :request do
           expect(chip_frame_ids).to eq(["catch_#{runner_up.id}"])
         end
 
+        it 'DELETE the weight-only best moves the chip back to the longest catch, no notice line' do
+          weighed = log(weight: 5)
+          log(length: 20, weight: 4)
+          longest = log(length: 25)
+
+          get catches_path
+          expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+
+          delete catch_path(weighed), headers: turbo_stream
+
+          expect(response.body).not_to include('personal best')
+          expect(stream_replacements).to eq(["catch_#{longest.id}"])
+          expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+
+          get catches_path
+          expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+        end
+
         it 'DELETE /catches/:id with personal_bests off replaces nothing' do
           flag_off!
           log(length: 9)
@@ -1280,6 +1360,24 @@ RSpec.describe 'Catches', type: :request do
             expect(chip_frame_ids).to eq(["catch_#{shown.id}"])
           end
 
+          # By length the 25 in wins, by weight the 20 in / 4 lb: only the
+          # private weight-only catch could put others on weight.
+          it 'a private weight-only catch does not change the crew chip on a public length-only best' do
+            longest = theirs(25)
+            weighed = theirs(20, weight: 4)
+            theirs(nil, public: false, weight: 2)
+
+            get catch_path(longest)
+            expect(chip_frame_ids).to eq(["catch_#{longest.id}"])
+            get catch_path(weighed)
+            expect(chips).to be_empty
+            expect(response.body).not_to include('2.0 lb')
+
+            sign_in owner
+            get catches_path
+            expect(chip_frame_ids).to eq(["catch_#{weighed.id}"])
+          end
+
           it 'one public measured catch plus a private one shows no chip to others' do
             shown = theirs(15)
             theirs(9, public: false)
@@ -1343,6 +1441,189 @@ RSpec.describe 'Catches', type: :request do
 
           expect(chips).to be_empty
         end
+      end
+    end
+
+    # S2F-162 (flag catch_share_link): the owner's Share button hands out the
+    # link behind CatchShare, only where that link would open.
+    describe 'the Share button' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:walleye) { create(:fish, name: 'Walleye') }
+      let(:turbo_stream) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
+      let(:checking) { 'The link shows your photo only after it passes an automatic check.' }
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 21, 12, 0, 0)) { example.run } }
+
+      def own_catch(**attrs)
+        create(:catch, user: user, fish: walleye, spot: spot, length: 24, public: true, **attrs)
+      end
+
+      # Turbo stream bodies come back as a String from parsed_body.
+      def page
+        Nokogiri::HTML(response.parsed_body.to_s)
+      end
+
+      def shares
+        page.css('[data-controller="share"]')
+      end
+
+      # The ids of the catches whose card carries the button.
+      def shared_ids
+        shares.map { |share| share.ancestors('turbo-frame').first['id'].delete_prefix('catch_').to_i }
+      end
+
+      def card_text(record)
+        page.at_css("turbo-frame#catch_#{record.id}").text.squish
+      end
+
+      it "shows Share on the owner's public catches" do
+        records = [own_catch, own_catch(length: nil, weight: 5.25)]
+        get catches_path
+        expect(shared_ids).to match_array(records.map(&:id))
+
+        get catch_path(records.first)
+        expect(shared_ids).to eq([records.first.id])
+        share = shares.sole
+        expect(share.ancestors('.m3-spot-card__actions')).to be_present
+        expect(share['data-share-title-value']).to eq('24 in walleye on Spot2fish')
+        button = share.at_css('button')
+        expect(button.to_h).to include('type' => 'button', 'aria-label' => 'Share Walleye',
+                                       'class' => 'm3-btn m3-btn--outlined')
+        expect(button.text).to include('Share')
+        expect(share.at_css('[role="status"]').text).to be_blank
+        expect(share.css('input[readonly][hidden]').size).to eq(1)
+        # The address is on the button only: a link here would be a Turbo visit into /c/.
+        expect(page.css('a').pluck('href').grep(%r{/c/})).to be_empty
+
+        # The whole address opens the page for someone who is not signed in.
+        url = share['data-share-url-value']
+        expect(url).to start_with('http://www.example.com/c/')
+        sign_out user
+        get url
+        expect(response).to have_http_status(:ok)
+        expect(page.css('h1').text).to include('Walleye')
+      end
+
+      it "no Share on private, reported or other anglers' catches" do
+        shown = own_catch
+        private_catch = own_catch(public: false)
+        reported = own_catch.tap { |record| create(:report, reportable: record) }
+        get catches_path
+        expect(shared_ids).to eq([shown.id])
+
+        theirs = create(:catch, :public, fish: walleye)
+        [private_catch, reported, theirs].each do |record|
+          get catch_path(record)
+          expect(response).to have_http_status(:ok)
+          expect(shares).to be_empty
+          expect(response.body).not_to include('/c/', checking)
+        end
+      end
+
+      it 'no Share for a suspended angler or with the flag off' do
+        record = own_catch
+        closing = {
+          suspended: -> { create_list(:post, 3, user: user).each { |post| create(:report, reportable: post) } },
+          smoke_test: -> { user.update_columns(smoke_test: true) },
+          under_age: -> { user.update_columns(birthdate: 17.years.ago.to_date) },
+          flag_off: lambda {
+            allow(FeatureFlag).to receive(:enabled?).and_call_original
+            allow(FeatureFlag).to receive(:enabled?).with(:catch_share_link, anything).and_return(false)
+          }
+        }
+        get catches_path
+        expect(shared_ids).to eq([record.id])
+        closing.each do |reason, close|
+          ActiveRecord::Base.transaction(requires_new: true) do
+            close.call
+            [catches_path, catch_path(record)].each do |path|
+              sign_in User.find(user.id)
+              get path
+              expect(response).to have_http_status(:ok), "#{reason} #{path}"
+              expect(page.at_css("#edit_catch_#{record.id}")).to be_present, "#{reason} #{path}"
+              expect(shares).to be_empty, "#{reason} #{path}"
+            end
+            raise ActiveRecord::Rollback
+          end
+        end
+      end
+
+      it 'update re-renders Share to match' do
+        record = own_catch(public: false)
+
+        patch catch_path(record), params: { catch: { public: '1' } }, headers: turbo_stream
+        expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+        expect(shared_ids).to eq([record.id])
+
+        patch catch_path(record), params: { catch: { public: '0' } }, headers: turbo_stream
+        expect(page.at_css("turbo-frame#catch_#{record.id}")).to be_present
+        expect(shares).to be_empty
+      end
+
+      it 'create renders Share on a new public catch only' do
+        details = { fish_id: walleye.id, length: '24', caught_at: '2026-12-20T08:00' }
+        post catches_path, params: { catch: details.merge(public: '1') }, headers: turbo_stream
+        expect(shared_ids).to eq([user.catches.sole.id])
+
+        post catches_path, params: { catch: details.merge(public: '0', length: '9') }, headers: turbo_stream
+        # The older card comes back with its new PB chip, and its button.
+        expect(shared_ids).to eq([user.catches.order(:id).first.id])
+      end
+
+      it 're-rendered personal-best cards keep Share' do
+        smallest = own_catch(length: 9)
+        runner_up = own_catch(length: 12)
+        private_catch = own_catch(length: 14, public: false)
+
+        details = { fish_id: walleye.id, length: '20', caught_at: '2026-12-20T08:00', public: '1' }
+        private_catch.update!(length: 5)
+        post catches_path, params: { catch: details }, headers: turbo_stream
+        best = user.catches.order(:id).last
+        expect(shared_ids).to contain_exactly(best.id, runner_up.id)
+
+        patch catch_path(best), params: { catch: { length: '10' } }, headers: turbo_stream
+        expect(shared_ids).to contain_exactly(best.id, runner_up.id)
+
+        delete catch_path(runner_up), headers: turbo_stream
+        expect(shared_ids).to eq([best.id])
+
+        # A private card that is rendered again still has none.
+        best.update!(length: 4)
+        smallest.update!(length: 3)
+        private_catch.update!(length: 2)
+        extra = own_catch(length: 30)
+        best.update!(public: false)
+        delete catch_path(extra), headers: turbo_stream
+        expect(page.at_css("turbo-frame#catch_#{best.id}")).to be_present
+        expect(shares).to be_empty
+      end
+
+      it 'says the photo is still being checked' do
+        record = own_catch
+        blob = attach_screened_photo(record, verdict: nil)
+        [catches_path, catch_path(record)].each do |path|
+          get path
+          expect(card_text(record)).to include(checking), path
+        end
+        patch catch_path(record), params: { catch: { notes: 'At dawn' } }, headers: turbo_stream
+        expect(card_text(record)).to include(checking)
+
+        PhotoScreening.record_verdict(blob.id, safe: true)
+        get catches_path
+        expect(shared_ids).to eq([record.id])
+        expect(response.body).not_to include(checking)
+      end
+
+      it 'no photo line without a photo' do
+        shown = own_catch
+        private_catch = own_catch(public: false)
+        attach_screened_photo(private_catch, verdict: nil)
+
+        get catches_path
+
+        expect(shared_ids).to eq([shown.id])
+        expect(response.body).not_to include(checking)
       end
     end
 
@@ -1431,6 +1712,16 @@ RSpec.describe 'Catches', type: :request do
         expect(row_for('Walleye').text.squish).to include('2 catches', 'No size logged yet')
         expect(row_for('Walleye').text).not_to include('Best:')
         expect(row_for('Black Crappie').text).not_to include('No size logged yet')
+      end
+
+      it 'GET /catches: Your species shows the weighed best when the species has a weight-only catch' do
+        log(weight: 5, at: Time.zone.local(2026, 12, 2, 9, 0, 0))
+        log(length: 20, weight: 4)
+        log(length: 25)
+
+        get catches_path
+
+        expect(row_for('Black Crappie').text.squish).to include('3 catches', 'Best: — · 5 lb · Dec 2, 2026')
       end
 
       it 'Your species rows print length and weight together on a fully measured best' do

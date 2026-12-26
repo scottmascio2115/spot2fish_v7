@@ -13,6 +13,12 @@ export const PASSWORD = 'journey-Passw0rd!';
 // pixels tall (the app sends it a transcoded JPEG, so only pixels survive).
 export const UNSAFE_PHOTO_HEIGHT = 17;
 
+// The iOS shell's user agent (the same string e2e/gates/third_party.spec.ts
+// uses). "Turbo Native" in it makes Rails render the `:app` variant
+// (application.html+app.erb: no web app bar, no bottom nav).
+export const NATIVE_USER_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
+  + '(KHTML, like Gecko) Mobile/15E148 Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS;';
+
 export type Angler = { id: number; email: string; name: string };
 export type Seed = { anglers: Record<string, Angler>; fish?: { id: number; name: string; slug: string | null } };
 type AnglerSpec = { key: string; admin?: boolean; tour?: boolean; follows?: string[] };
@@ -53,7 +59,7 @@ export function isMobile(testInfo: TestInfo): boolean {
 const LOCAL_HOSTS = /^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/;
 
 export type ThirdParty = 'refuse' | 'hang';
-export type VisitorOptions = { thirdParty?: ThirdParty; userAgent?: string; seen?: string[] };
+export type VisitorOptions = { thirdParty?: ThirdParty; userAgent?: string; timezoneId?: string; seen?: string[] };
 
 async function keepTrafficLocal(context: BrowserContext, mode: ThirdParty, seen?: string[]): Promise<void> {
   await context.route((url) => !LOCAL_HOSTS.test(url.href) && /^(https?|wss?):$/.test(url.protocol), (route) => {
@@ -72,6 +78,7 @@ export async function newVisitor(browser: Browser, options: VisitorOptions = {})
     storageState: { cookies: [], origins: [] },
     extraHTTPHeaders: { 'X-Forwarded-For': address },
     ...(options.userAgent ? { userAgent: options.userAgent } : {}),
+    ...(options.timezoneId ? { timezoneId: options.timezoneId } : {}),
   });
   await keepTrafficLocal(context, options.thirdParty ?? 'refuse', options.seen);
   return context;
@@ -209,6 +216,7 @@ export async function submitSignIn(page: Page, email: string, password: string):
 export async function signIn(page: Page, email: string, password: string = PASSWORD): Promise<void> {
   await submitSignIn(page, email, password);
   await expect(page).toHaveURL(/\/feed$/);
+  await scriptsRunning(page);
 }
 
 export async function signedInPage(browser: Browser, angler: Angler, options: VisitorOptions = {}): Promise<Page> {
@@ -216,6 +224,15 @@ export async function signedInPage(browser: Browser, angler: Angler, options: Vi
   const page = await context.newPage();
   await signIn(page, angler.email);
   return page;
+}
+
+// The page does not scroll sideways. Compared with the configured viewport, not
+// window.innerWidth: a mobile browser widens its layout viewport to fit content
+// that overflows, so innerWidth grows with the very thing this looks for.
+export async function expectFitsScreen(page: Page): Promise<void> {
+  const limit = page.viewportSize()!.width;
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the page is no wider than the screen')
+    .toBeLessThanOrEqual(limit);
 }
 
 // Until the icon font arrives (it is preloaded from the app's own assets) an
@@ -226,23 +243,40 @@ export async function fontsReady(page: Page): Promise<void> {
   await page.waitForFunction(() => document.fonts.status === 'loaded' && document.fonts.check('24px "Material Symbols Outlined"'));
 }
 
+// Until the deferred application.js has run, a page shows its links but Turbo
+// does not follow them: a click loads the link's whole page, also when the link
+// belongs in a frame ("Log a Catch" then opens /catches/new instead of the form
+// in the logbook, where the saved catch's card would appear). page.goto and
+// page.reload wait for the load event, which comes after the script; a page
+// reached by a click or a form does not, so wait for Turbo's session there.
+export async function scriptsRunning(page: Page): Promise<void> {
+  await page.waitForFunction(() => (window as unknown as { Turbo?: { session?: { started?: boolean } } })
+    .Turbo?.session?.started === true);
+}
+
 // Follows a primary-navigation link the way each layout offers it: the app bar
 // on desktop; on a phone the bottom bar, or its "More" page for the rest.
 // On a phone it waits for the bottom bar before counting its links: right
 // after sign-in the bar may not be parsed yet, a count of 0 would send a
 // bottom-bar link to "More", and /menu never lists those (I-041).
+// Every page on the way, and the one it arrives on, has its scripts running
+// before anything there is clicked.
 export async function navigate(page: Page, testInfo: TestInfo, href: string): Promise<void> {
   await fontsReady(page);
+  await scriptsRunning(page);
   if (!isMobile(testInfo)) {
     await page.locator(`.m3-app-bar__nav a[href="${href}"]`).click();
   } else if (await bottomNavHas(page, href)) {
     await page.locator(`.m3-bottom-nav a[href="${href}"]`).click();
   } else {
     await page.locator('.m3-bottom-nav a[href="/menu"]').click();
+    await expect(page).toHaveURL(/\/menu$/);
     await fontsReady(page);
+    await scriptsRunning(page);
     await page.locator(`.app-menu a[href="${href}"]`).click();
   }
   await expect(page).toHaveURL(new RegExp(`${href.replace(/[/?]/g, '\\$&')}$`));
+  await scriptsRunning(page);
 }
 
 async function bottomNavHas(page: Page, href: string): Promise<boolean> {

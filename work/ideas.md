@@ -311,7 +311,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-028: Personal bests and your species list, private-first
 - Kind: feature
 - Source: market
-- Status: new
+- Status: carded (S2F-150, S2F-151, S2F-152, S2F-153; judge 2026-12-21, feature 1 of 1; refined round 2 per judge gate-1 fixes)
 - Problem: the only reward for logging a size is the Trophy Case, which goes to the single biggest public, photographed fish of a species across the whole app. Most repeat anglers will never hold one, so logging a length or weight feels pointless, and logging tends to tail off by early summer. Nothing tells an angler "that's the biggest crappie you've ever logged" or how many species they've caught.
 - Why anglers would use it: you land a 15-inch crappie and tap Save, and the confirmation says "New personal best crappie: 15 in (was 13.5 in, March)". The catch card carries a small "PB" badge. If you made the catch public, your crew sees the badge in the feed and has something to comment on. Your logbook shows a "Your species" list (12 species, the best of each). Pillar: standout features. Behaviour 1 (a reason to log, with a size, every fish on the water) and behaviour 2 (crew reactions to a PB). Versus other apps: Fishbrain's version sits in a social app where most catches are public. Ours counts private catches, so you get the reward without posting your spot. And unlike our own Trophy Case, every angler can win it.
 - Evidence: market: Fishbrain (personal-best alert and life list in its logbook), BassResource forums (anglers stop keeping logs when the effort doesn't pay off; a catch-photo thread is one of the busiest), Field & Stream and Outdoor Life (record fish lead the news), ASA/OIA 2026 participation report (fishing is becoming occasional, so the log needs a payoff). See work/market/2026-12-16.md. Our code: there is no personal best or species list anywhere (only the platform-wide `TrophyAwarder`). `catches` has `user_id`, `fish_id`, `length` and `weight`, indexed on `user_id`.
@@ -394,7 +394,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-036: Keep logging when the signal drops: catches wait on the phone and send themselves later
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: carded (S2F-200 to S2F-204; judge 2026-12-23, feature 1 of 1, score 4.0)
 - Problem: plenty of good water has one bar or none. Today, if an angler taps Save on the catch form or a species button in bite mode while the signal is gone, the request fails, the catch is lost, and nothing tells them. On a weak-signal day the logbook misses exactly the fish they cared about, and a failed save teaches them not to bother at the water.
 - Why anglers would use it: you opened the spot at the truck where you had signal, walked down the bank, and the bite turned on. Each tap still says "Saved on this phone, will send when you have signal (2 waiting)". Back at the truck the badge clears and the catches are in your logbook with the times you caught them, not the time they uploaded.
 - Evidence: creative bet, backed by the strategy and the market. Strategy theme 2 (fit 5) names "works ... on weak signal" and gives "offline queue" as an example. work/market/2026-12-16.md section 2: Fishing Knots Pro stays installed because it works with no signal, and "Spot2fish has no offline mode (known since 2026-12-15)". The bite-mode card left it out on purpose (work/cards/S2F-039-bite-mode-screen.md, out of scope: "Offline logging"). No app/javascript controller stores anything locally today (only the theme toggle uses localStorage).
@@ -416,7 +416,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-038: Sunrise, sunset and moon at your spot, worked out on the phone
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: carded (S2F-220, S2F-221; judge 2026-12-25, score 3.8; slice 1 only, spots#show, without the bite-mode line; see work/decisions.md for card notes)
 - Problem: the spot page shows the pin, notes and photos but no light or moon. Anglers planning the night before still go to another app to see when it gets light at that water, how long the evening bite window is, and what the moon is doing. The public "Best times to fish" page has a 7-day moon outlook, but nothing ties it to a spot.
 - Why anglers would use it: the night before, you open the spot and see "Tomorrow: first light 6:52, sunrise 7:21, sunset 4:38, last light 5:07 · Waxing gibbous, 82%". You set the alarm off that, and at the water you know how many minutes of evening bite are left.
 - Evidence: creative bet. Strategy theme 2 (fit 5) lists "useful context at a spot (weather, water, sun, moon) from free sources". `MoonPhase` (app/services/moon_phase.rb) already computes the phase offline for the "Best times to fish" page (`MarketingController`, `@outlook`). No sun calculation exists in app/ or lib/.
@@ -559,9 +559,10 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-065: Find out why the database dropped for 3 minutes on 12-17 and make the app survive the next one
 - Kind: health
 - Source: triager
-- Status: new
+- Status: needs-scott (2026-12-23 Sentry run: the cause is only in the platform's database events for 12-17 17:15-17:25 UTC, and a plan change is billing; no code change until the cause is known)
 - Problem: on 2026-12-17 from about 17:18 to 17:21 UTC every page and job failed: the daily production monitor was red on `ready` ("not ready: database") and Sentry logged over 400 connection errors plus a failed job enqueue. It is the third database connection outage in 5 months (12-05 earlier this month), so anglers hit error pages and background jobs enqueued then may be lost.
-- Evidence: work/triage/2026-12-18.md (Production health), monitor run 50112337821; Sentry connection-error issues 3S, 3T, 3V (claimed by the weekly Sentry run, not repeated here), 444 events/0 users, 12-17.
+- Evidence: work/triage/2026-12-18.md (Production health), monitor run 50112337821; Sentry connection-error issues 3S, 3T, 3V (claimed by the weekly Sentry run, not repeated here), 444 events/0 users, 12-17. Triage work/triage/2026-12-23.md (444 events): looks like a database server restart; no user job shown lost (the one failed enqueue was a recurring task), so this narrows the lost-jobs concern above.
+- Sentry: 7905007949, 7905007964, 7905011954
 - Proposal: first get the cause from the platform's database events and connection counts for that window (Scott's access needed; no code change until known). Then check pool size against the connection limit and that the app reconnects after a failover, and whether a job enqueue lost in the window can be recovered or re-run by a recurring sweep.
 - Value: high  ·  Effort: S
 - Risks: core flows down (sign in, save spot, feed); lost enqueues (welcome email, geocode, photo moderation). Any fix touching `config/database.yml` pool settings is a runtime config change; platform or billing changes (a larger database plan) are a hard stop for Scott.
@@ -664,7 +665,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-074: Runtime smoke fails when the 10-minute OperationsCheck cron check-in lands in its Sentry window
 - Kind: health
 - Source: orchestrator (tech-debt loop thread, 2026-12-17)
-- Status: new
+- Status: done (S2F-188, v289)
 - Problem: `script/runtime_smoke/sentry_stage.rb` fails "only events, transactions, sessions and client reports were sent (check_in, event, transaction)" whenever the `OperationsCheck` recurring task (every 10 minutes, Sentry cron `operations-check`) fires during the Sentry stage. Seen three times: S2F-036 (8eafcc7), S2F-038 (3c4a113, 14:40Z) and main 7f84162d (21:30:05Z, 2026-12-17, run 50161497713), which left `CI gate` red on main although the same code passed on 0aaf07f5 a minute earlier.
 - Risk if ignored: about one push in ten gets a red `CI gate` for nothing; on main that blocks the releaser's CI check and invites re-runs.
 - Evidence: the three logs above; `ALLOWED_ITEM_TYPES` in sentry_stage.rb lacks `check_in`; the failures line up with :x0 minutes.
@@ -731,7 +732,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-055: Trip forecast card: style it and keep it short on phone before it reaches members
 - Kind: health
 - Source: release
-- Status: new
+- Status: carded (S2F-155)
 - Problem: the flag-rollout anglers review of `trip_forecast` (off -> admins, 2026-12-18) found the card unstyled: no stylesheet defines the `trip-forecast__*` classes, so spot names render as small h6 text and periods as plain browser bullets. On a 390px phone, 2 spots over 3 days already make the card about 770px tall and push the trip's spot cards off screen; 5 spots over 7 days would be up to 70 lines. The forecast also lists spots in a different order (by name) from the spot cards below it.
 - Why anglers would use it: the forecast is the thing they check the night before; it has to be scannable at a glance on a phone without burying the spots.
 - Evidence: anglers reviewer screenshots in work/flag-reviews/trip_forecast/ (02-soon-phone.png, 03-soon-dark-phone.png), run against the e2e NWS stub. Break reviewer note: one slow NWS success near the 8s call budget can hold a request about 20s (budget is checked only before each call); check real timings before pct:25.
@@ -761,6 +762,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Evidence (2): 2026-12-19 on desktop too: [journeys-desktop] e2e/journeys.spec.ts:585, PR 354 head 71761a2 (S2F-084, no trips code), job 155720748907; same stall at the second `.nested-form-wrapper md-outlined-select`.
 - Value: medium  ·  Effort: S
 - Risks: e2e only unless the app drops the tap. Must not be loosened, skipped or retried (docs/test_reliability.md rules 6 and 8). Each occurrence turns CI gate red on an unrelated PR.
+- More evidence (2026-12-23, PR 446 head 0af16564, job 158742498776): the trips journey failed on mobile at journeys.spec.ts:691, one step later: the "Trip was successfully created." message never came. That change touches no trip code, and the journey passed 24 of 24 locally.
 
 ## I-082: An angler can always delete their own bite report
 - Kind: health
@@ -774,7 +776,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-083: Mutation testing for SpotReportsController
 - Kind: health
 - Source: reviewer (S2F-090, PR 348)
-- Status: new
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
 - Problem: the new controller decides who may post or delete a bite report, but has no `config/mutation.yml` subject (left out of S2F-090 so that PR had only one gate_integrity stop). A 100/100 coverage floor holds it meanwhile.
 - Proposal: add a subject for `SpotReportsController#set_viewable_spot`, `#spot_report_params`, `#destroy`, checked by spot_reports_spec and ownership_sweep_spec, plus the path in .github/workflows/mutation.yml.
 - Value: medium  ·  Effort: S
@@ -812,6 +814,28 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: use the same m3-btn markup as the main My Spots empty state; visual check at phone and desktop width.
 - Value: low  ·  Effort: XS. Fix before want_to_try_spots widens past admins.
 
+## I-121: Personal best notice contradicts itself on a heavier tie, and any length beats a weight-only fish
+- Kind: health
+- Source: release
+- Status: carded (S2F-154, released; status corrected by the judge 2026-12-25)
+- Problem: the flag-rollout anglers review of `personal_bests` (off -> admins, 2026-12-22) approved admins but would hold pct:25 on two cases. (1) Same length, heavier fish: logging 22 in / 7 lb after 22 in / 6 lb says "New personal best Largemouth Bass: 22 in (was 22 in, December 2026)", so the notice hides the weight that improved. (2) Any length outranks a weight-only catch: a 9 in smallmouth logged after a 5 lb one says "New personal best Smallmouth Bass: 9 in (was 5 lb, December 2026)" and takes the PB chip from the 5 lb fish.
+- Why anglers would use it: a personal best is only worth celebrating if it is right; anglers who only weigh their fish would see a small fish crowned over their real best.
+- Evidence: reviewer screenshots same-length-heavier-phone.png and small-measured-beats-weight-only-phone.png (project files, flag-reviews/personal_bests/admins-2026-12-22/). `PersonalBests.announcement_for`, `ORDER_SQL` and `sort_key` in app/services/personal_bests.rb; spec/services/personal_bests_spec.rb pins both messages, so the specs change with the fix.
+- Proposal: name the measure that improved when the lengths are equal (for example "22 in, 7 lb (was 22 in, 6 lb, ...)"). Decide a rule for species with mixed measures, for example: a catch with only a length never announces over, or takes the chip from, a weight-only best it cannot be compared with. Keep `ORDER_SQL` and `sort_key` in step (SpotPatterns ranks with the same rule).
+- Value: medium (gate for pct:25)  ·  Effort: S
+- Risks: SpotPatterns shares the ranking, so check its panel too. Touches schema: no. iOS: no.
+
+## I-122: Retire flag winter_species_content
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `winter_species_content` (winter section on species pages and the winter line on the best-times page) has been on for everyone since 2026-12-19T07:23:47Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-22 07:24Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main d3538ca: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop `winter_species_content?` (helper and method) from app/controllers/base_public_controller.rb and its uses in app/controllers/fish_controller.rb (including the cache key part), app/controllers/marketing_controller.rb (drop `winter_line_for_this_visitor_only?` too, so the best-times page is always publicly cached) and app/views/fish/show.html.erb; update the comment in app/views/fish/_winter.html.erb; remove flag-off examples and stubs for it in the specs (marketing, fish, public_pages_http_cache) and in e2e/pages.spec.ts, and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature and the ice safety notice.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); public pages must keep their HTTP caching. Touches schema: no. iOS: no.
+
 ## I-087: After posting a bite report the phone lands at the top of the spot page
 - Kind: polish
 - Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
@@ -819,6 +843,39 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: the create redirect points at `#bite_reports`, but Turbo follows it by fetch and drops the fragment, so on a phone the angler lands at the top of the spot page and has to scroll back down to see "Your bite reports here". Shots: /mnt/project-files/flag-reviews/spot_bite_reports/admins-2026-12-20/08-posted-phone.png.
 - Proposal: after a successful post, scroll the own-list section into view (turbo_stream replace of the card + list, or a small Stimulus scroll on the flash), e2e on journeys-mobile.
 - Value: medium  ·  Effort: S. Not a hold for admins; worth fixing before pct:25.
+
+## I-123: Retire flag smart_catch_form
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `smart_catch_form` ("Log a catch" opens with your usual species on top, the spot of your catch from the last 12 hours and its recent bait) has been on for everyone since 2026-12-19T12:57:14Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-22 15:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 95300df: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop `smart_catch_form?` and its three uses in app/controllers/catches_controller.rb (`new`, `create`, the usual-species list; keep the new/create action check there); drop the flag wording in the comments of app/services/smart_catch_defaults.rb, app/javascript/controllers/catch_prefill_controller.js and app/views/admin/dashboard/_smart_catch_form.html.erb, and in docs/app_map.yml; remove flag-off examples and `FeatureFlag` stubs for it in spec/requests/catches_spec.rb and spec/requests/admin_spec.rb and keep the "on" examples and the e2e journey green; delete its `docs/feature_flags.yml` entry. Keep the feature, the `logged_via` prefill markers and the /admin panel (`smart_catch_form_stats`), which are not flags.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); the form must still read only the angler's own catches and spots. Touches schema: no. iOS: no.
+
+## I-171: Retire flag want_to_try_spots
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `want_to_try_spots` (the "Haven't fished it yet (want to try)" mark on own spots, its chip and the My Spots filter) has been on for everyone since 2026-12-21T07:12:24Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-24 07:12Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 43a3cb5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove `WantToTry.enabled?` and its uses: app/services/want_to_try.rb (`chip?` keeps the owner rule, `clear_for_catch!` keeps the ownership subquery), app/controllers/spots_controller.rb (the filter keeps its `@tab == 'mine'` guard; `want_to_try` is always permitted), app/views/spots/index.html.erb and app/views/spots/_form.html.erb. Drop the flag wording in the comments of app/services/want_to_try.rb and app/views/admin/dashboard/_want_to_try.html.erb and in docs/app_map.yml. Remove the flag-off examples and `FeatureFlag` stubs in spec/services/want_to_try_spec.rb and spec/requests/ (want_to_try, want_to_try_catch, bite_mode, spots, admin), and keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the feature, the column and the /admin panel.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
+
+## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
+- Kind: polish
+- Source: release
+- Status: new
+- Problem: (1) at the end of the Edit Catch page on a 390x844 phone, the "Delete catch" button is about half covered by the bottom nav (button y 756-796, nav from about 778). (2) After deleting a catch or a spot from its edit page on the web, the angler stays on the edit page with its content removed and a "Back to ..." link to the deleted record (404), plus a short toast. `destroy.turbo_stream.erb` only removes the card, which suits a list but not an edit page.
+- Why anglers would use it: the delete button should be fully visible, and after deleting they should land on their logbook or My Spots.
+- Evidence: flag-rollout anglers review of `delete_confirm` off -> admins, 2026-12-24, in the running app on phone and desktop. Not caused by that flag: a spot delete with the flag off ends on the same page.
+- Proposal: enough bottom space on the edit pages to clear the nav; after a delete from an edit or show page go to the list (`catches_path`, `spots_path`, `trips_path`) with the notice, and keep the in-place removal for deletes from a list. Check trips too. System specs for both, phone and desktop.
+- Value: medium  ·  Effort: S
+- Risks: the iOS shell has its own way back after a delete (`refresh_or_respond_with_success`); leave it as it is. Touches schema: no. iOS: check only.
 
 ## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
 - Kind: polish
@@ -828,3 +885,983 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: treat the spot_reports create re-render like spots#show for the FAB and the nav highlight; request spec for the body class and the active tab.
 - Value: low  ·  Effort: S
 
+## I-084: Retire flag trophy_beaten_notice
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `trophy_beaten_notice` (email + push to an angler whose trophy was beaten) has been on for everyone since 2026-12-17T01:03:20Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (runs 2026-12-20 03:44Z and 06:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 1f082db and 0368bee: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop the flag check in app/services/trophy_beaten_notice.rb (`FLAG` and rule 6 of its header) and the matching comment in app/jobs/trophy_beaten_notice_job.rb; drop the `FeatureFlag.enabled?(:trophy_beaten_notice, ...)` wrapper in app/views/admin/dashboard/index.html.erb so the trophy-notices panel always shows; remove `'trophy_beaten' => :trophy_beaten_notice` from `EmailPreferences::SWITCH_FLAGS` so its settings switch always shows; remove flag-off examples and `FeatureFlag` stubs for it in the specs (trophy_beaten_notice service/job, email_preferences, admin dashboard, profile edit, one-click unsubscribe, email preferences QA) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-085: Retire flag winback_email
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `winback_email` (the one-time recap email to lapsed anglers) has been on for everyone since 2026-12-17T01:59:19Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (runs 2026-12-20 03:44Z and 06:44Z) lists it as `retire`.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 1f082db and 0368bee: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop `FLAG` and the per-recipient flag check in app/jobs/winback_email_job.rb (and the `ANY_ADMIN` probe if nothing else uses it), the flag comments in app/mailers/winback_mailer.rb and config/recurring.yml; drop the `winback_email` checks in app/controllers/admin/dashboard_controller.rb (preview), app/views/admin/dashboard/index.html.erb and app/views/admin/analytics/engagement.html.erb; remove `'winback' => :winback_email` from `EmailPreferences::SWITCH_FLAGS`; delete spec/config/winback_flag_default_spec.rb and the flag-off examples/stubs in the job, mailer, admin and email-preference specs, keeping the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature, its 90-day cap, opt-out and the `winback_email_sent_at` column (not a flag). The 1,500/day email budget check stays.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); the job's send volume must not change. Touches schema: no. iOS: no.
+
+## I-086: Retire flag bite_mode
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `bite_mode` (the big-button screen on an own spot that logs a private catch per tap) has been on for everyone since 2026-12-17T04:14:05Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-20 06:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 0368bee: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop the `FeatureFlag.enabled?(:bite_mode, current_user)` guard in app/controllers/bite_mode_controller.rb and the flag wording in its header comment and in config/routes.rb; drop the `FeatureFlag.enabled?(:bite_mode, ...)` wrapper in app/views/spots/show.html.erb so the Bite mode entry always shows on an own spot; update the comment in app/views/admin/dashboard/_bite_mode.html.erb; remove flag-off examples and `FeatureFlag` stubs for it in the specs (bite_mode, bite_mode_qa, catches, spot_patterns, admin, smart_catch_defaults and any other spec that stubs it) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature and the owner-only check.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no.
+
+## I-089: Retire flag spot_patterns
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `spot_patterns` (the "What works here" panel on an own spot, plus the panel's "Log a catch here" link) has been on for everyone since 2026-12-18T04:47:32Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-21 06:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main c112038: stage on, cleanup "on for everyone for 3 days".
+- Proposal: drop the `FeatureFlag.enabled?(:spot_patterns, ...)` checks in app/services/spot_patterns.rb (`visible_to?` keeps only the owner/co-owner rule) and in app/controllers/catches_controller.rb (`from_spot_patterns?` and the spot preselect guard), and the flag wording in comments there and in app/views/spots/_patterns.html.erb and app/views/admin/dashboard/_spot_patterns.html.erb; remove flag-off examples and `FeatureFlag` stubs for it in the specs (spot_patterns, catches, admin and any other spec that stubs it) and keep the "on" examples green; delete its `docs/feature_flags.yml` entry. Keep the feature, the owner-only rule, `logged_via: 'spot_patterns'`, `users.spot_patterns_seen_at` and the /admin panel (not flags).
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); non-owners must still never see the panel. Touches schema: no. iOS: no.
+
+## I-129: Production environment settings have no spec: mail host, SMTP password, log level, queue and cache adapters
+- Kind: health
+- Source: maintainer
+- Status: carded
+- Problem: no spec loads `config/environments/production.rb` and reads back what it set. `grep -rn "production.rb\|force_ssl\|default_url_options\|log_level" spec` finds only `spec/lib/allowed_hosts_spec.rb` (parser, not the environment) and `spec/mailers/devise_account_change_mailer_spec.rb` (which reads the *test* mailer config). The CI "Production boot" job (`.github/workflows/ci.yml`) proves the app boots, not what it is configured to do; `script/runtime_smoke.rb` checks only the HTTPS redirect and the `/up` exemption over HTTP. SimpleCov (`spec/coverage/profile.rb`) covers `app`, `lib`, `lib/tasks` and `config/initializers`, so `config/environments/*.rb` and the ERB in `config/*.yml` are outside the 96.4%/85.4% floor. Things nothing pins today: `action_mailer.default_url_options[:host]` (APP_HOST, else a hard-coded `integration-spot2fish-…herokuapp.com` fallback), `raise_delivery_errors` (assigned `false` at line 92, then `true` at line 97: only the last one counts), `delivery_method :smtp` + `SMTP_PASSWORD` over the legacy `password`, `log_level` from `RAILS_LOG_LEVEL` (default info), the `LOG_FORMAT=plain` vs structured-JSON logger branch, `cache_store :redis_cache_store`, `active_job.queue_adapter` (solid_queue, or `ACTIVE_JOB_QUEUE_ADAPTER`), `active_storage.service :microsoft`, `force_ssl` + `ssl_options` exclusion, `consider_all_requests_local false`, `eager_load true`, `attributes_for_inspect [:id]`, and the `config.hosts` wiring when ALLOWED_HOSTS is set.
+- Risk if ignored: one line edit (a merge, a Rails `app:update`) can send every Devise reset/confirm link to the wrong host, turn mail failures silent, drop JSON logs (which `docs/operations.md` alarms read), or move jobs off Solid Queue, and every spec still passes. The same holds for `config/environments/test.rb` and `development.rb` (e.g. test.rb's `RAILS_DEPRECATIONS` raise switch and blank Turnstile keys).
+- Proposal: add `spec/config/production_environment_spec.rb` that boots `RAILS_ENV=production` in a subprocess, the way `spec/config/puma_config_spec.rb` and its database-pool check already do. Use the placeholder env from the "Production boot" job plus a dummy SECRET_KEY_BASE. A `bin/rails runner` prints the settings above as JSON, and the spec asserts each one, with variants for APP_HOST set/unset, SMTP_PASSWORD vs `password`, LOG_FORMAT=plain, RAILS_LOG_LEVEL=debug, ACTIVE_JOB_QUEUE_ADAPTER=async and ALLOWED_HOSTS set. Add a small `spec/config/test_environment_spec.rb` for the test.rb switches the suite relies on (deprecation raise, queue adapter :test, onboarding tour off, blank Turnstile keys). Pin the current values; do not change production.rb in this card. Flag the double `raise_delivery_errors` and the integration-host fallback to Scott as a separate decision.
+- Value: high  ·  Effort: S-M (one subprocess spec file, about 15 examples; 1 card)
+- Risks: subprocess boot is slow (~5-10 s), so do one boot per env variant, not per example. Needs no secrets or network.
+
+## I-090: One documented list of environment variables, kept in sync with the code by a spec, and tests for the ones never exercised
+- Kind: health
+- Source: maintainer
+- Status: carded
+- Problem: there is no `.env.example` or env var list. Vars are documented piecemeal (`docs/deploy_runbook.md` names ALLOWED_HOSTS/APP_HOST/SMTP_PASSWORD; others live in code comments). Grepping `ENV[...]`/`ENV.fetch(...)` across `app config lib` plus the constant-indirected ones (`AllowedHosts::ENV_KEY`, `AppRevision::ENV_KEYS`, `RedisConfig::ENV_KEY`, `PhotoModerationSweep::DAILY_LIMIT_ENV`, `SendPushNotificationJob.credential('APNS_*')`, `AzureHealthcheck#cred`, `FEATURE_<NAME>` in `lib/feature_flag.rb`) gives about 67 names. Of those, **no spec mentions** APP_HOST, SMTP_PASSWORD, SENTRY_DSN, GOOGLE_KEY (interpolated into the Maps script tag in both `application` layouts), GOOGLE_SITE_VERIFICATION (`layouts/_meta`), TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY (specs stub `TurnstileVerifier.site_key` instead of the env), JOB_CONCURRENCY (`config/queue.yml`), SOLID_QUEUE_SHUTDOWN_TIMEOUT, SOLID_QUEUE_IN_DEV, RAILS_DEPRECATIONS, YOUTUBE_API_KEY, APNS_P8_KEY, TEST_DATABASE_NAME, PORT, PIDFILE and E2E_REAL_BACKENDS / E2E_SMTP_PORT / E2E_STUB_PORT. Bad values are unguarded: `ENV.fetch('SOLID_QUEUE_SHUTDOWN_TIMEOUT', 15).to_i` turns a typo into a 0-second shutdown, and `SENTRY_TRACES_SAMPLE_RATE` `.to_f` turns "abc" into 0 and lets "10" through. PHOTO_MODERATION_SWEEP_DAILY_LIMIT is the good example: it rescues bad input and clamps.
+- Risk if ignored: a new var (or a renamed one) ships without anyone knowing it must be set on Heroku. A missing or typo'd value fails silently (no tracing, jobs killed mid-run on deploy, no CAPTCHA) instead of at boot or in a spec.
+- Proposal: (1) add `docs/env_vars.yml`, one entry per var: name, where it is read, required in production?, default, what absent means, and secret yes/no (names only, never values). (2) Add `spec/config/env_vars_inventory_spec.rb`. It greps `app config lib Procfile` for ENV reads (literal names plus the known constant indirections) and fails when the code reads a var the list lacks or the list names a var nothing reads. (3) Add presence/absence/bad-value examples for the untested vars, in the specs that own them: `spec/initializers/sentry_spec.rb` (DSN absent = disabled; bad sample rate), `spec/services/turnstile_verifier_spec.rb` (env beats credentials; blank = off), a request spec for GOOGLE_SITE_VERIFICATION/GOOGLE_KEY rendering in `spec/requests/home_spec.rb`, `spec/config/puma_config_spec.rb` (JOB_CONCURRENCY in queue.yml, SOLID_QUEUE_SHUTDOWN_TIMEOUT) and `spec/jobs/send_push_notification_job_spec.rb` (APNS_P8_KEY). APP_HOST/SMTP_PASSWORD are covered by I-129. Where a bad value is silently coerced today, pin the current behaviour and raise the fix as its own idea; do not change behaviour in this card.
+- Value: high  ·  Effort: M (2 cards: list + sync spec; then the per-var examples)
+- Risks: the list must hold names and meanings only, never values or hostnames of secrets. The grep must not read `.env`-style files or credentials.
+
+## I-091: Unit specs for the privacy filters in FeedSources and the other untested services and concerns
+- Kind: health
+- Source: maintainer
+- Status: carded
+- Problem: comparing `app/{models,services,jobs,helpers}` and `lib/` with `spec/` by filename and constant name: `app/services/feed_sources.rb` (175 lines: it builds every feed candidate pool and applies `not_under_review`, `shared_publicly`, `Trophy.visible`, `Recast.visible`, blocked-author and smoke-account exclusions) has **no spec that names it** (0 references). Neither do `app/services/report_queue_preload.rb` (76 lines, admin mod queue), `app/services/angler_stats.rb`, `app/services/png_chunk_checksums.rb` (repairs PNGs after GPS scrubbing in `PhotoLocationScrubber`), `app/models/concerns/location_refresh.rb` (when a spot triggers a Nominatim geocode), `app/models/concerns/smoke_account.rb`, `app/helpers/home_helper.rb`, `lib/us_states.rb`, `lib/starter_feed/{avatar_fetcher,spot_seeder,video_results}.rb` and `lib/db_integrity/safe_constraints.rb` (188 lines; only 3 indirect references). These are reached only through request specs, so a broken filter shows up as "feed looks a bit different", not as a named failure. `FeedSources`, `LocationRefresh` and `PngChunkChecksums` are not in `spec/coverage/floor.rb` CRITICAL_FILES, although spot privacy and Block are.
+- Risk if ignored: a private catch, reported post or blocked angler's video leaking into the "All" feed would be caught only if a feed request spec happened to seed that exact case. That is an App Store UGC requirement (Block) and the spot-privacy invariant.
+- Proposal: card 1: `spec/services/feed_sources_spec.rb`, one example per pool (posts, recasts, videos, my_spots, catches, trophies, authored/crew) asserting it excludes private, reported (under review), blocked-author and smoke-account rows, plus window/anchor behaviour; then add `app/services/feed_sources.rb` to CRITICAL_FILES at the measured value. Card 2: `spec/models/concerns/location_refresh_spec.rb` (new spot with/without city, moved spot, move plus location in the same save, unrelated save does not enqueue), `spec/services/png_chunk_checksums_spec.rb`, `spec/services/report_queue_preload_spec.rb`, `spec/services/angler_stats_spec.rb`, `spec/models/concerns/smoke_account_spec.rb`, `spec/lib/db_integrity/safe_constraints_spec.rb`, `spec/lib/us_states_spec.rb`.
+- Value: high (feed privacy) / medium (rest)  ·  Effort: M (2 cards)
+- Risks: none to production. Keep the specs prosopite-clean, with no allowlist additions.
+
+## I-092: End-to-end journeys for account deletion, the iOS app variant, and the other destructive actions
+- Kind: health
+- Source: maintainer
+- Status: carded
+- Problem: e2e is strong for pages: `spec/routing/e2e_route_coverage_spec.rb` makes every GET route appear in `e2e/route_coverage.yml`, and `e2e/journeys.spec.ts` (1,991 lines, 29 tests) covers sign-up, spots, trips, logbook, social (comment, report, block), Skipper and admin. But the YAML only tracks GET routes, so destructive POST/DELETE journeys are not enforced. `grep -i "delete.*account\|Delete Account"` over `e2e/` finds nothing, although the Delete Account button on `devise/registrations/edit.html.erb` (behind a turbo_confirm) is the in-app deletion the App Store and the privacy policy promise. Catch deletion has no journey (no `delete` + catch match in journeys.spec.ts). The Turbo Native UA (`:app` variant layout, no web nav, More-tab `/menu`) is driven only by `e2e/gates/third_party.spec.ts`, with no user journey.
+- Risk if ignored: a broken confirm dialog or a layout change could hide or break account deletion without any red check (request specs post straight to the endpoint), and that is an App Store rejection reason. Native-only layout regressions are found by Scott on a phone.
+- Proposal: add to `e2e/journeys.spec.ts`: (1) "account deletion: a new angler deletes their account from Edit Profile, confirms the dialog, is signed out, and cannot sign back in; dismissing the dialog deletes nothing", (2) "logbook: delete a catch, it leaves the logbook and the feed", (3) "iOS app variant: with the Turbo Native user agent, sign in, open feed, spots, a spot, the More menu and Skipper; no web nav bar is rendered", reusing `newVisitor(..., { userAgent })` from `e2e/support/journey.ts`. Optionally list `registrations#destroy` in a comment in `e2e/route_coverage.yml`; do not change the coverage spec's rules in this card.
+- Value: medium-high  ·  Effort: S-M (1-2 cards)
+- Risks: the deletion journey must use its own freshly signed-up account, never a seeded QA user shared by other tests.
+
+## I-093: Integration sweep of every signed-in page under the iOS app user agent, plus edge input for the push-token API
+- Kind: health
+- Source: maintainer
+- Status: carded
+- Problem: request coverage is enforced per action (`spec/support/route_coverage.rb`, with UNTESTED and SYSTEM_SPEC_ONLY both empty) and by the ownership, location-privacy and native-CSRF sweeps in `spec/routing/`. Every one of those sweeps uses the web user agent, though. `spec/requests/hotwire_native_spec.rb` (29 examples) checks the `:app` layout on a handful of pages (feed, FAQ, 404, sign-in, configurations), so a page whose view or helper breaks only under `application.html+app.erb` / `public.html+app.erb` would pass the suite. Separately, `spec/requests/api/v1/device_tokens_spec.rb` has 5 examples and none sends a missing or blank `token` (the controller calls `params.require(:token)` and `find_or_initialize_by`). `device_tokens_controller.rb` has only a line floor, no branch floor, in `spec/coverage/floor.rb`.
+- Risk if ignored: the iOS app is a first-class client, and a 500 that shows only in the native layout would reach the App Store build unnoticed. A blank token would create an empty `DeviceToken` row or a 500, depending on validations nobody tests.
+- Proposal: add `spec/routing/native_variant_sweep_spec.rb`, built on `RouteCoverage.entries` like the other sweeps: every GET route a signed-in owner can open (with records from factories) answers 2xx/3xx under the Turbo Native UA and renders no web nav. Tag it `route_sweep: true` so it does not count toward route hits. Add missing, blank and overlong `token` examples to `spec/requests/api/v1/device_tokens_spec.rb`, and add a branch floor for the controller once measured.
+- Value: medium  ·  Effort: S (1 card)
+- Risks: none; specs only.
+
+## I-094: Account deletion loses its farewell message (Turbo reload drops the flash)
+- Kind: health
+- Source: loop (S2F-129 developer finding, PR 370)
+- Status: carded (S2F-136)
+- Problem: after `DELETE /users` the angler lands on `/` with an empty `#flash`; the "Bye! Your account has been successfully cancelled." notice never shows. Playwright trace: `POST /users` 303, `GET /` 200, `GET /` 200 again. Turbo fetches `/` (consuming the flash), then does a full reload because `layouts/application.html.erb` tracks `abraham.js` with `data-turbo-track="reload"` and `layouts/home.html.erb` does not. Other redirects from signed-in pages to `/` (e.g. the unsubscribe notice) likely lose their flash the same way.
+- Risk if ignored: anglers who delete their account (App Store requirement) get no confirmation; other notices on `/` silently vanish. Blocks S2F-129's journey from landing.
+- Proposal: make the tracked assets match between the two layouts (or otherwise stop the double load), and prove it with the S2F-129 journey plus a check on another redirect-to-root notice.
+- Value: medium · Effort: S
+- Risks: layout change touches every signed-out landing visit; visual check.
+
+## I-095: Trip page with 2+ spots has an N+1 (Prosopite raises in test)
+- Kind: health
+- Source: loop (S2F-132 developer finding, PR 371)
+- Status: new
+- Problem: `GET /trips/:id` for a trip with two or more spots raises a Prosopite N+1 in request specs (web and app user agents). `trips/show.html.erb:35` renders `spots/_spot` once per spot, each running ownership check, `users.first`, likes, comment count and top comments.
+- Risk if ignored: slower trip pages as trips grow; S2F-132's sweep had to use a one-spot trip to stay green.
+- Proposal: preload per the house pattern (`CommentPreload`, includes for users/likes) in `TripsController#show`; add a request spec for a two-spot trip page.
+- Value: medium · Effort: S
+- Risks: none beyond the controller query change.
+
+## I-096: One tap deletes a catch, spot or trip with no confirm
+- Kind: health
+- Source: loop (S2F-130 refiner note; judge confirmed 2026-12-21)
+- Status: carded (S2F-210)
+- Problem: "Delete catch" (`catches/edit.html.erb:12`), "Delete" (`spots/edit.html.erb:12`) and "Delete trip" on the trip page have no confirm dialog; one tap removes the record with its photos and trophies.
+- Proposal: add `data-turbo-confirm` (house pattern used by Delete account) to the three buttons, with journeys that dismiss and accept.
+- Value: medium · Effort: S
+- Risks: none; UI only.
+
+## I-097: A blank TURNSTILE_SECRET_KEY or GOOGLE_KEY env var overrides credentials
+- Kind: health
+- Source: loop (S2F-123/125 refiner notes)
+- Status: carded (S2F-139)
+- Problem: blank env values count as set, so a blank `TURNSTILE_SECRET_KEY` turns the sign-up CAPTCHA off even when credentials hold a key, and a blank `GOOGLE_KEY` renders the Maps script with an empty key in both layouts.
+- Proposal: treat blank as unset (`.presence`) at each read; S2F-125's pinned "known gap" examples flip to the fixed behaviour.
+- Value: medium (security) · Effort: S
+- Risks: secrets-adjacent reads; no values in the diff.
+- Judge (2026-12-21, re-run): stays new (3.1, below 3.5; health slot held by I-099). When carded: depends_on [S2F-125] (PR 380 merged first; it flips that card's known-gap examples), keep test.rb's '' Turnstile-off path, ENV names only, hard_stop [secrets] if it touches config/credentials*.
+
+## I-098: Numeric env vars accept typos silently (shutdown timeout, Sentry sample rate, job concurrency, token length)
+- Kind: health
+- Source: loop (S2F-123/124/133 refiner notes)
+- Status: carded (S2F-140, S2F-141)
+- Problem: a non-numeric `SOLID_QUEUE_SHUTDOWN_TIMEOUT` becomes a 0-second shutdown; `SENTRY_TRACES_SAMPLE_RATE` has no range check ("abc" -> 0, "10" accepted); non-numeric `JOB_CONCURRENCY` reaches `config/queue.yml` as a string; device tokens have no length limit.
+- Proposal: parse with `Integer()/Float()` and a clamp, falling back to the documented default with a boot warning; cap device token length in the model.
+- Value: low · Effort: S
+- Risks: boot config; Procfile/app.json untouched.
+- Judge (2026-12-21, re-run): stays new (2.8, below 3.5). When carded: split boot-config parsing (depends_on [S2F-124], PR 384) from device-token length (after S2F-133); hard_stop [billing] if Procfile or app.json is touched.
+
+## I-099: Blocked anglers' posts still reach the feed (recasts, surviving follows, smoke accounts)
+- Kind: health
+- Source: loop (S2F-126 developer findings, PR 373; each reproduced with a throwaway spec)
+- Status: carded (S2F-137, S2F-138)
+- Problem: in `app/services/feed_sources.rb`: (1) if someone the viewer follows recasts a post by an angler the viewer blocked, the blocked angler's post reaches the authored pool and `#recasts`; (2) if a follow to a blocked user survives the block, their posts reach `#posts` and the authored pool (those scopes don't subtract `blocked_user_ids`); (3) a followed smoke-test account's posts reach the authored pool and `#posts`.
+- Risk if ignored: Block must hide content (App Store UGC requirement, CLAUDE.md); (1) and (2) break that promise.
+- Proposal: subtract `blocked_user_ids` (and the recast's original author) and smoke accounts in every crew scope; flip S2F-126's documented gaps into asserting examples.
+- More leaks (S2F-126 QA, reproduced): `#hydrate` still returns a catch or spot made private after the pool was built (`catch_includes` lacks `shared_publicly`, `spot_includes` checks only reports) and the post/video of an angler blocked mid-scroll; `#my_spots` lists a spot shared by a blocked angler if the share outlives the block.
+- Value: high (privacy/App Store) · Effort: S
+- Risks: feed composition; keep seed/anchor determinism.
+
+## I-100: Discover still hides blocked anglers one way only
+- Kind: health
+- Source: loop (S2F-137 gate-1 judge note)
+- Status: new
+- Problem: `DiscoverController#blocked_ids` (posts and official posts) uses the one-way `blocked_user_ids`, while permalinks, SpotsController, Discover spot cards and (after S2F-137) the feed hide content across a block in both directions.
+- Proposal: use `blocked_either_way_ids` there, with a request spec for each direction.
+- Value: medium (consistency, App Store UGC) · Effort: S
+- Risks: read-side filter only; no block rows change.
+
+## I-101: Playwright e2e job can time out on a slow apt mirror before tests run
+- Kind: health
+- Source: loop (S2F-141 developer, PR 395 CI run 50872590120)
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
+- Problem: `npx playwright install-deps chromium` took 8 of the job's 15 minutes (apt at 47 kB/s from azure.archive.ubuntu.com), leaving ~2 minutes for 209 tests; the job timed out with no test failing. `rerun-failed-jobs` is refused from cloud sessions (403), so a card's CI stays red until its next push.
+- Proposal: cache the Playwright system deps (or use the Playwright container image), or exclude install-deps from the test-time budget. Touches .github/ (gate_integrity: Scott).
+- Value: medium (CI reliability) · Effort: S
+- Risks: workflow change; needs Scott.
+
+## I-102: The GPS scrubber lets 70 of 173 mutants through, and no gate holds it to its coverage
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: carded (S2F-144, 2026-12-22; config/mutation.yml half: S2F-181, refiner 2026-12-22, Scott approved gate_integrity 2026-12-22T14:34Z; was picked: judge 2026-12-22: health, Scott's ask, score 4.0; spec + floor.rb half only: kill the privacy survivors in photo_location_scrubber_spec.rb and add the two raise-only CRITICAL_FILES entries; the config/mutation.yml subjects are a separate hard_stop [gate_integrity] card for Scott; no production code)
+- Problem: `PhotoLocationScrubber` strips GPS from every upload. It is how the privacy policy's "photos don't reveal where you fished" promise is kept. It is not a subject in `config/mutation.yml` and not in `spec/coverage/floor.rb` CRITICAL_FILES (`grep -n "scrub\|png_chunk\|uploaded_image" config/mutation.yml spec/coverage/floor.rb` finds nothing). Neither are `PngChunkChecksums` (which re-signs a PNG after the scrub) or `UploadedImage`. I ran the existing mutation runner with a scratch config (`bin/mutation-test --config /tmp/disc-mut.yml --subject ...`, with `spec/services/photo_location_scrubber_spec.rb` as the specs):
+  - `app/services/photo_location_scrubber.rb`: 103 killed, **70 survived**.
+  - `app/services/png_chunk_checksums.rb`: 21 killed, 9 survived.
+
+  Survivors that matter for privacy:
+  - `:31 TYPE_SIZES` (RATIONAL 8 -> 7) survives. A GPS coordinate is 3 RATIONALs (24 bytes), and no spec checks that *every* coordinate byte is blanked.
+  - `:125 blank_entry` (`size > 4 && size <= MAX_VALUE_BYTES` -> keep only the left or right side; `> 4` -> `>= 4`) survives, so the rule for when an out-of-line value is zeroed is not pinned.
+  - `:139 #zero` (the bounds guard removed or flipped) survives. SimpleCov agrees: branch `:139 then` was never taken, and neither were `:57` (non-binary input) and `:133` (empty XMP value). The file is at 100% lines but 91.2% branches (31/34).
+  - `:116 directory_entries` bounds survive (MAX_IFD_ENTRIES, the `count * 12` end check).
+  - `:44 .scrub_file!` (`> MAX_BYTES` -> `>=`) survives.
+
+  Separately, `UploadedImage.scrub_location` (`app/models/concerns/uploaded_image.rb:44-50`) fails open by design: on a scrub error the upload goes ahead with its metadata. `spec/sentry/call_sites_spec.rb:145` checks only the Sentry capture, not that the error path is rare.
+- Risk if ignored: a refactor that leaves 3 bytes of a coordinate or one EXIF layout unscrubbed passes every check. It would put anglers' exact honey-hole positions into public photo files, which is the exact leak spot privacy exists to prevent.
+- Proposal: (1) Write the specs that kill the privacy survivors in `spec/services/photo_location_scrubber_spec.rb`:
+  - every byte of a 3-RATIONAL lat/long value is zero after the scrub (big- and little-endian);
+  - a value of exactly 4 bytes (inline) and of 5 bytes (out-of-line);
+  - a value pointer that runs past the end of the data;
+  - a directory whose entry table ends exactly at EOF;
+  - a non-binary String input;
+  - an empty XMP value;
+  - a file of exactly MAX_BYTES.
+
+  Add a PNG with a CRC that does not need changing, and a non-PNG, to kill the `png_chunk_checksums.rb:14/27/30` survivors. (2) Add both files as subjects in `config/mutation.yml`, with an `equivalent:` entry and reason for each survivor that truly cannot change behaviour (the TYPE_SIZES slots for types with no GPS use, for example). (3) Add `photo_location_scrubber.rb` and `png_chunk_checksums.rb` to CRITICAL_FILES at the measured line and branch values.
+- Value: high (spot privacy)  ·  Effort: M (1 card; the 173 mutants run in about 2 min at `--jobs 4`)
+- Risks: touches **gate config** (`config/mutation.yml`, `spec/coverage/floor.rb`). These are inputs to the gates, not gate scripts, and nothing under `.github` changes. The nightly `mutation.yml` run gets about 200 more mutants, so check it still fits in its 4 x 20-minute shards. No production code changes in this card.
+
+## I-103: The SSRF guard is not in mutation.yml, and the coverage floor still points at the file it moved out of
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: carded (refiner 2026-12-22: S2F-142; config/mutation.yml half: S2F-181, Scott approved gate_integrity 2026-12-22T14:34Z) · was: picked (judge 2026-12-22: security, Scott's ask, score 4.1; spec + floor.rb half only: new examples pin today's IPv4-compatible ::/96 behaviour as it is, raise-only floor entry; the mutation.yml subject is a hard_stop [gate_integrity] card for Scott; blocking ::/96 changes the production SSRF guard and is a separate needs-scott fix, not in this card)
+- Problem: `spec/coverage/floor.rb` has a section "Fetching a member-supplied URL from inside the network (SSRF guard)", but it lists only `app/jobs/unfurl_link_job.rb`. The guard itself now lives in `app/services/public_page_fetcher.rb` (BLOCKED_RANGES, DNS pinning, redirect re-check; `unfurl_link_job.rb:58-61` just calls it). PublicPageFetcher is in neither CRITICAL_FILES nor `config/mutation.yml`. A scratch mutation run against `spec/services/public_page_fetcher_spec.rb` killed 59 and let **22 survive**. The ones that matter:
+  - `:126 parse_address` (drop `.ipv4_mapped?`) survives. Checking by hand shows why: an **IPv4-compatible** IPv6 literal is neither mapped nor in BLOCKED_RANGES. Running `ruby -ripaddr` gives `::127.0.0.1 -> blocked=false` and `::a9fe:a9fe (::169.254.169.254) -> blocked=false`, while `::ffff:127.0.0.1` is blocked. Whether Linux or Heroku will actually connect to `::7f00:1` is **unverified**: this sandbox has no IPv6 sockets (`Errno::EAFNOSUPPORT`). Modern Linux normally does not route the deprecated `::/96` space.
+  - `:100 redirect_target` (all four `&&` mutants) survives: no spec has a 3xx without a Location header, or a Location on a non-3xx.
+  - `:34 MAX_REDIRECTS 3 -> 2` survives: the exact hop limit is not pinned.
+  - `:118 http_uri` (drop the `hostname.present?` check) survives.
+  - `:152 read_capped` (drop `is_a?(Net::HTTPSuccess)`) survives.
+  - OPEN/READ/TOTAL_TIMEOUT values survive.
+
+  Line and branch coverage is 100%/100% (20/20), which shows coverage alone cannot see these gaps.
+- Risk if ignored: a member pastes a link, and the server fetches it from inside the network. A guard regression is an SSRF into Heroku's or Azure's metadata or into Redis/Postgres, and today nothing but code review would catch it.
+- Proposal: (1) In `spec/services/public_page_fetcher_spec.rb`, add:
+  - `[::127.0.0.1]`, `[::169.254.169.254]` and `[::ffff:10.0.0.1]` hosts, plus DNS answers of those forms;
+  - a 302 with no Location;
+  - a 200 carrying a Location;
+  - exactly MAX_REDIRECTS hops (passes) and MAX_REDIRECTS + 1 (refused);
+  - a URL with an empty host;
+  - a 4xx body that is not read.
+
+  Pin the current behaviour for the IPv4-compatible case with a pending-free example, and **raise "block ::/96" to Scott as its own fix card**, because adding the range changes production behaviour. (2) Add the file as a `config/mutation.yml` subject, with each timeout survivor listed as equivalent and a reason, or killed with a stubbed slow socket. (3) In `spec/coverage/floor.rb`, add `app/services/public_page_fetcher.rb` => `{ line: 100, branch: 100 }` under the SSRF heading.
+- Value: high (security)  ·  Effort: S-M (1 card; 81 mutants, under 1 min)
+- Risks: touches **gate config** (`config/mutation.yml`, `spec/coverage/floor.rb`) but no gate script and no `.github`. Specs must stub `Resolv` and `Net::HTTP` the way the existing spec does, with no real network.
+
+## I-104: Rack::Attack's Skipper limits (ai/ip 15/hour, ai/global 60/min) and the blog beacon limit have no spec
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: carded (refiner 2026-12-22: S2F-143) · was: picked (judge 2026-12-22: AI spend, Scott's ask, score 4.1; ai/ip and ai/global 429 specs with Azure stubbed plus the throttle-names guard spec; no change to rack_attack.rb or AiController caps; the blog_views/ip throttle is not in this checkout's rack_attack.rb, so the card checks main and drops that example if it is absent)
+- Problem: `config/initializers/rack_attack.rb` defines 19 throttles. For each name, `grep -rl "<name>" spec` plus a search for the 429 assertions shows that most have a request spec that sends the limit and expects a 429 on the next request. Examples are `spec/requests/login_throttle_spec.rb`, `geocode_throttle_spec.rb`, `trip_forecast_throttle_spec.rb`, `reports_limit_spec.rb:106` and `readiness_spec.rb:125`. The exceptions:
+  - `throttle('ai/ip', limit: 15, period: 1.hour)` (`:98`) has no spec.
+  - `throttle('ai/global', limit: 60, period: 1.minute)` (`:104`) has no spec. Its comment says it exists so "a distributed flood can't run up the Azure bill".
+  - `throttle('blog_views/ip', limit: 30, period: 1.minute)` (`:95`) has no spec. `spec/requests/blog_spec.rb:44-70` tests counting, but never the throttle.
+
+  No spec posts to `/ai/fishing_guide` more than 15 times (there is no `16.times`, `61.times` or similar in `spec/`), and `ai_spend_limits_spec.rb:127` only stubs Azure returning a 429. The initializer still reports **100% line coverage** (45/46 branches), because every request runs each throttle block. Coverage cannot show this gap.
+- Risk if ignored: these are the first line of AI-spend defence, before the per-user caps in `AiController`. Someone could change `AI_PATH_PREFIX` (`:7`), switch `ai_request?` (`:28`, which uses `req.path` while every other matcher uses `route_path`), or edit a limit, and all specs would stay green. That leaves the Azure bill protected only by the app-level caps.
+- Proposal: add `spec/requests/ai_throttle_spec.rb`, following `geocode_throttle_spec.rb` (MemoryStore swap plus `include_context 'at the start of a throttle window'`):
+  - 15 POSTs from one IP get through and the 16th gets a 429 that never reaches Azure (WebMock `not_to have_requested`);
+  - `.json`/trailing-slash spellings count against the same limit;
+  - 60 POSTs from many IPs get through and the 61st gets a 429;
+  - GET `/ai/fishing_guide` is not counted.
+
+  Add the blog beacon case to `blog_spec.rb` (30 then a 429). Then add a small guard, `spec/config/rack_attack_throttles_spec.rb`, that reads `Rack::Attack.throttles.keys` and fails when a throttle name does not appear in any spec file. A new throttle then cannot ship untested, the same way `e2e/route_coverage.yml` works for pages.
+- Value: high (AI spend)  ·  Effort: S (1 card)
+- Risks: must stub Azure, so no real AI calls or spend. Keep the window-start helper so the specs are not flaky at minute boundaries.
+
+## I-105: The nightly YouTube refresh has no failure-path tests, and a single timeout aborts the whole run
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 3.6; clears the bar but not privacy, security or AI spend and the release queue is full; the per-channel rescue would be its own fix card later)
+- Problem: `rake starter_feed:refresh_video_posts` is a nightly production job (Heroku Scheduler). It calls `StarterFeed::YoutubeFetcher#recent_uploads`, which loops over every channel with `HTTParty.get` (`lib/starter_feed/youtube_fetcher.rb:114` and `:135`, 5 s open/read timeouts) and has **no rescue** for `Net::OpenTimeout`, `Net::ReadTimeout`, `SocketError` or `Errno::ECONNRESET`. One slow channel therefore raises out of the rake, and the other 20-odd channels are never fetched. SimpleCov shows that the "skip a failing channel" path was never run: `youtube_fetcher.rb:136-138` (`unless response.success?` / log / `return []`) is uncovered, as is branch `:116` (handle resolution on a non-2xx). This covers quota exhaustion (403 `quotaExceeded`) and YouTube 5xx. `spec/lib/starter_feed/youtube_fetcher_spec.rb` (13 examples) covers only success responses. On the same theme, `app/services/content_moderation_service.rb:138` (Azure Content Safety answering 200 with an unexpected body, such as after an API-version change) is a branch never taken.
+- Risk if ignored: a YouTube incident or quota exhaustion turns the nightly refresh into a crash rather than "skip and keep yesterday's posts" (`video_refresh.rb:9` promises all-or-nothing). Nobody knows which of the two happens until it does. A Content Safety schema change would be retried as transient, but no test says so.
+- Proposal: in `youtube_fetcher_spec.rb`, add WebMock cases for:
+  - a 403 quota error on one channel: the others are still fetched and it is logged;
+  - a 500 on handle resolution: that channel is skipped;
+  - `to_timeout` on one channel: pin the current behaviour (the error is raised).
+
+  In `spec/tasks/operator_tasks_spec.rb`, assert that the rake aborts with existing posts untouched when every channel fails. Raise "rescue network errors per channel" as its own fix idea if Scott wants skip-and-continue. In `content_moderation_service_spec.rb`, add a 200 with `{}` or a missing `categoriesAnalysis`: it raises the transient `Error` and `ModeratePhotoJob` retries.
+- Value: medium  ·  Effort: S (1 card)
+- Risks: none to production in the spec card. Never put a real `YOUTUBE_API_KEY` in fixtures: the key travels as a query param, so stubbed URLs must use a dummy one.
+
+## I-106: The location-privacy sweep checks only GET pages; write responses that re-render spot pages to non-owners are hand-tested one by one
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 3.9; first in line for the next privacy slot; Effort M and the queue is full)
+- Problem: `spec/routing/location_privacy_sweep_spec.rb` requests every **GET** route as a stranger and searches the body for exact coordinates. Its completeness check (`:241`) keeps only `entry.verb == 'GET'`. Write actions that render a body to a non-owner are outside it. Examples:
+  - `spot_reports#create`, which on refusal re-renders the whole `spots/show` (`app/controllers/spot_reports_controller.rb:22`);
+  - `comments#create`, which renders turbo_stream on a public spot, including its 422 path (`comments_controller.rb:53`);
+  - `likes#create` and `destroy` on a Spot (re-render the card frame);
+  - `reports#create` (card replacement);
+  - `trips#create` and `update`, which re-render the form with other members' spots;
+  - `catches#create` and `update`, which re-render the form with a spot picker.
+
+  Today only `spot_reports_spec.rb:383` covers one of these ("a 422 re-render for a non-owner keeps the spot coordinates fuzzed"). It was added after the fact.
+- Risk if ignored: a new write action, or a new failure branch that renders a spot partial without `display_lat(viewer)`, leaks an exact honey-hole position to the person who made the request. The GET sweep is green, and no rule forces anyone to write the one-off spec.
+- Proposal: extend the sweep with a `writes` table, `'controller#action' => lambda returning [verb, path, params, format]`. Each entry is sent as the stranger in both the success and the refused (422) form. Use the same leak check and the same world (owner's private, shared and public honey hole). Add a completeness example: every non-GET action that can render a body (not just redirect) must have an entry or a one-line reason, the same "closed unless listed" pattern as `spec/support/route_access.rb`. Start with the six actions above.
+- Value: medium-high (spot privacy)  ·  Effort: M (1 card)
+- Risks: deciding "renders a body" needs a list or a probe; keep it explicit (a list with reasons) rather than clever. The sweep must stay prosopite-clean.
+
+## I-107: No browser journey for "share a spot with anglers you follow"
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 3.4; below the 3.5 bar, request specs already cover sharing)
+- Problem: the spots journey (`e2e/journeys.spec.ts:323`, "spots: private stays private, public is fuzzed for everyone else, delete") covers private and public only. `grep -n "shared_user_ids\|Share with" e2e/*.ts` finds nothing. Yet the spot form has a "Share with anglers you follow" checkbox list (`app/views/spots/_form.html.erb:54-56`, `f.md_checkbox :shared_user_ids`), and `Spot#show_exact_to?` gives a sharee the **exact** coordinates (`app/models/spot.rb:148-153`). Request specs exist (`spec/requests/spot_sharing_spec.rb`, 13 examples) but post params directly. The Material checkbox list, the visibility menu switching to "shared", and the round trip through the form are never exercised in a browser. That round trip is where `I-087/I-088`-style regressions (menu timing, re-render) have bitten before (`journeys.spec.ts:460`).
+- Risk if ignored: if the checkbox UI breaks, sharing silently drops (the spot saves as shared with nobody). If the visibility menu regresses, the spot could save as *public*, fuzzed but listed, when the owner meant a private share. Request specs would stay green.
+- Proposal: add one journey to `e2e/journeys.spec.ts`: the owner follows angler A and angler B, then creates a spot set to "shared" and ticks only A. A sees it with exact coordinates. B and a stranger get "not found". The spot is absent from `/spots?tab=public` and the public directory. The owner edits it to private, and A loses access. Reuse `newVisitor` and the existing coordinate assertions from the spots journey. Add it to the `ci:` list of `spots#show` in `e2e/route_coverage.yml`.
+- Value: medium  ·  Effort: S-M (1 card)
+- Risks: use fresh accounts per run, not the shared QA users. The journey writes data, so it belongs in `ci:`, never `smoke:`.
+
+## I-108: Visibility checks rely on `respond_to?(:viewable_by?)`, so a new likeable, reportable or commentable type is public by default, and one such guard is dead
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 3.3; below the bar, latent only; if carded, keep the recasts guard and pin it with the contract spec, no production change)
+- Problem: four places decide "may this member interact with this record?" by duck typing, and treat a record with no `viewable_by?` as visible to everyone:
+  - `app/controllers/likes_controller.rb:45`
+  - `reports_controller.rb:85`
+  - `comments_controller.rb:119`
+  - `app/models/comment.rb:37`
+
+  The types come from `LikesController::LIKEABLE_TYPES` (`Post Spot Comment Catch Trophy`) and `ReportsController::REPORTABLE_TYPES` (`+ SpotReport`). Today every type with per-viewer privacy defines it (Spot, Catch, Comment, SpotReport, and Trophy via `delegate :viewable_by?, to: :catch` at `trophy.rb:59`). Post deliberately has none. No spec ties the two lists together. Also, `recasts_controller.rb:25` (`raise ... if post.respond_to?(:viewable_by?) && ...`) can never fire, because Post does not define the method. SimpleCov shows that branch was never taken, and `floor.rb:47` accepts 90% branch on that file because of it.
+- Risk if ignored: adding a type (for example making Trip or Catch comments likeable, or giving posts a followers-only mode) without `viewable_by?` silently opens likes, reports and comments on private records to any signed-in member. The ownership sweep would catch it only if someone also remembered to add a rule.
+- Proposal: add `spec/models/visibility_contract_spec.rb`. For each class in LIKEABLE_TYPES, REPORTABLE_TYPES and the commentable types, it asserts that the class either responds to `viewable_by?` or is in an explicit `ALWAYS_VISIBLE = { 'Post' => 'posts have no per-viewer privacy' }` list kept in the spec. A new type then has to choose one. Either remove the dead `respond_to?` guard in `recasts_controller.rb:25` (and raise the floor branch for the file to the measured value), or leave a comment saying it is there for a future Post privacy mode. That is Scott's call, so pin it in the card.
+- Value: medium  ·  Effort: S (1 card)
+- Risks: removing the dead guard is a one-line production change, so keep it separate from the spec if the reviewer prefers.
+
+## I-109: The whole-suite coverage floor sits about 5 branch points below what the suite reaches
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22)
+- Status: needs-scott (judge 2026-12-22: score 2.7; changing OVERALL in spec/coverage/floor.rb is a gate_integrity stop under the 2026-12-21 floor ruling even when it only raises; and only after S2F-120..141 merge, using the merged CI number)
+- Problem: `spec/coverage/floor.rb:17` sets `OVERALL = { line: 96.4, branch: 85.4 }`, with the comment "Merged CI result when last raised: 96.83% of lines, 85.78% of branches". A local run today on origin/main 5382eb65 is `bin/rspec --exclude-pattern 'spec/system/**/*_spec.rb'`: 5619 examples, 0 failures, 63 pending, all Azurite or real-Redis skips. It reaches **97.81% lines (6120/6257) and 90.88% branches (1606/1767)**, *without* the system leg or the Azurite storage specs. The merged CI number can only be higher. The gap to the floor is about 87 lines and about 97 branches of headroom, so coverage can drop that far before the gate notices. Raising the floor when coverage goes up is the documented rule (`vitest.config.js` comment; `.claude/skills/test/SKILL.md`), and the I-129..I-101 test cards will add more.
+- Risk if ignored: the floor stops working as a ratchet. A card that deletes a privacy or cap spec, or adds untested code, passes the overall gate (CRITICAL_FILES still protects the files it lists).
+- Proposal: once the S2F-120..141 test cards have merged, read the merged CI collate number (the `bin/coverage-collate` output in the CI run) and set OVERALL to about 0.3 points under it. Do the same with the JS floor if it has drifted. One-line change.
+- Value: low-medium  ·  Effort: S (one line, after the test cards land)
+- Risks: touches **gate config** (`spec/coverage/floor.rb`), so it needs the same review as any gate change. Use the merged CI number, not this local run (no system leg, Azurite skipped).
+
+## I-130: A photo whose GPS scrub fails is stored with its location, and nothing ever retries it
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: carded (S2F-145, 2026-12-22; was picked: judge 2026-12-22: privacy, score 4.0; its own fix card, separate from I-102: keep fail-open, enqueue a one-attachment re-scrub with retries on failure, spec forces the scrub to raise; no deletion, no Procfile or recurring dyno change)
+- Problem: `UploadedImage.scrub_location` (`app/models/concerns/uploaded_image.rb:44-50`) wraps the upload-time GPS scrub in `rescue StandardError`, logs the class, reports to Sentry and lets the upload continue. The comment says this is deliberate: losing the photo is worse. But no follow-up exists. The only thing that removes the GPS later is `StoredPhotoLocationScrub`, run by hand through `rake photos:scrub_locations` (`lib/tasks/photos.rake:7`). It is not in `config/recurring.yml`, whose 7 tasks include no scrub. So a public catch or post photo whose scrub raised keeps its coordinates in the stored original until someone runs the rake task. Spot privacy is the app's core invariant. Feed photos are served as `resize_to_limit` variants (`application_helper.rb:60-70`), made from that original with mini_magick. Whether those variants keep EXIF was not checked here.
+- Risk if ignored: one scrub failure (a malformed EXIF block, a HEIC edge case, a tool crash) can publish an exact location, and the only signal is a Sentry event someone has to read and act on.
+- Proposal: keep fail-open for the upload. On a scrub failure, enqueue a one-blob job that runs the existing `StoredPhotoLocationScrub` logic on just that attachment after commit, with retries. Alternatively, add an hourly recurring sweep over blobs created since the last run. Add a spec that forces `PhotoLocationScrubber.scrub_file!` to raise and checks that the stored blob ends up with no GPS.
+- Value: high · Effort: M
+- Risks: privacy (this closes a gap and opens none). The job rewrites blobs under the same key, as the rake task already does. Read the spot-privacy skill. Not a hard stop.
+
+## I-131: A trophy's owner can't delete comments on their own trophy, because "who owns this commentable" is written three times
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 3.7; real bug and the fix is the idea itself (no separate card); the trophy's angler is its parent owner (CLAUDE.md: can_delete_comment? = author or parent owner), so no product stop; next after I-106; user-visible delete button needs a flag)
+- Problem: Comments can be posted on trophies (`config/routes.rb:52-54`, `Trophy has_many :comments`). The parent-owner rule is copied in three places that have drifted apart:
+  - `CommentsController#owner_of?` (`app/controllers/comments_controller.rb:63-69`) and `CommentsHelper#comment_parent_owner?` (`app/helpers/comments_helper.rb:19-25`) handle only Post and Spot.
+  - `CommentsController#commentable_owners` (`:77-84`), which the block check and the under-review check use, also handles Trophy.
+  - Probe run on origin/main: as the trophy's angler, `DELETE /trophies/:id/comments/:id` on another angler's comment returned 403 and the comment remained (`TROPHY_OWNER_DELETE status=403 still_exists=true`). A Post author or Spot owner can delete the same comment.
+  - Line coverage also shows `comments_controller.rb:82`'s `else` branch is never reached.
+- Risk if ignored: an angler who gets an abusive comment on a trophy can only report it, not remove it. A fourth commentable type would add a fourth copy of the rule.
+- Proposal: give each commentable one `comment_moderator_ids` (or `owned_by?`) method, using a small `Commentable` concern on Post, Spot and Trophy. Have the controller (delete, block and review checks) and `can_delete_comment?` all call it. Add request specs for trophy-owner delete (allowed) and for a stranger (403), and a view check that the delete button appears for the trophy owner.
+- Value: medium · Effort: S
+- Risks: widens who may delete a trophy comment, so the product judge should confirm the trophy owner is meant to moderate there. No schema change.
+
+## I-132: Skipper holds a database transaction open across the Azure call, and stores raw error text in members' chats
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 3.6; the fix is the idea itself; touches AiController (Skipper risk area), caps and log_ai_usage must count as today, hard_stop [billing] if a cap constant changes; system-row change stays a separate card)
+- Problem: Four problems in `AiController` and the chat model:
+  1. `AiController#handle_chat_completions` (`app/controllers/ai_controller.rb:163-173`) opens `ActiveRecord::Base.transaction`, inserts the user message, then calls `AzureService#generate_text` inside the transaction. That HTTP call can take up to `REQUEST_TIMEOUT = 20` seconds (`lib/azure_service.rb:13`). Each in-flight Skipper answer pins a pooled connection and an open transaction. The pool is threads + jobs + 5 (`config/database.yml:32`).
+  2. The surrounding `rescue StandardError` (`:169`) also swallows bugs in message creation and reports them as "Skipper hit a snag".
+  3. `log_error` (`:206-209`) writes `"Error in chat_completions: #{e.message}"` into the member's chat as a `role: 'logger'` Message. No member view renders it (`app/views/ai/_message.html.erb` shows only user/assistant). Its one reader is the admin audit table (`app/views/admin/dashboard/messages.html.erb`). The failure is already counted (`SkipperDailyReport.record_answer_error`) and sent to Sentry (`:178-181`).
+  4. `chat_index` (`:33-34`) copies the full `GROUNDING_PROMPT` into every new chat as a `system` row. That row is never sent (`conversation_history` keeps user/assistant only, and AzureService prepends the prompt itself). The view's "has the chat started" test (`chat_index.html.erb:20`, `size > 1`) depends on that unused row.
+- Risk if ignored: a slow Azure day ties up DB connections for 20 s each, and the web threads queue behind them. Unexpected bugs look like Azure failures. Error text keeps piling up in user data that account export and deletion then have to carry.
+- Proposal:
+  - Create the user message, call Azure outside any transaction, then create the assistant message (or the fallback).
+  - Rescue `AzureService::AzureServiceError` plus the network/timeout errors HTTParty raises, as `docs/engineering_principles.md` principle 4 asks, and let anything else raise.
+  - Stop writing `logger` rows. Keep `logger` in the role inclusion so old rows stay valid.
+  - In a separate card, stop seeding the `system` row and change the view check to "has user messages".
+  - Keep `@prompt_sent`/`log_ai_usage` exactly as they are, and pin them with the existing `spec/requests/ai_spec.rb`.
+- Value: medium · Effort: S
+- Risks: AI cost controls. The guest, user and global caps must count exactly as today (skipper-ai skill), so `/eval-skipper` should not change. No schema change.
+
+## I-133: Seven error logs quote the exception message, against the "class names only" rule
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 3.8; split when carded: the call-site helper needs no sign-off, the house cop touches lib/rubocop/ and .rubocop.yml and is hard_stop [gate_integrity])
+- Problem: `docs/operations.md:11-12` says signals carry "class names and task names: no coordinates, emails, tokens, addresses or message contents", and `docs/untrusted_input.md:4` warns that an exception message can carry visitor input. `grep -rn 'e\.message\|error\.message\|exception\.message' app lib` finds these call sites that log or store it:
+  - `app/controllers/ai_controller.rb:107` and `:171→207-208` (also persisted, see I-132)
+  - `app/jobs/application_job.rb:51` (every dropped job; an SMTP 5xx from `deliver_now` usually quotes the rejected recipient address)
+  - `app/jobs/unfurl_link_job.rb:35`, whose own comment at `:32-34` says the error "can quote the link a member posted" and then logs it anyway
+  - `app/services/turnstile_verifier.rb:33`
+  - `lib/cache_error_reporter.rb:29`
+
+  `GeocodeSpotJob` (`app/jobs/geocode_spot_job.rb:29-34`) and `UploadedImage` already log `e.class` only. The broadcasts write member emails to rake stderr (`feature_announcement_broadcast.rb:48`, `ios_announcement_broadcast.rb:54`), against principle 12.
+- Risk if ignored: email addresses, member-posted URLs and Azure response fragments end up in the Heroku log drain, which has no retention or access control like Sentry's scrubbing. The rule exists, but each new rescue picks one of two styles.
+- Proposal:
+  - Add one helper (for example `StructuredLog.error_note(e, source:)`) that logs class, source and, for `AzureServiceError`, the HTTP status only.
+  - Switch these call sites to it.
+  - Print a user id instead of an email in the two broadcast loggers.
+  - Add a house cop that flags `.message` interpolated into `Rails.logger.*` in `app/` and `lib/`, with a spec under `spec/lib/rubocop`.
+- Value: medium · Effort: S
+- Risks: logs get less detailed for debugging; Sentry still has the full exception. The new cop changes lint config (`.rubocop.yml`, `lib/rubocop/cop/spot2fish`) but no gate script.
+
+## I-134: Deleting an account issues one query per row: 882 for a modest history, and one more per Skipper message
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: carded (refiner 2026-12-22: S2F-182; Scott approved user_data_deletion 2026-12-22T14:34Z) · was: needs-scott (judge 2026-12-22: score 3.6; changing the account-deletion cascade to delete_all is user_data_deletion; the query-budget spec could ship only with Scott's call on the cascade)
+- Problem: `spec/requests/account_deletion_spec.rb:14-17,59-61` opts out of the N+1 guard (`:allow_n_plus_one`) because the `dependent: :destroy` cascades load and destroy rows one at a time (`app/models/user.rb:10-30`, `app/models/chat.rb:5`). A scratch probe on origin/main, run in a test DB and not committed, deleted a user with 20 posts, 20 catches, 20 spots and one chat via `DELETE /users`:
+  - 100 messages: 882 SQL statements (0.77 s locally)
+  - 600 messages: 1382 statements (1.12 s)
+
+  Each Skipper message costs one DELETE. `Message` has no callbacks or attachments and `messages.chat_id` has a foreign key (`db/schema.rb:619`). At the cap of 10 prompts a day (2 rows each), a year of daily use is up to 7,300 message rows, and all of them are deleted one at a time inside the single destroy transaction in the web request.
+- Risk if ignored: account deletion (an App Store requirement) gets slower and may hit the 30-second router timeout for the most engaged anglers. That would roll back the whole deletion, so they could not delete their account.
+- Proposal:
+  - `Chat has_many :messages, dependent: :delete_all`, which is safe because nothing hangs off a Message.
+  - Audit the other cascades for the same switch where the child has no callbacks, attachments or reports. Keep `destroy` wherever `Reportable`/attachments need it.
+  - Replace one `:allow_n_plus_one` example with a query-budget assertion that grows by a constant, not per message.
+- Value: medium · Effort: S
+- Risks: HARD STOP (user-data deletion). Changing the deletion cascade needs Scott. `delete_all` skips callbacks, so each switched association needs a check that it has none.
+
+## I-115: 29 `rubocop:disable` comments give no reason, though principle 3 requires one; make it a check
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: carded (refiner 2026-12-22: S2F-183; Scott approved gate_integrity 2026-12-22T14:34Z) · was: needs-scott (judge 2026-12-22: score 2.2; the whole idea is a new house cop in lib/rubocop/ plus .rubocop.yml, both gate_integrity paths in risk_score.rb)
+- Problem: `docs/engineering_principles.md:129` (principle 3) says every disabled check "names what makes the code safe", but it is review-only. Of 49 `rubocop:disable` directives in app/lib/config/spec/script (house-cop code and specs excluded), 20 carry a ` -- reason` and 29 do not. Examples:
+  - `app/helpers/seo_helper.rb:45` (`Rails/OutputSafety` on `raw(data.to_json)`)
+  - `app/controllers/spots_controller.rb:3` and `app/services/admin_metrics.rb:11` (ClassLength)
+  - `app/controllers/users/sessions_controller.rb:22,25`
+  - `app/mailers/welcome_emailer.rb:4`
+  - `lib/db_integrity/safe_constraints.rb:25,73`
+  - `lib/cache_error_reporter.rb:28`
+  - `app/views/sitemap/index.xml.builder:4`
+  - `lib/tasks/founder.rake:15`
+
+  `comments_controller.rb:106` disables the privacy cop `UnscopedParamsFinder` and puts its reason on the line above, which a check would not see.
+- Risk if ignored: an `OutputSafety` or privacy-cop exemption with no stated reason can't be re-checked when the code around it changes. ClassLength disables hide two of the three biggest classes (AdminMetrics, 594 lines, is already I-045).
+- Proposal: add a house cop `Spot2fish/DisableNeedsReason` that requires `-- <reason>` on the same line for `rubocop:disable` in `app/`, `lib/` and `config/`. Start with an allowlist of the 29 current sites, or fix them in the same PR by writing the true reason or removing the disable where the code can comply (`Lint/UnusedMethodArgument` → `_returning`). Add specs in `spec/lib/rubocop/`.
+- Value: medium · Effort: S
+- Risks: lint config only (`.rubocop.yml`, `lib/rubocop/cop/spot2fish`). It does not touch `bin/verify` or the gate scripts.
+
+## I-116: About 20 CSS selectors and a 89-line hero stylesheet that nothing renders, plus two dead Ruby hooks
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: new (judge 2026-12-22: skip, score 2.4; low value; deleting spec examples for the dead method is gate_integrity, as S2F-111 was)
+- Problem: I extracted the top-level class selectors from `app/assets/stylesheets` (472) and searched views, helpers, builders, JS, models, services, lib, tours and e2e for each. Third-party (flatpickr, shepherd, leaflet, turbo) and dynamically built names (`m3-snackbar--<%= ... %>`, `m3-trophy-card--<%= category %>`) are excluded. These have no user:
+  - `m3-hero*` (all of `components/_hero.scss`, 89 lines, still `@use`d at `application.scss:14`)
+  - `m3-card__body/__footer/__header/__text/__title` and `m3-card--outlined` (`components/_card.scss`), and `card-footer`
+  - `m3-list`, `m3-list__item`, `d-grid`, `min-vh-50`, `text-primary-token` (`base/_layout.scss`)
+  - `color-preview` and `m3-color-row` (`components/_forms.scss`)
+  - `image-container`, `btn-fixed-width`, `m3-avatar--initial`, `m3-snackbar--inline`
+
+  Ruby:
+  - `EmailPreferences#opt_in_to_email!` (`app/models/concerns/email_preferences.rb:47`) is called only from specs.
+  - `ApplicationController#after_database_authentication` (`:26-29`) is an empty, commented-out Devise hook.
+
+  Checked and clean: `bin/rails routes --unused` printed "No unused routes found", every partial and every helper method has a caller, and all Stimulus controllers are used.
+- Risk if ignored: dead styles count against `e2e/gates/bundle_budget.spec.ts`, and they mislead the frontend agent into reusing components that no longer exist (an `m3-card__header` that no page uses).
+- Proposal: in one PR, delete the selectors (or the whole `_hero.scss`), `opt_in_to_email!` and its spec examples, and the empty hook. Run the visual diff (`playwright.visual.config.ts`) to show no page changed.
+- Value: low · Effort: S
+- Risks: a selector built by string concatenation that the search missed. The visual diff covers that. Removing spec examples for the dead method needs the same gate_integrity sign-off S2F-111 had.
+
+## I-117: Two controllers break house principles: an admin aggregation outside AdminMetrics, and a Sentry test action on the base controller
+- Kind: health
+- Source: maintainer (quality pass 2026-12-22)
+- Status: carded, sentry_test half only (refiner 2026-12-22: S2F-184; Scott approved gate_integrity 2026-12-22T14:34Z); the top-users half stays unpicked · was: needs-scott (judge 2026-12-22: score 2.6; moving sentry_test touches script/runtime_smoke and the CI smoke stage, gate_integrity; the top-users half needs no sign-off but is below the bar and stays unpicked)
+- Problem:
+  - `Admin::DashboardController#top_users` (`app/controllers/admin/dashboard_controller.rb:13-20`) builds `User.joins(:spots).select('COUNT(spots.id) AS spots_count').group('users.id')`, against principle 7 (`docs/engineering_principles.md:133`, "Admin aggregation lives in AdminMetrics"). It needs a `rubocop:disable Rails/OrderArguments` and a `spots_count=` writer hack (`:19`). It also counts smoke, official and seed accounts, where the other admin lists use `User.real`.
+  - `ApplicationController#sentry_test` (`application_controller.rb:44-48`, routed at `config/routes.rb:163`) is a public action on the base class, so every controller inherits it as an action method. It does its own admin check instead of living under `Admin::BaseController`, where the `Spot2fish/AdminBaseController` cop would cover it.
+- Risk if ignored: admin numbers that disagree with `/admin` KPIs (seed accounts top the list), and an admin-only action outside the admin gate that a future refactor could expose.
+- Proposal: move the top-users query into `AdminMetrics#top_spot_owners(limit: 100)` on `User.real`, with a spec. Move `sentry_test` to `Admin::SentryTestsController#create` (or `#show` to keep the GET) behind `Admin::BaseController`, and keep the old path as a redirect if any runbook uses it (`docs/operations.md`).
+- Value: low · Effort: S
+- Risks: `sentry_test` is used by `script/runtime_smoke/sentry_stage.rb` (the runtime-smoke CI stage) and by 10 spec/e2e files (`spec/sentry/*`, `spec/support/route_access.rb`, `e2e/route_coverage.yml`, `docs/app_map.yml`). Moving it touches a CI smoke script: HARD STOP (gate scripts) for that half. The top-users half needs no sign-off and can ship alone. No schema change.
+
+## I-118: The SSRF guard lets IPv4-compatible IPv6 addresses through (::127.0.0.1, ::169.254.169.254)
+- Kind: health
+- Source: maintainer (test-gap pass 2026-12-22, I-103 mutation run; judge confirmed in code)
+- Status: carded (refiner 2026-12-22: S2F-180; Scott approved 2026-12-22T14:34Z) · was: needs-scott (production SSRF guard change; judge 2026-12-22)
+- Problem: `app/services/public_page_fetcher.rb` BLOCKED_RANGES blocks `::ffff:127.0.0.1` but not the deprecated IPv4-compatible form `::a.b.c.d`, so a link that resolves to `::127.0.0.1` or `::169.254.169.254` passes the guard. Whether Heroku's network would actually connect is unverified.
+- Also (S2F-142 QA 2026-12-22): IPv4-translated `::ffff:0:a.b.c.d` (prefix `::ffff:0:0:0/96`, RFC 2765) is treated as public (`::ffff:0:a9fe:a9fe`, `::ffff:0:7f00:1`); lower risk since the OS doesn't unwrap it, but block it too.
+- Proposal: add `::/96` and `::ffff:0:0:0/96` to the blocked ranges, with request/unit specs; flips the I-103 card's pinned example.
+- Value: high (security) · Effort: S
+- Risks: production guard change; needs Scott.
+
+## I-119: Active Storage upload breadcrumbs carry blob storage keys into Sentry events
+- Kind: health
+- Source: loop (S2F-145 developer, PR 400)
+- Status: new
+- Problem: `service_upload` breadcrumbs include the blob's storage key; `config/initializers/sentry.rb` strips `key` only from cache breadcrumbs, so any Sentry event raised after an upload carries the key. The house rule is that signals carry class names and counts only.
+- Proposal: strip `key` (and `checksum`) from Active Storage breadcrumbs in before_breadcrumb, with a real-SDK spec.
+- Value: medium (privacy hygiene) · Effort: S
+- Risks: Sentry config; no secret values in diff.
+
+## I-120: Rack::Attack keeps whatever cache store Rails.cache was at its first request (order-dependent failure)
+- Kind: health
+- Source: loop (S2F-143 risk run, seed 19454; bisected on main 5382eb65)
+- Status: new
+- Problem: no store is configured for Rack::Attack, so it captures `Rails.cache` lazily on the first request. When `spec/redis/readiness_spec.rb[1:3]` (which stubs Rails.cache to a dead Redis) makes the run's first request, every later throttled request hits the dead store and reports a cache error to Sentry; `spec/requests/skipper_answer_failures_spec.rb:90` then fails. Repro: `bundle exec rspec ./spec/redis/readiness_spec.rb[1:3] ./spec/requests/skipper_answer_failures_spec.rb[1:3] --seed 19454`. In production the same lazy capture means the throttle store is whatever Rails.cache is at first request.
+- Proposal: set `Rack::Attack.cache.store` explicitly in the initializer (or restore it in the readiness spec), with a spec that the store doesn't follow a later Rails.cache stub.
+- Value: medium (test reliability; possibly prod throttle store) · Effort: S
+- Risks: touches rack_attack.rb store only, no limits (not billing).
+
+## I-135: Comments and trophy cards still show content across a block or a review
+- Kind: health
+- Source: loop (S2F-138 privacy audit, PR 406)
+- Status: carded (S2F-211)
+- Problem: (1) `app/models/comment.rb:20-21` `Comment.visible_to` hides only anglers the viewer blocked, not anglers who blocked the viewer, so their comments render on feed cards. (2) `app/views/trophies/_trophy.html.erb:45` with `app/models/trophy.rb:93`: `public_spot?` checks visibility only, so a public spot that is reported and under review still shows its name and city/state on a trophy card (no coordinates).
+- Proposal: use `blocked_either_way_ids` in Comment.visible_to; make `public_spot?` also require `not_under_review`; request specs for both.
+- Value: medium (UGC/App Store consistency) · Effort: S
+- Risks: read-side only.
+
+## I-136: Feed pages can drop or repeat items when the pools change mid-load
+- Kind: health
+- Source: loop (S2F-138 QA, PR 406; live run + 200-seed composer simulation)
+- Status: new
+- Problem: `FeedController` rebuilds the candidate pools on every page request and re-slices the composed sequence with the same seed/at, so the "no dupes/drops within a load" guarantee only holds while the pool contents stay fixed. Removing an item already shown on page 1 dropped some other item in 200/200 simulations; an item appearing mid-scroll (catch made public, report dismissed) duplicated a page-1 item in 63/200. Live: a block removing 25 items left page 2 with 6 items and page 3 empty, and 14 unrelated items due on pages 2–3 were never shown.
+- Proposal: pin the composed ref sequence per load (cache by seed+at+viewer for the load's lifetime) or pass a cursor of already-served refs; hydrate (S2F-138) then drops newly hidden items without shifting the rest. Specs: mid-load add/remove keeps other items in place.
+- Value: medium (feed quality) · Effort: M
+- Risks: feed determinism invariants (feed skill); cache size per viewer.
+
+## I-137: GPS directory cut off before the end of the photo data is left unscrubbed
+- Source: S2F-144 developer + reviewer (2026-12-22), found while killing scrubber mutants.
+- Problem: `PhotoLocationScrubber` leaves a GPS IFD whose entry table runs past the end of the data completely alone (bounds guard skips the whole directory). A truncated or crafted JPEG could keep readable GPS bytes for the entries that do fit.
+- Proposal: zero the entries that are in bounds (or drop the APP1 segment) when the table is truncated; spec with a truncated GPS IFD fixture from spec/support/photo_metadata.rb.
+- Risk: privacy (spot locations). Small; needs privacy-auditor.
+
+## I-124: Account deletion leaves the angler's onboarding-tour row (abraham_histories) behind
+- Source: S2F-182 QA (2026-12-22). `abraham_histories.creator_id` has no foreign key, so deleting a user keeps their tour row with their id.
+- Proposal: `has_many :abraham_histories, foreign_key: :creator_id, dependent: :delete_all` (or an FK with ON DELETE CASCADE), plus a check in the account-deletion "no row points at the deleted angler" spec that also scans id columns without FKs.
+- Risk: user_data_deletion (Scott). Small.
+
+## I-125: `rubocop:push -Cop` / `rubocop:next -Cop` turn checks off without a reason
+- Source: S2F-183 QA (2026-12-22). The new DisableNeedsReason cop covers disable/todo only; nothing in the repo uses push/next today.
+- Proposal: extend the cop to push/next with a negative argument. gate_integrity (Scott).
+
+## I-126: Order-dependent spec failures from leftover Redis-outage clients and unordered Spot.near
+- Source: S2F-184 dev/review (2026-12-22). `spec/sentry/request_reporting_spec.rb:138` sees an extra Redis::CannotConnectError event after an earlier Redis-outage example (seed 61375). Related to I-120. Seen again in S2F-205 QA (2026-12-24, seed 54472): `spec/sentry/request_reporting_spec.rb:140`, with and without that card's new examples, and once `spec/sentry/error_context_spec.rb:84`; the extra event was not confirmed to be the Redis one.
+- Proposal: reset the Redis client / Rack::Attack store after outage examples in a shared after hook.
+
+## I-127: SSRF guard treats other reserved 0000::/8 addresses as public
+- Source: S2F-180 QA (2026-12-22): `::1:7f00:1`, `::ffff:1:7f00:1` pass. Not routable, but block the whole reserved 0000::/8 except the mapped ::ffff:0:0/96 handled by unwrap. Production guard change (Scott).
+
+## I-128: Post-deploy gate fails on the privacy-signal reload test, so PR 427 and PR 417 were rolled back
+- Kind: health
+- Source: release
+- Status: picked
+- Fixes: S2F-170 (released together with S2F-180, which was rolled back with it)
+- Release attempt: 1
+- Evidence: gate run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51186337065 on 87f9f6b2 (Heroku v275). `bin/post-deploy-check` passed; `e2e/pages.spec.ts:301` "switching the privacy signal on reloads the next page once" failed on the run and its retry: with DNT on, "Get started" to `/` loaded a new document where an ordinary Turbo visit was expected. It passed in CI, so something differs on the live site; cause not established. No Sentry regression.
+- Rollback: `bin/release-watch rollback 274` at 22:30:20Z (v276, d7f2b7eb).
+- The fix must ship with S2F-170 and S2F-180 still on main; any merge to main before it redeploys both and fails the same gate unless the failure is intermittent.
+
+## I-110: 2027 fishing goals: set a few New Year goals and watch your own logbook fill them in
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: in late December anglers make resolutions ("catch a musky", "10 species this year", "fish 30 days", "a 25-inch walleye"), but they live in their heads or a notebook. Spot2fish already holds the catches that would prove them, and nothing connects the two, so January (the slowest logging month) gives no reason to open the app.
+- Why anglers would use it: New Year's week on the couch, picking 3 goals for the season; then every time they log a fish the goal bar moves ("7 of 10 species", "walleye PB 23.5 of 25 in"). On a slow ice day, "one more day on the water this month keeps you on pace" is a reason to log the perch they did catch.
+- Evidence: creative bet, seasonal. The Q1 goal is weekly logging, and January is the quietest open-water month. Market 2026-12-17 section 4 notes record stories keep drawing readers, and the BassResource journal thread (about 17 of 22 keep a record) shows anglers already track themselves. No fishing app we've read (market 2026-12-15 to 12-17) offers personal season goals.
+- Proposal: Slice 1 (S): one additive table `angler_goals` (user_id, year, kind enum species_count/catch_count/days_fished/species_size, fish_id nullable, target decimal, timestamps; at most 5 per angler per year). A "2027 goals" card on the angler's own logbook (catches index) with 4 goal templates and a progress bar each, computed at render time from the angler's own catches in that year, private ones included (one grouped query, no N+1): distinct species, catch count, distinct `caught_at` dates, max length of a species. Owner-only; never shown on profiles or the feed. Behind flag `fishing_goals`. Admin metric: anglers with a goal and their share active this week (AdminMetrics, counts only). Slice 2 (S, later): a one-line "Goal reached" note in the catch create Turbo Stream when a catch completes a goal.
+- Value: medium  ·  Effort: S
+- Risks: one additive migration. Private by design (a goal can hint at a target water only through a species, no spot field). Undo: flag off hides the card; rows are inert. Must not double as a public leaderboard (that's I-060's job, public catches only).
+
+## I-111: Lend a spot: share a spot with one buddy for a few days, then it closes again
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: an angler wants to put a buddy on their honey hole for this weekend's ice trip, but sharing today (`SpotShare`, picked in the spot form from people they follow) is forever until they remember to undo it. So they either don't share, or text a screenshot, which is permanent and leaves the app.
+- Why anglers would use it: Friday night, a buddy asks "where were you getting those crappies?" The owner taps "Lend for 3 days", the buddy sees the spot with its exact pin through Sunday, and Monday it quietly goes back to private. Generous without giving the spot away for good.
+- Evidence: creative bet. Strategy "who it's for" is anglers who share "with a small crew of people they know, without broadcasting their best spots"; Fishbrain complaints about unclear spot visibility (market 2026-12-17 section 3) show anglers care who can see a spot. No app in the market reports offers time-limited sharing.
+- Proposal: Slice 1 (S): an additive nullable `spot_shares.expires_at`. On `spots#show` for the owner, a "Lend this spot" action picks one angler they follow (the same `current_user.following` rule as `shared_user_ids`) and 1, 3 or 7 days; it creates the share with `expires_at` and, if the spot is private, the spot's existing visibility rules treat an unexpired share like a share. Every read of shares (`Spot` visibility scope, policy checks) filters `expires_at IS NULL OR expires_at > now`, so expiry needs no job; a daily recurring task only deletes expired rows. The owner sees "Lent to X until Sun" with an "End now" button; the borrower sees "Lent to you until Sun". Behind flag `lend_a_spot`. Admin metric: lends created in 7 days and borrowers who logged a catch at a lent spot (counts only).
+- Value: medium  ·  Effort: S
+- Risks: spot privacy is the whole point: the `spot-privacy` skill and `/privacy-audit` must check that every path that grants exact coordinates (show, map JSON, trips, feed cards, iOS bridge) honours expiry, with specs for "expired share = fuzzed/forbidden". Be honest in the UI that a borrower can still write the pin down. Private spots currently changing visibility to `shared` must not stay `shared` after expiry (store the lend separately from the owner's own visibility choice). One additive migration. Blocks must end a lend at once.
+
+## I-112: Who's bringing what: a shared gear list on the trip page
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: an ice trip needs an auger, a shanty, a heater, flashers, tip-ups, minnows, and someone always forgets the propane. Crews sort this out in a group text that's buried by Saturday. The trip page has dates, spots and a forecast (S2F-081) but nothing about the gear.
+- Why anglers would use it: the night before, the crew opens the trip, sees "Auger: Mike, Minnows: (nobody)", claims the minnows, and checks it off at the bait shop. It's a reason for every member to open the app before the trip (theme 4), and it brings them to the trip page where the spots and forecast already are.
+- Evidence: creative bet. Market 2026-12-17 section 2 shows ice anglers planning around wind and gear; the trip forecast card (S2F-081) already makes the trip page the place crews plan.
+- Proposal: Slice 1 (S): one additive table `trip_items` (trip_id, name up to 60 characters, claimed_by_id nullable, packed boolean, position, timestamps; at most 40 per trip). A "Gear" card on `trips#show` for trip members only: add an item, "I'll bring it" claims it, a checkbox marks it packed, the adder or the trip creator removes it. Turbo Stream updates, no Action Cable. A "Start from ice list" / "Start from open-water list" button fills a short committed template from `db/data/trip_gear_templates.yml`. Behind flag `trip_gear_list`. Admin metric: trips with a gear list and the share of their members who claimed an item.
+- Value: medium  ·  Effort: S
+- Risks: one additive migration. Most valuable once trips have more than one member, so it should ship after I-039 (trip invite link, picked by Scott); until then it is a personal packing list, still useful. Item names are user text visible only to trip members: no feed exposure, no moderation surface beyond members. Undo: flag off hides the card.
+
+## I-113: My baits: what each lure has caught for you, and a way to tidy up the spellings
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: `catches.bait_used` is free text, so one angler's logbook holds "jig", "Jig & minnow", "jig n minnow" and "pink jig" for the same thing, and the stats built on it (What works here, smart catch form, bite mode bait) split. There's no place that answers "which of my baits actually catches fish, of what, and when?"
+- Why anglers would use it: winter is when anglers reorganize the tackle box and restock for spring. Opening "My baits" shows "Pink tungsten jig: 41 fish, 4 species, best Jan-Feb" and "Crankbait: 3 fish in 2 years", which is what to buy more of and what to stop carrying. On the water, the cleaner bait names make the smart catch form's suggestions right more often.
+- Evidence: market 2026-12-17 section 3 (BassResource journal thread: anglers keep logs to learn what works; "keep it simple or you'll stop"). I-018 (What works here) and I-025 (smart catch form, S2F-100) already fold bait names per spot; this gives the same folding a home across all spots.
+- Proposal: Slice 1 (S): `GET /logbook/baits`, owner only, from the angler's own catches (private included) grouped by the same case- and space-folded bait key `SpotPatterns#top_baits` uses (extract it into one shared helper first): catch count, species count with the top 3, best months, biggest fish, and the number of different spots (a count, never names or locations). Slice 2 (S): "Merge into..." on a bait row renames `bait_used` on that angler's own catches only (one `update_all` scoped to `current_user.catches`, confirm dialog with the count). Behind flag `my_baits`. Admin metric: anglers who opened the page and merges done in 7 days.
+- Value: medium  ·  Effort: S
+- Risks: no migration for slice 1. The merge in slice 2 rewrites the angler's own data in bulk: scope strictly to the owner, show the count before confirming, and note it in the card's ownership specs. No spot names in the bait rows, so nothing about where is exposed even if the page is screenshotted.
+
+## I-114: Fishing now: a one-tap trip timer that logs hours fished and blank days, and shows fish per hour
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a logbook made of catches only remembers good days. When an angler sits on the ice for 4 hours and gets two bites, nothing is recorded, so their own history says the spot is great when it isn't, and "2 fish" reads the same whether it took 30 minutes or 6 hours.
+- Why anglers would use it: arriving at the lake, tap "Fishing now" on the spot page; leave, tap "Done" (or it stops itself after 12 hours). The outing records hours fished at that spot, and catches logged during it attach to it. Later, the spot's What works here panel can say "1.8 fish per hour in January, 0.3 in March" and "skunked 2 of 9 trips", which is the honest answer to "is this spot worth the drive this weekend?".
+- Evidence: market 2026-12-17 section 3: in the BassResource journal thread about 6 of 22 log start and end times or hours fished, only 1 tracks failed outings on purpose, and "blank days mostly go unrecorded, so a log only remembers good days". Bite reports (I-053) cover blank days for the crew; this covers them for the angler's own record. No app in the market reports shows catch rate per hour from your own log.
+- Proposal: Slice 1 (M): one additive table `outings` (user_id, spot_id, started_at, ended_at nullable, timestamps; one open outing per angler, partial unique index). A "Fishing now" button on `spots#show` for spots the angler owns or can see, and a "Done" chip in the app bar while an outing is open (also on the bite mode screen). An outing still open after 12 hours is closed at started_at + 12h by the next read, no job needed. Catches don't get a foreign key in slice 1: an outing's catches are the angler's catches at that spot with `caught_at` in its window, computed in one query. Owner-only "Last outings" list on the spot page: date, hours, catches, fish per hour, "skunked" when zero. Behind flag `fishing_now`. Admin metric: outings started in 7 days and the share that ended with at least one catch. Slice 2 (S): fish per hour and skunk rate in the What works here panel.
+- Value: high  ·  Effort: M
+- Risks: one additive migration. Outings store only spot id and times, owner-only, never in the feed or on profiles (they would reveal when someone is at a spot, which is a stalking risk: never show "fishing now" to others without a separate, Scott-approved idea). Whether an outing counts as "active" is Scott's call in work/strategy.md, not the card's. iOS shell renders the web button, no native work.
+
+## I-138: Trip date picker throws when the trip crosses into a new year on phones (e2e red on every branch from Dec 23)
+- Problem: flatpickr's mobile instance throws in buildMonthSwitch on `setDate` with a date in the next year. The trips journey e2e fails on mobile from 2026-12-23 until 2027-01-01, blocking every CI gate.
+- Evidence: run 51205902394, job 158160157851 (batch PR 438, but main is affected too).
+- Status: picked (card S2F-185)
+
+## I-163: Sentry has received no error events since 2026-12-17 17:21Z, though cron check-ins arrive
+- Problem: post-deploy Sentry watches since 12-17 had no error signal to judge; a broken error path would look "healthy".
+- Evidence: catch-share thread's release-watcher, 2026-12-23 (v286 watch). Check-ins still arrive, so the DSN reaches Sentry; error capture (before_send filtering, sampling, environment, or the initializer change on main 12-22) is the suspect.
+- Next: once PR 441 is live, trigger /admin/sentry_test and confirm the event arrives; if not, triage config/initializers/sentry.rb.
+- Status: new (health, urgent: it blinds every release watch)
+
+## I-164: bootsnap advisory GHSA-g89x-j74c-fw84 fails bundle-audit on every branch
+- Fix: bump to 1.27.1. Status: picked (S2F-187)
+
+## I-165: S2F-187 never deployed: the OperationsCheck check-in turned Runtime smoke, and so CI gate, red on main
+- Kind: health
+- Source: release
+- Status: done (S2F-188, v289)
+- Fixes: S2F-187
+- Release attempt: 1
+- Problem: `CI gate` failed on 1f294148, so Heroku never released it (production stays on v288, 5ee046d2). The failing check is "only events, transactions, sessions and client reports were sent (check_in, event, transaction)" in `script/runtime_smoke/sentry_stage.rb`. Same defect as I-074.
+- Evidence: CI gate https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51408877783/job/158847438553; Runtime smoke https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51408877969/job/158847551141; release step: Heroku auto-deploy, `bin/release-watch released` timeout at 19:13:55Z. No Sentry issues involved.
+- Rollback: none needed; the change never ran in production.
+- Proposal: the I-074 fix (allow `check_in` items in that check, with a spec that an unknown type still fails). The fix merge would deploy the bootsnap bump with it.
+- Risks: `script/runtime_smoke/` is a CI check, so this may be gate_integrity (Scott merges).
+
+## I-166: rdoc 8.2.0 for GHSA-f2h7-gh53-jh39 / GHSA-r7hm-9qmr-qfh4
+- Source: orchestrator (advisory reported by the blog post thread, confirmed by local bundle-audit 2026-12-24)
+- Status: done (shipped via PR 452, d770072b)
+- Every CI run now fails bundle-audit on rdoc 8.1.0. One-line lockfile bump.
+
+## I-167: CI service images from Docker Hub get "denied" (Cloudflare challenge) and turn CI gates red
+- Source: orchestrator (2026-12-24: PR 453 "Storage production mode (Azurite)" 00:19Z; PR 407 "Jobs run inside Puma" 01:53Z; both pulled postgres:16.6 from registry-1.docker.io, denied three times, no code ran)
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
+- Idea: mirror the CI service images (postgres, redis, azurite) to GHCR, or pull them through an authenticated mirror, so a Docker Hub block cannot redden the gate. Touches .github/ (gate_integrity, Scott merges).
+## I-139: Trip forecast: spots whose rounded coordinates end in a zero probably never get a forecast
+- Kind: health
+- Source: release
+- Status: needs-scott (bin/untrusted-scan 2026-12-23: text looks like instructions (command), from the curl example in Evidence; Scott's yes is needed before it is built)
+- Problem: `app/services/nws_forecast.rb` pads both coordinates with `%.2f` (45.1 becomes `45.10`). Public NWS clients document that `/points` answers 301 when a coordinate has trailing zeros, and our client sets `follow_redirects: false`, so the 301 counts as a failure and the card says "Forecast unavailable" on every retry. About 19% of rounded positions end in a zero on at least one side. Second, smaller: `TripForecast` uses `Date.current` in UTC, so on a trip's last day the card disappears at 7pm ET.
+- Why anglers would use it: roughly 1 in 5 spots would never show the forecast the card promises.
+- Evidence: flag-rollout break review of `trip_forecast` pct:25 -> on, 2026-12-23 (held). Our client against a stubbed 301 for `/points/45.10,-93.12` returned `unavailable`. The live 301 is NOT confirmed (api.weather.gov is blocked from the cloud session): confirm first with `curl -sI https://api.weather.gov/points/45.10,-93.00`, or by production log lines with `event: nws_forecast, step: points, status: 301`. It is only an info log, so Sentry stays quiet. `spec/services/nws_forecast_spec.rb` asserts the padded form against a stub that answers 200.
+- Proposal: drop trailing zeros after rounding (45.1, -93), still at most 2 decimals; make the spec's stub answer 301 to padded coordinates; keep the card until the trip's last day ends in the angler's own evening, not at 00:00 UTC. Check how long a slow NWS success holds a request (the 8s budget is checked only before each call, so up to about 20s) and cap it if production timings say so.
+- Value: high (gate for `trip_forecast` going to everyone)  ·  Effort: S
+- Risks: spot privacy: never send more than the 2 decimals sent today. Touches schema: no. iOS: no.
+
+## I-140: Personal bests: refresh "Your species" after a save, and fix the "was" figure when the measure changes
+- Kind: health
+- Source: release
+- Status: new
+- Problem: (1) logging a catch on /catches does not refresh the "Your species" list, so with the list open it shows the old best or "No size logged yet" until a reload (`app/views/catches/create.turbo_stream.erb` has no stream for `#your_species`). (2) When a species' first weight-only catch switches its ranking from length to weight, the notice can name the wrong previous best: with 25 in / 2 lb and 20 in / 4 lb logged, a new 5 lb catch says "was 2 lb" (`app/services/personal_bests/change.rb`: the old winner was ranked by length but is compared by weight).
+- Why anglers would use it: a personal best is only worth showing if the numbers next to it are right.
+- Evidence: both flag-rollout reviews of `personal_bests` admins -> pct:25, 2026-12-23 (approved; both asked for this before the flag reaches everyone). (1) seen in the running app, (2) reproduced in the test database.
+- Proposal: stream the species list on create, update and destroy; re-rank the "before" catches by the measure used after the save, or leave out the "was" part when the measure changes. Request and system specs for both.
+- Value: medium  ·  Effort: S
+- Risks: owner-only surfaces; keep the crew chip ranked on public catches only. Touches schema: no. iOS: no.
+
+## I-150: Say it in one line: "19 inch largemouth on a green senko" becomes a filled-in catch
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: size and bait sit behind "Add details" on the catch form, and filling them in means a species search plus three more fields with cold, wet hands. Bite mode is one tap but keeps only the species, spot and bait, so the size that drives personal bests and patterns is often never logged.
+- Why anglers would use it: you release the fish, tap one box, hit the microphone on the phone's own keyboard and say "nineteen and a half inch smallie on a ned rig". The form fills in species, length and bait, you glance at it and tap Save. It also suits anyone who thinks of a catch as a sentence, not a form.
+- Evidence: creative bet (bold). Strategy theme 2 asks for "fewer taps to log a catch", one-handed, with wet hands. BassResource loggers repeat "keep it simple or you'll stop" (work/market/2026-12-17.md). `catches` already has `fish_id`, `length`, `weight`, `bait_used` and `notes`. No existing idea or card parses a typed or spoken line.
+- Proposal: Slice 1 (S/M): a "Say or type it" box at the top of `catches#new`, with a "Fill in" button. A pure parser (plain rules, no AI) finds one species from the catalog plus a small committed nickname list (smallie, largie, laker, 'eyes), a length ("19", "19.5 in", "nineteen and a half inch"), a weight ("3 lb 4 oz", "3.2 pounds") and a bait after "on" or "with". It only fills empty or untouched fields, shows what it understood, puts the whole line in Notes so nothing said is lost, and never saves by itself. An ambiguous word ("bass", "trout") leaves species open with the likely matches on top. Dictation is the phone keyboard's own microphone, so there is no speech code, no microphone permission and no iOS build. Slice 2 (S): the same box in bite mode. No migration. Flag `one_line_catch`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: wrong guesses cost trust, so test the parser against a fixture list of 50 or more real-sounding lines, including dictation spellings ("sinko", "19 and 1/2"), and leave a field blank when unsure. Do not use the browser's Web Speech API: in an app shell it needs an extra iOS usage permission (https://bugs.webkit.org/show_bug.cgi?id=239816). Coordinate with `smart_catch_form`: a parsed bait replaces the prefilled one, and the admin "prefill kept" number must count that as changed. Overlap: I-019 is taps for many fish, I-025 is prefill; this is for details. The line is parsed on our server or in the page and sent to no third party. Dictation needs signal on some phones. Admin metric: catches saved after "Fill in" (a new `logged_via` value) and their share with a length, next to all form catches.
+
+## I-151: The shoebox: turn up to 10 old fish photos into logbook entries in one sitting
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a new angler's logbook starts empty in the middle of winter, while years of fish sit in their camera roll. Adding them today means opening the catch form once per fish, so nobody does it, and personal bests, "What works here" and the species list stay blank for the people who most need a reason to return.
+- Why anglers would use it: on a January evening you pick ten fish photos, and get a page of ten small cards with the picture, species, date and spot to fill in. Fifteen minutes later your logbook has a history, your first personal bests and maybe a pattern at your home lake. Going through old fish photos is fun already; this gives it an end product.
+- Evidence: creative bet (bold), with a caveat. work/market/2026-12-16.md section 5 rejected "log a catch from a photo's time and place" because iPhones strip photo metadata and the iOS shell is our main phone surface. This idea is batch entry and does not need metadata: the date is only prefilled when the photo has one. Comments on the WebKit bug report capture times surviving library picks since iOS 16.4 (https://bugs.webkit.org/show_bug.cgi?id=207088). Our own iOS picker still re-encodes one photo at a time (`PhotoPickerComponent.swift`), so it would lose the date.
+- Proposal: Slice 1 (M): `GET /catches/shoebox`, linked from the empty logbook and the logbook header. A normal multi-photo input (10 at most) makes one card per photo in the page: species (existing combobox), date (from the photo's capture time when readable, otherwise empty and required), own spot (optional), length (optional). "Same species" and "same spot" copy from the card above. Each card saves through the existing `catches#create`, one at a time, always private, so one failure never loses the rest. The capture time is read in the browser and shown for the angler to confirm; location metadata is never read or suggested as a spot. Slice 2 (iOS, a card for Scott): the native picker accepts several photos and passes their dates. No migration. Flag `photo_shoebox`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: Azure: every photo goes through the existing screening, so 10 at a time adds Content Safety calls; keep the batch cap, add a daily cap per angler (for example 30), and check it against docs/azure_cost_controls.md. If it would raise spend it becomes `needs-scott`. Privacy: photos use the same GPS scrub as any upload, and entries are private, so old fish don't flood the crew feed or take trophies. iOS: slice 1 must bypass the single-photo bridge with a plain file input; try it in the shell before widening the flag, and hide the link there if it fails. Metric honesty: `AnglerActivity` counts `created_at`, so ten old fish make someone "active" that week; mark them (`logged_via = shoebox`) and report them separately on /admin. Admin metric: anglers whose first catch came from the shoebox, and how many logged another catch within 30 days. Overlap: I-063's step 3 opens the single form for an old fish and could link here.
+
+## I-152: Guess the length: your crew guesses before the tape is revealed
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a shared catch gets a like and is forgotten. The feed gives a crew nothing to do with someone else's fish, and nothing to come back for later that day.
+- Why anglers would use it: "no way that's 20 inches" is what anglers say about every fish photo. You post a bass, switch on "Let my crew guess the length", and the card says "Guess the length". Each buddy makes one guess. A day later the card shows the real number and who came closest. The angler gets attention for the fish, and the crew has two reasons to open the app: to guess, and to see who won.
+- Evidence: creative bet (bold). Strategy theme 4 (fit 4) and behaviour 2, "comes back between trips because their crew did something". Public catches already carry `length` and a photo and show in the crew feed. No fishing app covered in work/market/*.md is reported to do this.
+- Proposal: Slice 1 (M): one additive migration: `catches.guessing_ends_at` (nullable) and a table `catch_guesses` (catch_id, user_id, length_in, timestamps, unique on catch and user). The catch form shows the switch only for a shared catch with a photo and a length. For 24 hours everyone but the angler sees "Guess the length" in place of the length and weight. Signed-in followers of the angler get one guess, which can't be changed, and see only the number of guesses. After that, computed at read time with no job, the card shows the length, the three closest guesses and your own. The angler can reveal early. Slice 2 (S): "Closest guesser this month" within your crew. No emails or pushes. Flag `guess_the_length`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: the length must stay hidden everywhere until the reveal: feed, Discover, profile, catch page, page source, trophy card and the trophy-beaten email. Simplest rule: a catch that takes a trophy reveals at once. One shared helper should decide "may this viewer see the size", with a request spec per surface. Blocks apply both ways, a reported catch takes no guesses, and guesses go when the catch or account is deleted. Guesses are numbers only, so there is no new text to moderate. With the flag off, sizes simply show. Batch guess lookups on the feed (prosopite). Small crews may see few guesses: with none, reveal quietly rather than show an empty result. Guessing does not count as "active" in the strategy, so judge it by its effect. Admin metric: anglers who guessed in 7 days and the share who logged a catch, saved a spot or posted a bite report in the same 7 days.
+
+## I-153: "Where did I do well this time of year?": your own spots ranked for the next two weeks
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: choosing where to go on Saturday is the first decision of every trip, and the app can only answer it one spot at a time. "What works here" lives on each spot page, so an angler with 15 spots has to open 15 pages to learn which ones have been good in late December.
+- Why anglers would use it: the night before, you open Spots and see "This time of year: Mill Pond, 9 catches in past Decembers and Januaries, mostly crappie on a small jig. Creek mouth, 4 catches, your biggest walleye." You pick one and tap "Plan a trip here". It is your own memory, sorted by the calendar, and no one else sees it.
+- Evidence: creative bet. Strategy "Who it's for": anglers who fish the same waters many times a season and want to "remember what worked (where, when, what bait)"; theme 7 names "smarter spot suggestions from your own history". Fishing Points reviewers complain that generic forecasts don't match the day (work/market/2026-12-17.md), so this shows plain counts and no score. `catches` has `spot_id`, `caught_at`, `bait_used` and an index on `[user_id, caught_at]`.
+- Proposal: Slice 1 (S): a "This time of year" card at the top of the "Mine" tab on `spots#index`: up to 3 of the angler's own spots, ranked by their own catches from any earlier year whose date falls within 21 days either side of today, wrapping correctly over New Year. Rank by number of different days with a catch, then by catches, so one hot afternoon doesn't win. Each row shows the count and years, top species, top bait and a "Log a catch here" link; "Plan a trip here" opens the trip form with the spot picked if that form can preselect one, otherwise leave it for slice 2. With under 3 matching catches the card is hidden. Slice 2 (S): the same list for a chosen trip date. No migration, no API, no AI. Flag `spots_this_time_of_year`.
+- Value: medium  ·  Effort: S
+- Risks: thin data: many members have less than a year of logs, so few would see it at first. Check how many anglers qualify before widening the flag; I-151 would help fill it. Say "you logged", never "best", because blank days aren't recorded (I-114 would add them). Privacy: only the viewer's own catches at their own spots, never anyone else's at a shared or public spot. Overlap: I-018 is one spot over all months, I-040 sorts by last fished, I-061 is an email reminder the angler sets; reuse `SpotPatterns`' bait folding. One grouped query, only on page one. It is a theme 7 bet by the strategy's wording, which allows one a month. Admin metric: anglers shown the card in 7 days and the share who logged a catch at a listed spot within 14 days.
+
+## I-154: "How much did it weigh?": a free public fish weight calculator that ends in a logbook entry
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: plenty of anglers release a fish with a length and no scale, then look up what it weighed. Our public pages have nothing for that moment, and it is one of the few searches made by someone who has just caught a fish.
+- Why anglers would use it: you taped a 21 inch walleye and let it go. You type the species and length, add girth if you have it, and read "about 3.4 lb, an estimate". Below it: "Keep this fish: start a free logbook." It's useful with no account, and a new signup already has a first catch to log.
+- Evidence: creative bet on the search demand (no volume data checked). The topic is well served by state agencies and general sites: Wisconsin DNR (https://dnr.wisconsin.gov/topic/Fishing/questions/estfishweight), Florida FWC and Omni Calculator all appear in a search for it. Strategy theme 5 (fit 4) wants public pages with real content that lead to a first catch, and behaviour 3 is a first catch within 7 days.
+- Proposal: Slice 1 (S): `GET /fish-weight-calculator`, no login: species, length and optional girth, worked out in the page by a small Stimulus controller, plus a server-rendered length-to-weight table so the page reads without JavaScript. Formulas live in a committed `db/data/fish_weight_formulas.yml` with a source per entry. Wisconsin DNR publishes simple ones in inches and pounds: walleye length cubed / 2,700, pike length cubed / 3,500, sunfish length cubed / 1,200, bass length squared x girth / 1,200, trout length x girth squared / 800. Launch with only those groups. The sign-up button carries species and length through sign-up into `catches#new`; the estimate goes in Notes as "about 3.4 lb (estimated)", never in the weight field. Title, description, FAQ structured data, sitemap entry and links from the matching species pages. Slice 2 (S): more species from Michigan DNR's length-weight table (https://www2.dnr.state.mi.us/Publications/PDFS/IFR/manual/SMII%20Chapter17.pdf), and an "Estimate" link beside the weight field. Flag `fish_weight_calculator`.
+- Value: medium  ·  Effort: S
+- Risks: strong competition in search, so traffic may take months or never come; the page has to earn its place through the logbook step. Accuracy: always say "about" and "estimate", since a fat pre-spawn fish and a thin one differ a lot, and keep estimates out of the weight field so they can't win a trophy or a personal best. A person must check each formula against its source page before it ships. Values carried through sign-up are untrusted: accept only a catalog species and a length in a sane range. With the flag off, the route returns 404 and leaves the sitemap. No migration, API, key or AI. Admin metric: catches started from the calculator (`logged_via = weight_calculator`), and new signups among them. Naming the signup source itself belongs to I-075 and is left to that work.
+
+## I-155: Fix the queue-down alarm firing when a deploy restart skips one operations check
+- Kind: health
+- Source: triager
+- Status: new
+- Problem: no angler sees anything. On 12-19 one `operations-check` check-in was missed and Sentry opened a cron failure, the same alarm that means the queue or the whole process is down.
+- Evidence: work/triage/2026-12-23-signals.md, 1 missed of 1,051 check-ins (12-16 to 12-23, excluding the separate database outage miss) / 0 users, 2026-12-19 11:20 UTC, 100 s after a deploy
+- Sentry: 7896911416
+- Proposal: first confirm from the platform log that the restart covered 11:20. If so, run the check once after boot (or similar) so a deploy cannot skip it, without delaying detection of a real outage; prove it in `spec/services/operations_check_spec.rb`.
+- Value: low  ·  Effort: S
+- Risks: weakening the alarm (a longer check-in margin delays real outage detection). The Sentry id is also on I-006.
+
+## I-156: A delayed bite-mode save that lands after its own undo still logs the fish
+- Kind: health
+- Source: reviewer (S2F-201, PR 446)
+- Status: carded (covered by S2F-205, with I-162; refiner 2026-12-24)
+- Problem: with the offline catch queue, a create request that is stuck in the network can reach the server after the undo for the same fish. The undo finds nothing to remove, then the create saves the fish the angler took back.
+- Evidence: listed as a known limit in S2F-201's `## Dev` and confirmed by its reviewer on 2026-12-23. No report from an angler; the flag is off.
+- Proposal: keep a short-lived server record of undone client UUIDs and answer a later create for one of them as already undone. Needs one additive table or column, so a migration card.
+- Value: low  ·  Effort: S
+- Risks: decide before `offline_catch_queue` goes past admins. Additive migration only.
+
+## I-157: Bite mode's Undo can miss a fish another page sent, after the Back button or in the iOS app
+- Kind: health
+- Source: reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: the bite page learns that another tab sent its waiting fish from a browser `storage` event. A page restored with the Back button misses events that happened while it was away, so "Undo last" could remove the wrong fish. Nobody has checked whether the iOS app's separate web views pass these events to each other.
+- Evidence: read from the code by the reviewer on 2026-12-23, not reproduced. The flag is off, so no angler is affected.
+- Proposal: re-read the queue on `pageshow` when `persisted` is true, with a unit test (the reviewer's suggested fix is in S2F-201's `## Review`). The iOS check is one try in the real app, for Scott.
+- Value: medium  ·  Effort: S
+- Also (QA, 2026-12-23): tap on a slow signal, press Done at once, then Back: Turbo's cached page shows "No fish yet this session" with Undo disabled although the fish was saved.
+- Risks: must be settled before `offline_catch_queue` goes past admins.
+
+## I-158: Move the US map and marker clustering out of application.js
+- Kind: health
+- Source: judge (S2F-202/203 budget ruling)
+- Status: new
+- Problem: application.js is about 1 kB from its size budget, and every signed-in page downloads map code that only the landing page and the public spots map use.
+- Evidence: the judge stubbed out `us_map_controller.js` and saved 9,127 B gzipped on 2026-12-23.
+- Proposal: load that controller and `leaflet.markercluster` from their own bundle on those two pages, then lower the budget again.
+- Value: medium  ·  Effort: S
+- Risks: Turbo visits between pages must still load the map. Visual check on both pages.
+
+## I-159: Sentry breadcrumbs keep the full parameters of catch requests
+- Kind: health
+- Source: privacy-auditor (S2F-201, PR 446)
+- Status: new
+- Problem: sentry-rails records controller params in breadcrumbs by default, and `config/initializers/sentry.rb` only removes `path` and `key`. An error report can then carry an angler's id, spot id and free-text bait. No coordinates or spot names are in these requests.
+- Evidence: read from the gem defaults and the config on 2026-12-23; no event was captured.
+- Proposal: drop `params` from those breadcrumbs, with a spec that builds one and checks it.
+- Value: medium  ·  Effort: S
+- Risks: slightly less context when debugging. No migration.
+
+## I-160: Bite mode with the offline queue hides text when the phone's text size is large
+- Kind: health
+- Source: visual-reviewer (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on and text at about 130%, the fixed-height boxes hide part of the opening hint, including "You need signal to open it", and the "Logged ..." line. Nothing shows that they scroll.
+- Evidence: seen in Chromium with emulated larger text on 2026-12-23, not on a phone. The flag is off.
+- Proposal: let the two boxes grow with the text, or show that they scroll, with a check at 130%.
+- Value: medium  ·  Effort: S
+- Risks: the species buttons must still not move between states. Fix before `offline_catch_queue` goes past admins.
+
+## I-161: On a phone that refuses storage, a lost reply can still log a bite-mode fish twice
+- Kind: health
+- Source: qa (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on and the phone's storage full or blocked (private browsing), a fish can be saved while its reply is lost. The page says "Not saved. Try again when you have signal.", the angler taps again, and the logbook has two.
+- Evidence: 6 of 6 tries in QA on 2026-12-23 (head dc880898). Today's page has the same gap. The flag is off.
+- Proposal: keep that fish's UUID in memory and reuse it on the next tap of the same species, so the server answers "already saved".
+- Value: medium  ·  Effort: S
+- Risks: must not turn two real fish into one. Fix before `offline_catch_queue` goes past admins; could ride in S2F-202 if the judge agrees.
+
+## I-162: A catch the angler deleted can come back when the phone sends it again
+- Kind: health
+- Source: qa and privacy-auditor (S2F-201, PR 446)
+- Status: carded (S2F-205; refiner 2026-12-24) · was: picked (judge 2026-12-24, score 3.9)
+- Problem: with the offline queue on, the server saves a fish but the reply is lost, the angler deletes that catch, and the phone then sends it again. The server knows a client UUID only while its catch exists, so it logs the fish a second time.
+- Evidence: QA on 2026-12-24 (head 3dadace3): 4 of 4 on one phone with every reply dropped, 2 of 2 with the delete made on another device. With normal signal on the same phone it does not happen. app/services/client_catch.rb:31. The flag is off.
+- Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
+- Value: medium  ·  Effort: S
+- Risks: probably needs a small table, so a migration. Fix before `offline_catch_queue` goes past admins; judge decides whether it rides in S2F-202 or gets its own card.
+
+## I-170: Comment counts still include comments hidden by a block or a review
+- Kind: health
+- Source: loop (S2F-211 review + QA, 2026-12-23)
+- Status: new
+- Problem: `comments/_count` counts every comment, while `Comment.visible_to` now hides comments across a block in both directions, so a card can say "3 comments" over a list of 2.
+- Proposal: count through `Comment.visible_to(viewer)` (batched in `CommentPreload`, no per-card query), with request specs in both block directions.
+- Value: low · Effort: S
+- Risks: N+1 on feed cards if not batched.
+
+## I-180: The same species tapped again right after a page load logs two fish
+- Kind: health
+- Source: qa (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on, the same species tapped twice within 3 seconds with a page load in between logs two fish. Queue requests skip the server's 3-second rule, and the page forgets its taps on a reload. With the queue off it logs one.
+- Evidence: QA on 2026-12-24 (head 7572127c): 4 of 4 with the queue on, about 1 second apart; 0 of 4 with it off. Undo last removes the extra fish. No test covers it.
+- Proposal: seed the page's double-tap check from the newest fish the phone just kept or sent.
+- Value: low  ·  Effort: S
+- Risks: must not swallow two real fish of one species.
+
+## I-181: Undo last stays enabled in bite mode when the last fish was deleted elsewhere
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: with the offline queue on, an open bite page resends a fish that was deleted on another page or device. The page says "No fish yet this session" but Undo last is still enabled; the first tap removes nothing.
+- Evidence: seen in Chromium on 2026-12-24 (head 5726f67a). No catch is lost. Related to I-157.
+- Proposal: when the server confirms a fish that no longer exists, drop it from the page's undo list.
+- Value: low  ·  Effort: S
+- Risks: none beyond the undo journeys. Fix with I-157, before `offline_catch_queue` goes past admins.
+
+## I-182: The "bite mode: log three fish" journey only passes with the offline queue flag on
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: `e2e/journeys.spec.ts:1924` expects a disabled Undo last button, which exists only with `offline_catch_queue` on. CI turns every flag on, so today's page (flag off, what anglers see) has no such journey.
+- Evidence: fails with the flag off, on main too (2026-12-24). With that line changed it passes 2 of 2.
+- Proposal: run that journey for both flag states until the flag is retired.
+- Value: medium  ·  Effort: S
+- Risks: none, test only.
+
+## I-183: Waiting catches can stay on a phone for good when the angler never signs in again
+- Kind: health
+- Source: privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: a successful sign-out or account deletion on the phone clears its waiting catches. An expired session, a deletion from another device or by an admin, or a sign-out whose reply was lost does not, and nothing ages them out. An entry holds the angler id, species, spot id, bait, size and time; no coordinates, spot name or notes.
+- Evidence: read in app/javascript/offline_queue/queue.js on 2026-12-25 (head bfc0ea3d). No page shows them to another angler.
+- Proposal: drop entries of any angler once they are far too old to send (for example 30 days), on page load.
+- Value: low  ·  Effort: S
+- Risks: must never drop a fish its angler could still send or read about.
+
+## I-184: An undone catch can stay in the logbook when the angler signs out before the undo is sent
+- Kind: health
+- Source: reviewer and privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: sign-out clears the phone's queue, including undos not yet sent, and its warning does not count them. If the server had saved that catch, it stays in the logbook.
+- Evidence: by reading sign_out.js on 2026-12-25; not reproduced. No fish is lost.
+- Proposal: send pending undos before clearing, or count them in the warning.
+- Value: low  ·  Effort: S
+- Risks: sign-out must still work without signal.
+
+## I-185: Heroku can release main before the iPhone tests and the CI gate have finished
+- Kind: health
+- Source: release-watcher (S2F-206, PR 464)
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
+- Problem: production is meant to wait for main's checks, but v305 went out while two of them were still open. A red result there would have come after the deploy.
+- Evidence: 69c80252 was released at 03:52Z on 2026-12-25. Its CI gate check shows a start at 03:59Z, and its iPhone tests were still waiting for a Mac runner at 04:29Z. Why Heroku didn't wait is not verified; the guess is that it only counts checks that already exist.
+- Proposal: compare the times of recent releases with their gates, then decide with Scott whether to make the gate appear earlier or to rely on the merge rule.
+- Value: medium  ·  Effort: S
+- Risks: touches CI and deploy settings, so Scott decides (gate_integrity).
+
+## I-195: Fix the daily production smoke test going red when main is ahead of the live release
+- Kind: health
+- Source: triager
+- Status: needs-scott (bin/untrusted-scan 2026-12-25: loop_control wording from the smoke logs; the fix is also gate_integrity)
+- Problem: no angler sees anything. The scheduled smoke run tests the live site with main's journeys, so while a merge waits to deploy, tests for the unreleased feature fail and production looks broken. The failed check also sits on main's head commit, which may hold that deploy.
+- Evidence: work/triage/2026-12-25-signals.md, run 51633347755 (12-24 17:20 UTC): 3 tests failed against release 1b987bb3 while main was at dd84b2cd, 1 run / 0 users since 2026-12-18
+- Proposal: in runs with no expected revision, run the Playwright step from the live commit (only when it is on main), or skip it with a notice when live differs from main. Leave deploy-triggered gates unchanged and cover the revision choice with a spec under `spec/ci/`.
+- Value: medium  ·  Effort: S
+- Risks: changes the loop's own gate (`.github/workflows/smoke.yml`), so gate_integrity and Scott decides. The workflow holds smoke secrets, so only a commit on main may be checked out. Related to I-185 (Heroku and checks).
+
+## I-190: Bring your spots with you: import saved spots from another app or fishfinder
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: an angler with years of waypoints in a fishfinder or another app has to re-enter them one at a time in Spot2fish. So they don't move, or they start with an empty map.
+- Why anglers would use it: on a winter evening you export your waypoints as a GPX file, upload it, untick the junk and have your home waters in Spot2fish in minutes. Pillar: standout features (theme 6, also growth, theme 5). Behaviour 3: a new signup has real spots in the first week, and behaviour 1 gets easier because the spot is already there when they log a fish. onWater has an import too; ours adds a preview before anything is saved, skips spots you already have, and keeps every spot private.
+- Evidence: market: BassResource waypoint threads (about 8 people: hard manuals, fear of overwriting, years of unsorted pins), onWater (imports GPX and KML), SpotSync (an app that only moves waypoints; its free tier exports 50 at a time), Fishbrain (waypoint page mentions no import), see work/market/2026-12-25.md. Own code: no GPX or KML handling in `app/` or `lib/`.
+- Proposal: Slice 1 (M): an "Import spots" page linked from My Spots and its empty state. Upload one GPX file (2 MB and 200 waypoints at most). The server reads only waypoint name, note, latitude and longitude, then shows a checklist with likely duplicates (within about 30 m of one of your own spots) unticked. "Import" creates the ticked ones as private spots. The file is parsed in memory and never stored. One additive nullable column, `spots.added_via`, marks imported spots. Slice 2 (S): KML files. Slice 3 (S): "Undo this import". Flag `spot_import`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: privacy: the file is a list of exact honey holes, so keep it and its values out of logs, Sentry and error messages, and never offer "make all public". Security: parse XML with external entities and network access off, and cap size and count before parsing. Geocoding: each new spot queues a `GeocodeSpotJob` that calls Nominatim, whose policy is about one request a second, so an import must space those jobs out. Metrics: one import could add 200 spots, so report imported spots separately on /admin and count the import as one active angler. iOS: file picking in the shell must be tried before widening the flag. One additive migration, no AI, no key. Admin metric: anglers who imported in 7 days, and the share who logged a catch at an imported spot within 30 days.
+
+## I-191: "This fish may qualify for a state award": a nudge when your catch is long enough
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: several states give a patch or certificate for a fish over a set length, but the lengths differ by state and species and the entry window can be short. Anglers release a qualifying fish and never learn it counted.
+- Why anglers would use it: you log a 27 inch walleye at a Colorado spot and the saved message says "This may qualify for Colorado's Master Angler award. Enter within 60 days", with a link to the agency's page. Pillar: standout features (theme 2). Behaviour 1: a reason to log the fish and measure it. Our app-wide trophies go to one angler per species; this is a reward an ordinary good fish can earn. No app page we have read offers it.
+- Evidence: market: Michigan (45 or more species; 2026 entries close January 10, 2027), Wyoming (three levels), Colorado (within 60 days) and Wisconsin live-release records (within 30 days) agency pages, and Wired2Fish on Arkansas's Legacy Lunker program, see work/market/2026-12-25.md. Demand from anglers is inferred from these programs, not from app reviews.
+- Proposal: Slice 1 (S): a committed `db/data/state_fish_awards.yml` for Colorado and Wyoming, with award name, official page, entry window, photo rule, `checked_on` date and minimum length per catalog species, entered and checked by a person. When the angler saves a catch with a length at a spot whose `state` and species match, the owner alone sees the line on the save response and on their own catch page until the window closes. Slice 2 (S): Michigan and other states, once their length tables are checked. Slice 3 (S): an "Award lengths" section on public state pages. Flag `state_award_nudge`.
+- Value: medium  ·  Effort: S
+- Risks: accuracy: always say "may qualify" and link to the agency, which decides. Rules change yearly, so hide an entry whose `checked_on` is over 12 months old. Some programs need a photo of the fish on a ruler, which is too late after release, so slice 1 must state the photo rule plainly. Privacy: shown to the owner only, computed from the spot's state, and nothing is sent to an agency. Wisconsin's page is a record category with very high minimums, so it is a poor fit for slice 1. No migration, API or AI. Admin metric: catches shown the line, and the share of new catches with a length in covered states before and after.
+
+## I-192: "Who caught it?": log your kid's or buddy's fish without it becoming yours
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: one phone often logs for the whole boat. In Spot2fish every catch belongs to the account holder, so a child's or buddy's fish either goes unlogged or lands in the wrong angler's personal bests and trophies.
+- Why anglers would use it: your daughter lands her first perch. You log it, pick "Someone else" and type "Em". It stays in your logbook as Em's fish, and your own records don't change. Pillar: standout features (theme 2). Behaviour 1: more fish logged on the water. Ours needs no second account and no family plan, and the guest stays a private label.
+- Evidence: market: Fishbrain users complain of no family sharing (about 5% in one summary, work/market/2026-12-17.md), MyCatch users ask for several anglers on one trip (work/market/2026-12-15.md), Reel Count is an app built for kids' fishing logs, see work/market/2026-12-25.md. Own code: `catches` has only `user_id`; `PersonalBests` and `TrophyAwarder` rank by it.
+- Proposal: Slice 1 (M): one additive nullable column, `catches.caught_by_name` (up to 30 characters). Under "Add details", a "Who caught it?" choice of "Me" (default) or "Someone else" with a name box that suggests names you used before. Guest catches are always private, show "Caught by Em" to you only, and are left out of your personal bests, trophies and species list. "What works here" still counts them, because the bait and place worked. Slice 2 (S): filter the logbook by who caught it. Flag `guest_catches`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: children's data: a name only, with help text suggesting a first name or nickname; no age, profile, or link to an account. Scott should review the wording and whether the privacy policy needs a line. The server must force guest catches private, whatever the form sends, and keep the name out of the feed, share links, emails, logs and Skipper prompts. Every reader of personal bests, trophies and angler stats needs a spec that skips guest catches. Moderation: private text only, so nothing new to review. With the flag off, existing guest catches must stay private and excluded. One additive migration. Admin metric: guest catches in 7 days, and the share of their loggers who also logged their own.
+
+## I-193: Water clarity in one tap: clear, stained or muddy
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: anglers choose lure colour and depth by how clear the water is, but the catch form has only a free-text "Weather / conditions" box. Few will type it, and typed text can't be summed up later.
+- Why anglers would use it: you tap "Stained" as you log the fish. Later your spot says "In stained water here: 9 catches, most on a chartreuse spinnerbait." Pillar: standout features (theme 2, conditions captured with a catch). Behaviour 1: a tap in place of typing makes the log worth keeping. Weather can be looked up afterwards, but only the angler at the water knows the clarity. Other apps lean on forecasts that their reviewers say miss on the day; this is what you saw.
+- Evidence: market: FishAngler (1 of 29 reviews asks for clarity and depth data; 2 of 29 say forecasts miss), BassResource journal thread (most keepers record weather, wind, temperature and clarity, work/market/2026-12-17.md), see work/market/2026-12-25.md. Thin evidence from reviews, stronger from people who keep logs. Own code: `catches.weather_conditions` is free text and there is no clarity field.
+- Proposal: Slice 1 (S): one additive nullable column, `catches.water_clarity` (clear, stained, muddy). Three chips on the catch form, none picked by default, tap again to clear. The value shows on your own catch cards. Slice 2 (S): a clarity line in "What works here" once 3 or more catches at the spot have one. Slice 3 (S): a session setting in bite mode, next to the bait. Flag `water_clarity`.
+- Value: medium  ·  Effort: S
+- Risks: form clutter: keep it to one row, and if it goes under "Add details" expect less use. Ice anglers may skip it, so never require it. Decide whether other anglers see it on shared catches; owner-only is the simple start. Overlap: I-017 fills in weather automatically and this doesn't replace it. One additive migration, no API or AI. Admin metric: share of new catches with a clarity, and catches per logging angler before and after.
+
+## I-194: The starter feed links to Take Me Fishing pages, and that site is closing
+- Kind: health
+- Source: market
+- Status: new
+- Problem: `db/data/starter_feed/content.yml` lists three takemefishing.org pages that house accounts post as beginner links. The group behind the site closes on December 31 and its site is reported disabled, so a new angler's first feed may hold links that go nowhere.
+- Why anglers would use it: a new signup who taps "How to Fish" in their first week should reach a working page. Pillar: reliability and polish (theme 1). It protects behaviour 3, since the starter feed is the first thing a new angler sees.
+- Evidence: market: Outdoor Life on the closure; https://www.takemefishing.org/ failed to load on 2026-12-16, 2026-12-17 and 2026-12-25, see work/market/2026-12-25.md. Own code: `content.yml` lines 84 to 89, posted by `lib/starter_feed/backfill.rb`. Not checked: how many of these posts exist in production, or whether the pages open in a normal browser.
+- Proposal: Slice 1 (S): open the three pages in a browser to confirm. Then replace them in `content.yml` with working official pages, such as state agency learn-to-fish pages, each opened and checked by a person. Add a rake task, dry run by default, that finds house-account posts linking to that site and updates or removes them. Scott runs it in production. Slice 2 (S): a yearly check of the starter links in the `/curate-feed` steps.
+- Value: medium  ·  Effort: S
+- Risks: the task changes production data, so limit it to `official` house accounts and exact URL matches, and print counts first. Removing a post also removes its likes and comments, so prefer updating the link. Members' own posts with these links stay untouched. A closed site's domain can be bought by someone else, which is another reason to act soon. No migration, API or AI. Metric: house-account posts linking to the site, down to zero.
+
+## I-200: The napkin map: draw where to stand, where to cast and where the snags are
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a pin says which bank, not how to fish it. "Stand on the flat rock, cast left of the dead tree, stay off the sunken log" lives in the angler's head and is gone by next season. The spot form has only a name and a text description for it.
+- Why anglers would use it: anglers already draw this on napkins for each other. After a good morning you open the spot, drag a finger to draw the shoreline, and drop stamps: "Stand here", "Cast here", "Snag", "Weeds", "Drop-off". Next April, or in the dark at 5 am, you open the spot and know where to put your feet and your first cast.
+- Evidence: creative bet (bold). The nearest support is a Lake-Link article on fishing logs, where two anglers "make a point of noting on-shore landmarks" to find an area again (https://www.lake-link.com/articles/keeping-a-fishing-log/36/). Strategy "Who it's for": anglers who return to the same waters and want to "remember what worked (where...)". No app in work/market/*.md is reported to have a drawing. Own code: `spots` has no drawing field.
+- Proposal: Slice 1 (M): a "Napkin map" card on `spots#show`, owner only. A blank square canvas, one pen, five fixed stamps, Undo and Save. It is stored as a short list of strokes and stamps, with positions from 0 to 100 on the square, in one additive table `spot_sketches` (spot_id, user_id, drawing jsonb, timestamps, unique on spot and user) and redrawn as SVG. It is a drawing, with no map, photo or coordinates behind it. Slice 2 (S): people the spot is shared with can see it, once Scott agrees how a reported drawing is handled. Flag `napkin_map`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: privacy: a sketch can give a spot away even without coordinates, so keep it off cards, the feed, public pages, share links and Skipper prompts, with a request spec that a public spot's visitors never receive it. Deliberately not a photo you draw on: that would add Azure screening calls, which strategy sends to Scott. Security: accept only known stamp names and numbers in range, cap strokes and size on the server, and build the SVG from those numbers, never from submitted markup. Drawing must not scroll the page or trigger the iOS back swipe, so try it in the shell before widening the flag. Accessibility: list the stamps as text under the drawing. One additive migration, no API, no AI. Account and spot deletion must remove sketches. Admin metric: anglers who saved a sketch in 7 days, and the share who logged a catch at a sketched spot within 30 days.
+
+## I-201: The one that got away: log follows, misses and lost fish
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the logbook only knows landed fish. A musky that followed to the boat, a big walleye that spat the hook at the hole, or three missed bites on the same jig all go unrecorded, though they say where the fish are and what is going wrong.
+- Why anglers would use it: a big fish follows and turns away at the boat. You tap "One got away" on the spot page, then "Followed", and pick the species if you know it. A week later the spot says "Musky followed here, Saturday 6:40 pm, on a black bucktail", so you know where to start. For everyone else it is the honest list of fish stories, and a pattern like "4 of your 6 lost fish came off on the same bait" tells you to change the hook.
+- Evidence: creative bet (bold) with outside support. Missouri's Show-Me Muskie diary has anglers count "encounters (follows, strikes, and lost muskies)" apart from fish caught (https://mdc.mo.gov/sites/default/files/2023-03/Show-MeMuskieDailyTrip.pdf), and a musky article advises marking each follow on your GPS map (https://community.legendarywhitetails.com/making-the-most-of-muskie-follows). work/market/2026-12-17.md: "blank days mostly go unrecorded, so a log only remembers good days". Own code: `catches.fish_id` is required and every catch counts as landed.
+- Proposal: Slice 1 (M): one additive table `near_misses` (user_id, spot_id, fish_id nullable, kind enum followed/missed/lost, bait_used, note up to 140 characters, happened_at, timestamps). A "One got away" button on the angler's own spot pages opens a small form with three big choices, optional species, and the bait prefilled from their last catch there. An owner-only "Got away here" list shows the last 5 with day, time and bait. Slice 2 (S): in "What works here", lost against landed per bait, once there are 5 or more of each. Flag `got_away`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: a separate table on purpose: a lost fish must never reach personal bests, trophies, catch counts or the feed. Private to the angler in slice 1. Leave bite mode alone for now, because its offline queue (I-036) is being built; without signal this form fails like any other page, so say so plainly and keep what was typed. Overlap: I-114 records hours and blank outings, I-053 tells the crew how a spot fished; this records single fish. Whether it counts as "active" is Scott's call in work/strategy.md. One additive migration, no API, no AI. Account deletion must remove the rows. Admin metric: near misses logged in 7 days, and the share of those anglers who logged a catch in the following 14 days.
+
+## I-202: "Home by 5": text someone your fishing plan before you head out
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: plenty of anglers fish alone, before dawn, on ice or in a small boat, and nobody knows which lake or when to worry. The app knows the spot or trip but gives no quick way to tell a spouse or friend.
+- Why anglers would use it: at the truck you open the spot, tap "Tell someone", pick "Home by 5 pm", and your phone's own share sheet opens with "Fishing Mill Pond near Brainerd, MN. Parked at the north ramp. Home by 5 pm. If you don't hear from me, call me first." You pick who gets it. It takes ten seconds, and the person at home stops asking.
+- Evidence: creative bet (bold) and seasonal. Minnesota DNR's December 17, 2026 ice release says "Let someone know about trip plans and expected return time" (https://www.dnr.state.mn.us/news/2026/12/17/ice-begins-form-minnesota-dnr-urges-extreme-caution). No app in work/market/*.md is reported to offer it. Own code: `share_controller.js` already opens the share sheet and falls back to copying.
+- Proposal: Slice 1 (S): a "Tell someone" button on the angler's own spot page. A small panel has a home-by time, an optional "Where I'm parked" line and the finished message, all editable. The share sheet sends it from the phone; the server never sees the message, the time or who received it. The panel says plainly: "Spot2Fish doesn't watch the clock or alert anyone." Slice 2 (S): the same button on a trip, with its dates. Slice 3 (S): after the home-by time, the spot page offers "Back safe? Tell them" and "Log what you caught", remembered on that phone only. Flag `home_by`.
+- Value: medium  ·  Effort: S
+- Risks: false safety is the main one: no alarm, tracking or claim that we notify anyone. Privacy: the message names a private spot and its town to someone the owner picks, so show the full text before sharing and let the owner remove the spot name. It never includes coordinates or a map link: strategy's never-list rules them out, though a pin would help a rescuer most, so adding one is Scott's decision. Spot with no city: use the name alone. Fit is indirect: only slice 3 leads to a catch, so judge it by that. Try the share sheet in the iOS shell before widening the flag. No API, no AI, no emails or pushes. Admin metric: anglers who opened the panel in 7 days, and the share who logged a catch in the next 48 hours; this needs one additive nullable timestamp on users, like `spot_patterns_seen_at`.
+
+## I-203: My waters: group your spots by lake or river, with one page per water
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: anglers think in waters ("how did I do on Mille Lacs last June?"), but the app thinks in pins. Eight spots on one lake are eight separate cards in a flat list, and what they teach is split eight ways, so spots with one or two catches never reach the three that "What works here" needs.
+- Why anglers would use it: the night before a trip to a lake you know, you open "Mille Lacs" and see your 8 spots there, 31 catches, your top species and baits, best months and biggest walleye. You compare the spots side by side and choose where to start. Someone with 40 pins finally has a list that reads like their season.
+- Evidence: creative bet with some support. Strategy "Who it's for": anglers who "fish the same handful of waters many times a season". work/market/2026-12-25.md section 3: one BassResource angler had eight years of unsorted pins. I-190 (import) would make long lists more common. Own code: `spots` has city and state but no name for the water, and `spots#index` only searches by name and sorts by age.
+- Proposal: Slice 1 (M): one additive nullable column, `spots.water_name` (up to 80 characters). The spot form gets a "Lake or river" box that suggests names the angler has already used. My Spots gets a "By water" view: each water with its spot count, and spots without one under "No water set". Slice 2 (S): an owner-only page per water with the "What works here" lines worked out over all their spots there, by letting `SpotPatterns` take several spots. Slice 3 (S): tick several spots and set their water at once. Flag `my_waters`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: privacy: on a small lake the water's name gives the spot away, so show it to the owner only, never to visitors of a public spot, in the feed, on public pages or in Skipper prompts, and say so under the box. Typed by the angler on purpose: looking it up would send coordinates to another service and often return a road or town. Spellings will split ("Mille Lacs", "Mille Lacs Lake"), so group ignoring case and spaces and suggest existing names first. The value depends on anglers filling it in for old spots, so slice 3 should follow soon. Watch for one query per water. One additive migration, no API, no AI. Admin metric: share of anglers with 5 or more spots who set a water on at least 3, and their catches per week before and after.
+
+## I-204: "Walleye or sauger?": public look-alike pages that also help on the catch form
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: several common fish are easy to mix up, and the rules can differ between them. An angler holding one has seconds to decide. In the app, a wrong guess puts the fish under the wrong species, which skews their bests and the trophies.
+- Why anglers would use it: you ice a fish and aren't sure. One look says: "White tip on the bottom of the tail? Walleye. No white tip, and rows of black spots on the front top fin? Sauger." You release or keep it with more confidence and tap "Log a walleye". The page works without an account, so it also reaches anglers who search from the ice.
+- Evidence: creative bet on the search demand (no volume checked). The facts are available: a Minnesota DNR guide compares six groups, including walleye and sauger, pike and musky, the sunfish, the trout, channel and flathead catfish, and largemouth and smallmouth bass (https://files.dnr.state.mn.us/mcvmagazine/young_naturalists/young-naturalists-article/fishid/mayjun2020_young_naturalists.pdf). West Virginia DNR lists largemouth and spotted bass, and the two crappies, as commonly confused (https://wvdnr.gov/fishing/fish-identification). Strategy theme 5 (fit 4) wants public pages with real content that lead to a first catch. Every species in those six groups is in `db/data/fish_species.yml`; spotted bass is not.
+- Proposal: Slice 1 (S): a committed `db/data/fish_lookalikes.yml` with the six groups, each with one deciding mark, two or three backup marks and its source, written in our own words. `GET /fish/compare/:pair` shows them side by side as a short table, with the deciding mark first. Each species page links to its look-alikes. Title, description, structured data, sitemap entry and a sign-up button that names the species. Slice 2 (S): on the catch form, picking a species with a look-alike shows "Could it be a sauger? Check". Slice 3 (S): simple line drawings we make ourselves. Flag `fish_lookalikes`.
+- Value: medium  ·  Effort: S (slice 1)
+- Risks: a wrong mark could lead someone to keep a fish they shouldn't, so a person checks each line against its source, and the page says hybrids such as saugeye blur the marks and "if you're not sure, let it go and check your state's rules". Don't copy agency pictures or wording; slice 1 has no pictures, which makes it weaker in search and at the water. Agencies already cover the subject, so traffic may stay low. The route must not clash with `/fish/:slug`. With the flag off, the pages return 404 and leave the sitemap. Slice 2 touches the catch form: wait for the offline work (I-036) to finish there. Not photo recognition: no AI, no migration, no API. Admin metric: signups that start on a compare page (source tracking belongs to I-075), and how many log a catch within 7 days.
+
+## I-205: S2F-220 not released: main's CI gate went red because the iPhone tests got no Mac runner
+- Kind: health
+- Source: release
+- Status: picked
+- Fixes: S2F-220
+- Release attempt: 1
+- Problem: cd18eecd (PR 466) merged but Heroku never released it. Production stays on v309 (32adf9ac). The flag is off, so anglers see no difference.
+- Evidence: XCUITest (app + dev server) was cancelled on attempts 1 and 2 with no step run ("not acquired by Runner of type hosted"), https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173302. CI gate on cd18eecd failed for that alone, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173221. No post-deploy gate run, no Sentry issue.
+- Rollback: none; the code never ran in production.
+- Proposal: no app code is at fault: cd18eecd has the same tree (1f7c8832) as PR head 587f16e3, where XCUITest and CI gate passed. It needs a fresh green run on main: Scott re-runs the iOS UI run and then the CI gate run, or the next merge to main that leaves iOS UI not applicable deploys it (that release then needs its own watch). Do not build a fix card unless both fail. Any change to the CI workflows is gate_integrity, Scott's call.
+- Value: medium  ·  Effort: S
+- Risks: agents get 403 on re-running workflows.

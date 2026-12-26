@@ -31,8 +31,14 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
     'spots#edit' => -> { [edit_spot_path(honey_hole), edit_spot_path(private_spot)] },
     'catches#index' => -> { [catches_path] },
     'catches#show' => -> { [catch_path(public_catch), catch_path(private_catch)] },
+    'catch_shares#show' => -> { [catch_share_path(CatchShare.token_for(public_catch))] },
+    'catch_shares#photo' => lambda {
+      attach_screened_photo(public_catch)
+      [catch_share_photo_path(CatchShare.token_for(public_catch))]
+    },
     'catches#new' => -> { [new_catch_path] },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
+    'shared_catches#index' => -> { [shared_catches_path] },
     'bite_mode#show' => -> { [bite_catches_path(spot_id: private_spot.id), bite_catches_path(spot_id: honey_hole.id)] },
     'trips#index' => -> { [trips_path] },
     'trips#show' => -> { [trip_path(owner_trip)] },
@@ -104,7 +110,7 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
 
   # GET routes that cannot be requested meaningfully. Keep this short.
   not_swept = {
-    'application#sentry_test' => 'raises on purpose for admins and answers 404 to everyone else'
+    'admin/sentry_tests#show' => 'raises on purpose for admins; everyone else is refused by the admin gate'
   }
 
   # Pages the chrome rule does not apply to, each with its reason.
