@@ -1,0 +1,36 @@
+# What production on Heroku has to look like, checked by `bin/heroku-check`
+# (read only, needs HEROKU_API_KEY). Written before the check ran, the way a
+# spec is: when production should change, change this file first, watch the check
+# fail, then change production. The plan limits are Heroku's, from the pages
+# linked below; the add-on list only gives a plan's name.
+
+web:
+  dynos: 1                 # at least this many
+  command: bundle exec puma -C config/puma.rb
+stack: heroku-24
+certificate_renews_itself: true
+
+# Set in the app's config. Names only.
+config_vars: [DATABASE_URL, REDIS_URL, RAILS_MASTER_KEY, SENTRY_DSN]
+config_values:
+  RAILS_ENV: production
+
+# https://devcenter.heroku.com/articles/dyno-sizes
+# https://devcenter.heroku.com/articles/dyno-scaling-and-process-limits
+dyno_sizes:
+  Eco:         { max_dynos: 1, memory_mb: 512 }
+  Basic:       { max_dynos: 1, memory_mb: 512 }
+  Standard-1X: { max_dynos: 100, memory_mb: 512 }
+  Standard-2X: { max_dynos: 100, memory_mb: 1024 }
+
+# Connections each plan allows.
+# https://devcenter.heroku.com/articles/heroku-postgres-plans
+# https://devcenter.heroku.com/articles/heroku-redis
+connections:
+  heroku-postgresql:essential-0: 20
+  heroku-postgresql:essential-1: 20
+  heroku-postgresql:essential-2: 40
+  heroku-postgresql:standard-0: 200
+
+# Kept free on the database for the release phase's migrations and a console.
+spare_database_connections: 3

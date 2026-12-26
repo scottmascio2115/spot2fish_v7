@@ -1666,7 +1666,7 @@ features:
     summary: >-
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
-      smoke, and the agent-loop gate scripts.
+      smoke, load test, Heroku setup check, and the agent-loop gate scripts.
     routes: [/up, /up/revision, /smoke_test/signups, /admin/sentry_test, /sentry_test]
     code:
       - app/controllers/application_controller.rb

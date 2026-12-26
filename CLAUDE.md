@@ -28,6 +28,8 @@ bin/e2e            # Playwright as CI runs it (fresh e2e DB + seed + Puma + stub
 bin/rubocop        # Ruby lint, including the house cops (lib/rubocop/cop/spot2fish)
 bin/lint           # ERB lint, ESLint, tsc over e2e/, migration guard, voice check (also in .github/workflows/lint.yml)
 ruby script/runtime_smoke.rb  # production-mode boot behind real Puma + HTTP assertions (CI: runtime-smoke.yml; needs DB, Redis, precompiled assets)
+ruby script/load_test.rb  # load test on this machine: 5,000 anglers, 10,000 spots, a slow or refusing Azure (goals: script/load_test/goals.yml; nightly CI: load-test.yml; never aimed at a deployed app)
+bin/heroku-check [--dynos N]  # read-only: does production's Heroku setup match config/heroku.yml, and could it run N web dynos?
 bin/ci-upgrade-path  # deployed schema + dirty data -> Procfile release -> verify schema, rows, SQL safety, pages (CI: upgrade-path.yml; scratch DB named *upgrade*; bump DEPLOYED_SHA in it after each prod deploy)
 ruby script/ci/workflow_policy.rb  # house rules for .github/workflows (with actionlint + zizmor: workflow-lint.yml)
 bin/setup-hooks    # enable .githooks/ pre-push secret scan (gitleaks; brew install gitleaks)

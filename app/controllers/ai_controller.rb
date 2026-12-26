@@ -215,9 +215,9 @@ class AiController < ApplicationController
 
   def log_failed_answer(error)
     note_answer_failure(error)
-    message = error.message
-    Rails.logger.error "Error in chat_completions: #{message}"
-    @logger = @chat.messages.create!(role: 'logger', content: "Error in chat_completions: #{message}")
+    line = "Error in chat_completions: #{error}"
+    Rails.logger.error line
+    @logger = @chat.messages.create!(role: 'logger', content: line)
   end
 
   def create_fallback_messages(prompt, answer)

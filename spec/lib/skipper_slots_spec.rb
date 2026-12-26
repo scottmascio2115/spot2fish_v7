@@ -3,12 +3,18 @@
 require 'rails_helper'
 
 RSpec.describe SkipperSlots do
+  def hold_until(release, held)
+    described_class.hold do
+      held.push(true)
+      release.pop
+    end
+  end
+
   # Takes every slot in threads of their own, runs the block, lets them go.
   def with_all_slots_taken
     release = Queue.new
     held = Queue.new
-    wait = -> { described_class.hold { [held.push(true), release.pop] } }
-    holders = Array.new(described_class.limit) { Thread.new(&wait) }
+    holders = Array.new(described_class.limit) { Thread.new { hold_until(release, held) } }
     holders.size.times { held.pop }
     yield
   ensure
