@@ -17,7 +17,7 @@ RSpec.describe 'Blog posts teach: the instructions' do
   it 'has the announcer decide what the reader learns before it writes' do
     rule = section(announcer, 'What the reader learns')
 
-    expect(rule).to include('Scott, 2026-12-26', 'before you write', 'After reading this, you can')
+    expect(rule).to include('Settle this before you write', 'After reading this, you can')
   end
 
   it 'has the announcer explain the idea, give something to try, and run its examples' do

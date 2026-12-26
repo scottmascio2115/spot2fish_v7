@@ -23,15 +23,83 @@ The setup is a lot like testing environment variables. `config/heroku.yml` says 
 
 It passed the first time, so I still hadn't seen it fail. I asked it something I expected to go red: could I run two dynos? `bin/heroku-check --dynos 2` failed for two reasons. The Basic plan only allows one. And two dynos need 25 database connections, counting a few kept spare, on a database plan that stops at 20. I'd have found that out on the day I needed the second dyno.
 
+You can do that math for your own app without any script. Every web thread can hold a database connection, and so can every background job thread. My app can open 11 on each dyno: 3 for web threads, 3 for background job threads and 5 the job queue uses to run itself. Two dynos is 22, plus 3 I keep free for migrations and a console, and that's 25. `heroku pg:info` shows how many your plan allows.
+
 For the load I wrote the goals down before running anything, in `script/load_test/goals.yml`. Say 4 in 100 of those 5,000 anglers are online at the same time. That's 200 people on a busy evening. If each one opens a page every 20 seconds, that's 10 pages a second. I want 95 of every 100 pages back within 500 ms, no failed pages, and no more than 512 MB of memory, because that's all the dyno has.
 
+The "95 of every 100" part is called the 95th percentile, or p95. An average hides the bad ones. If 90 pages take 50 ms and 10 take 5 seconds, the average is about half a second, which looks okay, and one page in ten still took 5 seconds.
+
 `script/load_test.rb` fills an empty database with 5,000 anglers, 10,000 spots, 25,000 catches and 10,000 posts. Then it starts the app with the same command Heroku uses and opens pages at that rate for 40 seconds. It never touches the live site, and I left out any option to point it there.
+
+Mine is long because it signs people in and mixes different pages. The core of it is small, and you can run this against your own app on your laptop:
+
+```ruby
+require 'net/http'
+
+url = URI(ARGV.fetch(0, 'http://localhost:3000/'))
+seconds = ARGV.fetch(1, '20').to_i
+rate = 10 # pages a second
+
+start = Time.now
+pages = Array.new(rate * seconds) do |i|
+  Thread.new do
+    due = start + (i.to_f / rate)
+    sleep([due - Time.now, 0].max)
+    ok = begin
+      Net::HTTP.get_response(url).is_a?(Net::HTTPSuccess)
+    rescue SystemCallError, Timeout::Error, EOFError
+      false # refused, hung up on or timed out
+    end
+    [((Time.now - due) * 1000).round, ok]
+  end
+end.map(&:value)
+
+times = pages.map(&:first).sort
+p95 = times[(times.size * 0.95).ceil - 1]
+puts "95 of 100 pages came back within #{p95} ms, #{pages.count { |_, ok| !ok }} failed"
+```
+
+Give it a page that loads without signing in, because a redirect to the login page counts as failed here. Rails is also a lot slower in development mode, so run your app in production mode if you want numbers you can believe.
+
+The line to notice is `due`. The clock starts when the page should've been asked for, even if the test is running behind. If the test waited for each page before asking for the next, a slow app would get fewer requests and look better than it is. Fill the database first, too. Mine would've passed with 50 spots in it.
 
 It failed by a lot. The slowest 5 in 100 pages took 3.4 seconds or more, and the app used 561 MB, which is more than the dyno has.
 
 Two pages were doing it. Discover shows you 20 things at a time, and to pick them it loaded every public spot in the database, about 5,000 of them, along with every angler. The Anglers page did the same with the anglers. In a small database that takes no time at all, so nobody noticed.
 
-The failing specs went in first. They count what those two pages load, and they stayed red until the pages only loaded what they show. In the same load test, 95 of 100 pages now come back within 127 ms, and the app uses 251 MB.
+The failing specs went in first. They count what those two pages load, and they stayed red until the pages only loaded what they show. The fix was to ask the database for the newest 20 ids first, and only build those:
+
+```
+# before: builds every public spot, then keeps 20
+spots = Spot.public_spots.to_a.sort_by(&:created_at).reverse.first(20)
+
+# after: builds 20
+ids = Spot.public_spots.order(created_at: :desc).limit(20).pluck(:id)
+spots = Spot.where(id: ids).order(created_at: :desc)
+```
+
+If you only have one table, `limit(20)` on its own does it. Discover mixes spots with posts, so I get the ids and dates of both, merge them, and then build the ones that made the page.
+
+Rails announces every batch of records it builds, so a test can count them. This one uses my app's names, so swap in your own page and model:
+
+```ruby
+RSpec.describe 'Discover', type: :request do
+  it 'only builds the spots it shows' do
+    owner = create(:user)
+    create_list(:spot, 45, :public, users: [owner])
+    sign_in create(:user)
+
+    built = 0
+    count = ->(*, info) { built += info[:record_count] if info[:class_name] == 'Spot' }
+    ActiveSupport::Notifications.subscribed(count, 'instantiation.active_record') { get '/discover' }
+
+    expect(response).to have_http_status(:ok)
+    expect(built).to eq(20)
+  end
+end
+```
+
+I check for exactly 20 because a page that failed to load would build none, and "at most 20" would've passed. It runs in a normal test suite, so I don't have to wait for a load test to find out somebody did it again. In the same load test, 95 of 100 pages now come back within 127 ms, and the app uses 251 MB.
 
 ![Page times before and after, against the 500 ms goal](/blog/tdd-everything-heroku-load-testing/01-before-after.jpg)
 
@@ -47,10 +115,18 @@ I do know what to buy now, though. When one dyno isn't enough, I need a differen
 
 ## Technical lesson learned
 
-I'm glad I wrote the goal down before I ran the test. Once you've seen 3.4 seconds, it's tempting to decide that 4 would be fine.
+I'm glad I had the 500 ms in a file before I saw the result. After seeing 3.4 seconds it's tempting to decide that 4 would be fine.
 
 There's a gap in this one. The load test runs on a machine with 4 cores, and that isn't a dyno. It's good for comparing before and after, and it'll catch the next page that loads the whole database. It can't tell me what my dyno would do with 400 people. For that I'd need a second copy of the app on Heroku to test against, and I haven't paid for one yet.
 
 It runs every night now, and on any pull request that touches those pages.
+
+To do this for your own app, I'd start here:
+
+1. Write down how many people you want online at once and how many seconds pass before each one opens another page. Divide the first by the second and you have pages a second.
+2. Pick a p95 you'd be happy with as a user.
+3. Fill a test database with as many rows as you hope to have in a year.
+4. Run it on your laptop, fix the slowest page and run it again.
+5. Write down what your server has to look like, and check that too.
 
 The test also went easy on the app in one place. Spot2Fish has an AI fishing guide called Skipper that runs on Azure, and in this test nobody asked it anything. Part 3 is what happened when they did.

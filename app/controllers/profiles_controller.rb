@@ -5,7 +5,7 @@
 class ProfilesController < ApplicationController
   include RankingSeed
 
-  # Anglers directory: rank every other angler as a "who's who" browse
+  # Anglers directory: rank the most recently active anglers (AnglerDirectory) as a "who's who" browse
   # (popularity- and profile-richness-led), so ghost accounts sink to the bottom.
   # With a `q`, switch to a fuzzy name search ordered best-match first instead.
   before_action :page_unless_paging, only: :index

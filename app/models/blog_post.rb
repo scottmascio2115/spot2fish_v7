@@ -27,6 +27,10 @@ class BlogPost
   FRONT_MATTER = /\A---\s*\n(.*?)\n---\s*\n(.*)\z/m
   # A path in backticks, as in `bin/voice-check draft.md` (globs are left alone).
   NAMED_FILE = %r{`((?:app|bin|config|db|docs|e2e|lib|script|spec|work)/[\w./-]+)(?: [^`]*)?`}
+  # Scott, 2026-12-26: a post teaches people, it doesn't only show off what was
+  # done. From that day on it has numbered steps or a code example to try.
+  TEACHES_SINCE = Date.new(2026, 12, 26)
+  SOMETHING_TO_TRY = /^(?:1\. |```)/
   SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
 
   # Orders /blog offers (?sort=); anything else is DEFAULT_SORT.
@@ -94,7 +98,7 @@ class BlogPost
   end
 
   # What is wrong with the post, if anything (checked by its spec, not at render).
-  def problems = text_problems + image_problems + (published? ? missing_files + dead_links : [])
+  def problems = text_problems + nothing_to_try + image_problems + (published? ? missing_files + dead_links : [])
 
   private
 
@@ -105,6 +109,12 @@ class BlogPost
     out << 'summary is missing' if summary.blank?
     out << "sections must be exactly: #{SECTIONS.join(', ')}" unless headings == SECTIONS
     out
+  end
+
+  def nothing_to_try
+    return [] if date < TEACHES_SINCE || body.match?(SOMETHING_TO_TRY)
+
+    ['gives the reader nothing to try: add numbered steps or a code example']
   end
 
   def missing_files

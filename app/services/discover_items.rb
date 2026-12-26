@@ -7,12 +7,14 @@
 # caught it at 10,000 spots.)
 class DiscoverItems
   PER_PAGE = 20
+  # Far past any real page; keeps a made-up ?page= inside what Postgres can count.
+  MAX_PAGE = 1_000_000
 
   # posts / spots: scopes already narrowed to what the viewer may see.
   def initialize(posts:, spots:, page:)
     @posts = posts
     @spots = spots
-    @page = [page.to_i, 1].max
+    @page = page.to_i.clamp(1, MAX_PAGE)
   end
 
   # The total only reaches one row past this page: enough to know whether there
@@ -32,7 +34,7 @@ class DiscoverItems
   end
 
   def newest_refs
-    newest_rows.sort_by { |_, id, created_at| [created_at, id] }.reverse[offset, PER_PAGE] || []
+    newest_rows.sort_by { |type, id, created_at| [created_at, id, type] }.reverse[offset, PER_PAGE] || []
   end
 
   def newest_rows

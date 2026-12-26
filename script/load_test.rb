@@ -26,7 +26,8 @@ require_relative 'load_test/stages'
 names = ARGV.empty? ? %w[evening azure_slow azure_throttled] : ARGV
 unknown = names - LoadTest::Stages::NAMES
 abort "Unknown stage(s): #{unknown.join(', ')}. Known: #{LoadTest::Stages::NAMES.join(', ')}" if unknown.any?
-unless ENV['DATABASE_URL'].to_s.match?(%r{(@|//)(localhost|127\.0\.0\.1)?[:/][^?]*load_test})
+local = %r{\A\w+://(?:[^@/]*@)?(?:localhost|127\.0\.0\.1)?(?::\d+)?/[^/?]*load_test[^/?]*(?:\?|\z)}
+unless ENV['DATABASE_URL'].to_s.match?(local)
   abort 'DATABASE_URL must name a local database called *load_test* (it is emptied).'
 end
 

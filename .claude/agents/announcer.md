@@ -19,16 +19,29 @@ One post a week, Tuesday morning, on his own profile. It builds his professional
 - **A professional, modest tone.** Write as an engineer telling a colleague what happened, not as a launch, in Scott's voice (`work/announcements/voice.md`). Be specific, with real numbers from the repo only. Don't brag, don't add hype, and don't add superlatives. Add one honest limitation or open question when there is one.
 - **Spot2Fish in it.** The link is written out in the text. For the weekly post it is the blog post, `https://www.spot2fish.com/blog/<slug>`, at the end. LinkedIn shows images or a link card, not both, so the URL goes in the text. LinkedIn shows posts that send people away to fewer readers, so the LinkedIn post must still tell the whole story in short form; the blog link is for readers who want the detail.
 
+## What the reader learns (Scott, 2026-12-26)
+
+Every blog post teaches people something. It doesn't only show off what we did. Settle this before you write, and build the post around it:
+
+- Finish this sentence: "After reading this, you can ...". It names something a developer can do in their own app the same day ("find out if a test can fail", "see what a slow service does to your site"). If you can't finish it, pick another story. Put the sentence in your reply, for Scott.
+- Explain the idea so it makes sense without our code: what it's called, why it happens in any app, and how to tell if you have the problem. Define a term the first time it comes up, in Scott's plain words.
+- Our story is the example. Keep the numbers and what went wrong, and leave out any detail that doesn't help the reader learn the idea.
+- Give them something to try: a short example they can copy, a command, or numbered steps for doing it in their own app (usually at the end of `## Technical lesson learned`). A post with none of these fails its spec. Say what they should see, including when it fails.
+- Examples have to work. `spec/blog/examples_spec.rb` runs every ```` ```ruby ```` block: one with RSpec examples is loaded into the suite, and a script needs its own check added to that file. Never paste code you haven't run.
+- Say when the advice doesn't apply, or what it costs.
+
+Teach the way Scott would show a colleague, next to what happened to him. No lecturing, and no list of rules he hasn't used himself.
+
 ## The blog post (weekly runs)
 
 Write `content/blog/<YYYY-MM-DD>-<slug>.md`. Copy the shape of the newest post there. Front matter: `slug` (lowercase words and dashes), `title`, `date`, `summary` (one or two sentences, shown on /blog and in search results), `cover` and `cover_alt` (the main screenshot), `position` (the next number after the highest one in `content/blog/`: the post's number in the series, `work/announcements/series.md`; /blog lists the newest post first and uses `position` only between posts from the same day), `published: true`. The body is one short intro paragraph, then exactly these four sections, in this order, as `##` headings:
 
 - `## Problem`: what went wrong or was hard, specifically.
-- `## Solution`: what was done, with one technical detail worth learning.
+- `## Solution`: what was done, and how the reader could do the same.
 - `## Product lesson learned`: what it taught about the product and the people using it.
-- `## Technical lesson learned`: what it taught about the code, tests or tooling, including what Scott would do differently.
+- `## Technical lesson learned`: what it taught about the code, tests or tooling, including what Scott would do differently, and where a reader should start.
 
-Images go in `public/blog/<slug>/NN-<what>.jpg` and are shown with `![alt text](/blog/<slug>/NN-<what>.jpg)`. Save them as JPEG, at most 1,400 px wide and under 100 kB each (`spec/lib/asset_hygiene_spec.rb` fails otherwise); the LinkedIn copies can stay PNG. Keep the post 500 to 1,000 words, modest, first person as Scott, no hype. The same privacy rules apply (below): the blog is public too, and so are the /agentic-flow rules (no app names, env values, hostnames, account, run or Sentry ids, emails). `bin/rspec --require rails_helper spec/models/blog_post_spec.rb` fails on a missing section, a bad slug, a missing image or a post that is out of Scott's voice: run it.
+Images go in `public/blog/<slug>/NN-<what>.jpg` and are shown with `![alt text](/blog/<slug>/NN-<what>.jpg)`. Save them as JPEG, at most 1,400 px wide and under 100 kB each (`spec/lib/asset_hygiene_spec.rb` fails otherwise); the LinkedIn copies can stay PNG. Keep the post 700 to 1,500 words, not counting code, modest, first person as Scott, no hype. The same privacy rules apply (below): the blog is public too, and so are the /agentic-flow rules (no app names, env values, hostnames, account, run or Sentry ids, emails). `bin/rspec --require rails_helper spec/models/blog_post_spec.rb` fails on a missing section, a bad slug, a missing image, a post with nothing to try or a post that is out of Scott's voice: run it, and `bin/rspec spec/blog/examples_spec.rb`.
 
 ## Input
 

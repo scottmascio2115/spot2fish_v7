@@ -16,9 +16,9 @@ Scott (2026-12-20): the blog post comes first, and the LinkedIn post is written 
 **Step 1, the blog post.**
 
 2. Spawn the `announcer` with `blog` (or the source Scott named) to write this week's blog post in `content/blog/` with its screenshots. For signed-in screenshots it may need the app running locally (`run-app` skill: `bin/rails db:prepare db:seed` first in a fresh session).
-3. Look at every image yourself: no real user data, no exact spots, nothing personal. Run `bin/untrusted-scan <blog post>` `bin/voice-check <blog post>` and `bin/rspec --require rails_helper spec/models/blog_post_spec.rb spec/requests/blog_spec.rb`; all must be clean. Then do the blind read in `work/announcements/voice.md`.
+3. Look at every image yourself: no real user data, no exact spots, nothing personal. Run `bin/untrusted-scan <blog post>` `bin/voice-check <blog post>` and `bin/rspec --require rails_helper spec/models/blog_post_spec.rb spec/requests/blog_spec.rb`; all must be clean, and so must `bin/rspec spec/blog/examples_spec.rb`, which runs the post's Ruby examples. Check the post against "What the reader learns" in `.claude/agents/announcer.md` (Scott, 2026-12-26: a post teaches people, it doesn't only show off what we did), and send it back if it falls short. Then do the blind read in `work/announcements/voice.md`.
 4. Commit the post and its images on a branch `claude/blog-<date>`, push, and open a PR titled `Blog post <date>: <title>`. Merging it is what puts the post live (merge = deploy); Scott merges it himself.
-5. Add the post's row to `work/announcements/series.md` in the same PR. Show Scott the PR link and a full-page screenshot of the post, with one line on why this story and how it follows the last one. Ask him to merge it when he's happy with it, or say what to change.
+5. Add the post's row to `work/announcements/series.md` in the same PR. Show Scott the PR link and a full-page screenshot of the post, with one line on what a reader learns from it and how it follows the last one. Ask him to merge it when he's happy with it, or say what to change.
 
 **Step 2, the LinkedIn post, once the blog post is live** (`curl -s -o /dev/null -w '%{http_code}' https://www.spot2fish.com/blog/<slug>` answers 200; check an hour after Scott merges).
 

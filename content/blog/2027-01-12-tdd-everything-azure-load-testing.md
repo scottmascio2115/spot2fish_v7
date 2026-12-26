@@ -13,13 +13,34 @@ By the end of [Part 2](/blog/tdd-everything-heroku-load-testing) the app could g
 
 ## Problem
 
-If my code is slow I can fix it, and if one dyno isn't enough I can pay for two. Azure belongs to somebody else. When it has a bad day, the only thing I control is what my app does while it waits.
+If my code is slow I can fix it, and if the server is too small I can pay for more of it. Azure belongs to somebody else. When it has a bad day, the only thing I control is what my app does while it waits.
 
 It's also hard to test. Every question to the real Azure costs money, and a load test against it would mostly tell me how fast Microsoft's servers are. What I cared about was Azure being slow, and I can't ask it to do that for me.
 
 ## Solution
 
 So I wrote a fake one. `script/load_test/azure_stand_in.rb` is a tiny server that answers the way Azure OpenAI does, except I decide how it behaves. The app doesn't know the difference, and running it costs nothing.
+
+You don't need much for this. Here's a slow service in plain Ruby:
+
+```ruby
+require 'socket'
+
+port = ARGV.fetch(0, '4000').to_i
+seconds = ARGV.fetch(1, '25').to_i
+
+server = TCPServer.new('127.0.0.1', port)
+loop do
+  Thread.new(server.accept) do |socket|
+    socket.readpartial(100_000)
+    sleep seconds
+    socket.write "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+    socket.close
+  end
+end
+```
+
+Run it, set your app's address for the other service to `http://localhost:4000`, and click around while a request is waiting. Replace the `{}` with a real answer from that service if your app reads it, and fix the `Content-Length` to match. For the other kinds of bad day, set the seconds to 0 and change `200 OK` to `429 Too Many Requests` or `500 Error`.
 
 The goals went in first, like last time. It's the same busy evening from Part 2, 10 pages a second, but six anglers each ask Skipper one question and Azure takes 25 seconds to answer. Everybody who isn't talking to Skipper should still get their page within 500 ms.
 
@@ -29,7 +50,60 @@ The app runs 3 threads, so it can work on 3 requests at once. Asking Skipper a q
 
 I wrote the failing specs and then the fix, which is a short file called `lib/skipper_slots.rb`. Only two questions can be waiting on Azure at a time, so there's always a thread for everyone else. If you ask while both are taken, Skipper tells you right away that it's busy with another angler and to try again in a moment. That one doesn't count against your questions for the day.
 
-I ran the same test again. This time 95 of 100 pages came back within 132 ms, and none failed. The two questions that got through still timed out after 20 seconds, because Azure was still slow, and those anglers saw a message asking them to try again. The difference is that nobody else had to wait with them.
+This is called a bulkhead, after the walls inside a ship that keep one leak from flooding the whole thing. Here's a small one, with its test:
+
+```ruby
+class Slots
+  class Busy < StandardError; end
+
+  def initialize(size)
+    @free = Thread::Queue.new(Array.new(size, :slot))
+  end
+
+  def hold
+    slot = take
+    yield
+  ensure
+    @free << slot if slot
+  end
+
+  private
+
+  def take
+    @free.pop(true) # true means don't wait for one
+  rescue ThreadError
+    raise Busy
+  end
+end
+
+RSpec.describe Slots do
+  it 'turns the third caller away while two are waiting' do
+    slots = Slots.new(2)
+    slots.hold do
+      slots.hold { expect { slots.hold { :azure } }.to raise_error(Slots::Busy) }
+    end
+    expect(slots.hold { :azure }).to eq(:azure)
+  end
+end
+```
+
+And this is where the call goes, with your own code in place of `ask_azure`:
+
+```
+AZURE = Slots.new(2)
+
+begin
+  answer = AZURE.hold { ask_azure(question) }
+rescue Slots::Busy
+  answer = 'Busy right now, please try again in a moment.'
+end
+```
+
+Make it one smaller than the web threads in one process, since each process gets its own `AZURE`. If you call two slow services, count them together, or between them they can still take every thread. The `ensure` matters too. Without it, a call that raises an error never gives its slot back, and with two slots it only takes two of those before nobody gets in.
+
+I could've lowered the 20 second timeout instead. That helps, but a long answer from an AI can take a while on a normal day, and three people asking at once would still have stopped the site for as long as the timeout is.
+
+I ran the same test again. This time 95 of 100 pages came back within 132 ms, and none failed. The two questions that got through still timed out after 20 seconds, because Azure was still slow, and those anglers saw a message asking them to try again. The difference is that nobody else had to wait with them. One thread is enough for everyone else because half the pages take about 55 ms, so it can get through 10 a second.
 
 ![Three threads before and after the fix](/blog/tdd-everything-azure-load-testing/01-three-threads.jpg)
 
@@ -49,6 +123,13 @@ I'm fine with that for now. Being told to try again in a moment is a little anno
 
 I'd tested Azure being down before, and I hadn't tested it being slow. When a service is down you usually get an error quickly and you can handle it. When it's slow, your app sits there waiting, and it can run out of threads without a single error.
 
-That's all three parts. The steps were the same for a rate limit, a prompt, a blog post, a Heroku plan and somebody else's cloud. I write down what has to be true, watch it fail and fix it. If it passes the first time, I go looking for a way to make it fail.
+For every service your app calls, these are worth answering:
 
-Two things are still open. I haven't seen any of this on a real dyno with real load, and `bin/heroku-check --dynos 2` is still red. That one stays red until there are enough anglers to need a second dyno.
+1. What's the timeout? If you never set one, look up the default. Ruby's `Net::HTTP` waits 60 seconds to connect and another 60 for an answer.
+2. How many web threads do you have, and how many of them can be stuck waiting on that service at once?
+3. What does the person see when there's no answer?
+4. Does a test cover slow, down and refused?
+
+That's the last of the three parts. If you only try one thing from them, I'd make it the slow service, because it's a few lines of code and it found the worst problem I had.
+
+What I still haven't done is run any of this against a real dyno. That needs a second copy of the app on Heroku, and it's the next test I'd like to see fail.

@@ -56,7 +56,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 
 | Principle | Why | Check |
 | --- | --- | --- |
-| A page builds only the records it shows. | Discover built all 5,000 public spots for a page of 20, which nobody notices until the table is big. | `spec/requests/listing_page_size_spec.rb` (Discover, Anglers directory); the nightly load test for the rest. |
+| A page builds only the records it shows. | Discover built all 5,000 public spots for a page of 20, which nobody notices until the table is big. | `spec/requests/listing_page_size_spec.rb` (Discover, Anglers directory); the nightly load test for the rest. Exception: the Anglers name search still builds every angler, because its fuzzy matching runs in Ruby. |
 | One process carries the goal: 10 pages a second with 5,000 anglers and 10,000 spots, 95 of 100 within 500 ms, inside 512 MB. | It is the size we're building for, on the dyno we pay for. | `script/load_test.rb evening`, goals in `script/load_test/goals.yml` (`load-test.yml`). |
 | A slow or refusing Azure never holds up pages that don't use it. | Three Skipper questions used to take all three web threads. | `script/load_test.rb azure_slow azure_throttled`; `spec/lib/skipper_slots_spec.rb`, `spec/requests/skipper_slots_spec.rb`. |
 
