@@ -1,7 +1,7 @@
 ---
 id: S2F-182
 title: Deleting an account takes the same number of queries however many Skipper messages, likes and follows the angler has
-status: in_checks
+status: released
 idea: I-134
 branch: card/S2F-182-account-deletion-bulk-deletes
 depends_on: []
@@ -218,3 +218,14 @@ Verdict: resolved
 - 2026-12-25 11:08Z orchestrator: clean catch-up onto cd18eecd (466 + records 467) as bf451a23; card diff patch-id b59abb6d unchanged. Needs a green CI gate before Scott's press.
 - 2026-12-26 06:55Z orchestrator: clean catch-up onto f1b168de (462, 469) as 68cc70d5; patch-id b59abb6d unchanged.
 - 2026-12-26 14:20Z orchestrator: clean catch-up onto 1c46f673 (468, 470) as e5fa372c; patch-id b59abb6d unchanged.
+
+## Release
+Status: released
+
+- Merge: 86e1bdd9eb8cb203a0c11eb71e68b0d22e8527eb (PR 419, merged 2026-12-26T15:39:46Z; Scott merged the user_data_deletion hard stop himself).
+- `CI gate` on the merge commit: completed success.
+- Heroku: v315, succeeded, created 2026-12-26T15:43:31Z. Previous v314 (1c46f673).
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51970057110 (started by deployment_status).
+- Sentry watch: healthy from release to 2026-12-26T16:14:32Z, four foreground windows ending 15:52:05Z (5 checks), 16:00:15Z (5), 16:08:23Z (5), 16:14:32Z (4); all exit 0, no regression reasons.
+- monitor.yml: latest run 2026-12-25T17:55Z (before this release), success.
+- Undone: nothing (no rollback, no flag change; `flag: none`). No fix idea.

@@ -713,3 +713,4 @@ the bottom. Format:
 - 2026-12-24 release-watcher S2F-210: released (Heroku v294, eda10b87; post-deploy gate success, run 51515280295; Sentry healthy 05:09:46Z to 05:41:24Z; flag delete_confirm stays off; nothing rolled back)
 - 2026-12-24 release-watcher S2F-211: released (Heroku v295, 43a3cb5b; post-deploy gate success, run 51522357603; Sentry healthy 05:58:23Z to 06:31:33Z; no flag; nothing rolled back)
 - 2026-12-26 14:50Z PR 421 f09cdc14: owner kept agent-scenarios model-invocable, scoped to the edited agent only, per Scott's 12-22 card 'Only after prompt changes'; accepted on re-review.
+- 2026-12-26 release-watcher S2F-182: released (Heroku v315, 86e1bdd9; post-deploy gate success, run 51970057110; Sentry healthy 15:43:31Z to 16:14:32Z; no flag; nothing rolled back)
