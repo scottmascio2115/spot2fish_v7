@@ -197,16 +197,28 @@ RSpec.describe 'Offline catch queue', type: :request do
 
     def form = page.at_css('form.m3-form--catch')
 
-    def names = %w[client_uuid catch[fish_id] catch[spot_id] catch[bait_used] catch[length] catch[weight]
-                   catch[caught_at] catch[weather_conditions] catch[notes] catch[photo] catch[public]]
+    def names
+      %w[client_uuid catch[fish_id] catch[spot_id] catch[bait_used] catch[length] catch[weight]
+         catch[caught_at] catch[weather_conditions] catch[notes] catch[photo] catch[public]]
+    end
 
     # The form without anything this card put in it.
     def without_queue(form)
-      form.css('[data-offline-catch-form-target]').each(&:remove)
-      form.css('p').select { |line| line.text.squish == hint }.each(&:remove)
-      form.attributes.each_value { |attribute| attribute.remove if attribute.name.start_with?('data-offline') }
-      %w[data-controller data-action].each { |name| form[name] = form[name].split.grep_v(/offline-catch-form/).join(' ') }
-      form.to_html.gsub(/\s+/, ' ').gsub('> <', '><').gsub(/name="authenticity_token" value="[^"]*"/, '')
+      form.css('[data-offline-catch-form-target]').remove
+      form.css('p').each { |line| line.remove if line.text.squish == hint }
+      without_controller(form)
+      same_every_time(form.to_html)
+    end
+
+    def without_controller(form)
+      form.keys.grep(/\Adata-offline/).each { |name| form.delete(name) }
+      %w[data-controller data-action].each do |name|
+        form[name] = form[name].split.grep_v(/offline-catch-form/).join(' ')
+      end
+    end
+
+    def same_every_time(html)
+      html.gsub(/\s+/, ' ').gsub('> <', '><').gsub(/name="authenticity_token" value="[^"]*"/, '')
     end
 
     before { sign_in user }
@@ -239,7 +251,8 @@ RSpec.describe 'Offline catch queue', type: :request do
     end
 
     it 'keeps the queue when the server shows the form again' do
-      post catches_path, params: { client_uuid: uuid, catch: { spot_id: spot.id, caught_at: start.iso8601 } }, headers: turbo
+      post catches_path, headers: turbo,
+                         params: { client_uuid: uuid, catch: { spot_id: spot.id, caught_at: start.iso8601 } }
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(form['data-controller']).to include('offline-catch-form')

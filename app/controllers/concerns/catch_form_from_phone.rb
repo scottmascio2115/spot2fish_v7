@@ -79,8 +79,8 @@ module CatchFormFromPhone
     refresh_or_respond_with_success catches_path, DELETED
     return if performed?
 
-    nothing = current_user.catches.none?
-    render turbo_stream: [nothing ? turbo_stream.update('new_catch', partial: 'catches/empty_state') : turbo_stream.update('new_catch', ''),
+    in_its_place = current_user.catches.none? ? { partial: 'catches/empty_state' } : { html: '' }
+    render turbo_stream: [turbo_stream.update('new_catch', **in_its_place),
                           turbo_stream.prepend('flash', partial: 'layouts/flash_messages')]
   end
 end
