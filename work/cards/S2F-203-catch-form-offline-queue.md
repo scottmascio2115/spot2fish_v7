@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -88,6 +88,31 @@ Anglers who log with the full form lose the catch the same way when Save fails (
 - 2026-12-24 orchestrator: after PR 440 and S2F-201, `application.css` is 20,925 of 21,000 B and `application.js` 164,097 of 165,000 B. The ceilings for `application.js` stand; CSS has 75 B left, so reuse existing classes.
 
 ## Dev
+Round 2, 2026-12-26, answers to `## Review` round 1 and `## Privacy` LOW 1 and 2. Head e6e8a878 on main f1b168de (nothing newer on main).
+- `CI gate`: **not read** on this head; it had just started. It was green on 879d438e.
+- Checks: `bin/verify --fast` (3537 examples, 0 failures, 64 pending), Vitest 540, `bin/lint`, `bin/tests-accompany-code`, changed JS lines 71 of 71 and arms 59 of 59: green. The two request spec files pass under the four `SPEC_CLOCK` values. `bin/e2e`, desktop and mobile, the same set as round 1: 131 passed (two are a temporary screenshot script, not committed), 1 skipped (the budget gate, desktop only).
+- Budgets: `application.js` 166,692 B, limit unchanged at 166,700 (8 B left; ceiling 166,738). The three texts moved to the page's HTML to make room. `application.css` 20,922, unchanged.
+
+1. **Second tap: fixed.** After a catch is stored and the form cleared, Save sends nothing until something in the form is changed. It is not a time limit, so it holds wherever the button lands and also once the signal is back. A Save after any change goes through as usual.
+   Tests: three unit examples under "a second tap on Save right after a catch was stored"; journey "a double tap on Save keeps the catch and the message" on a prefilled form (same place, the button's new place, then with signal: one submit in all, then a real next fish).
+2. **Values at the tap: fixed.** The queued copy is read from the request Turbo sent, uuid included. If anything in the form was changed during the wait, the form is not cleared, and the page says: "Saved on this phone as it was when you tapped Save. What you changed since is still here: Save logs it as another catch." The form then has a new uuid. If the sent catch can't be queued, "Not saved yet" and the same uuid, as before.
+   So a share box unticked during the wait does not stop the shared copy, which may already have reached the server; the message says the change isn't in it.
+   Tests: six unit examples under "something changed while Save was waiting" (seven cases: share box both ways, a field, a species typed but not picked, a photo, deleted notes, only since the last tap); journey "what changes while Save waits is neither sent nor lost" (share box both ways, checked in the logbook).
+3. **Old values after Back: it did happen, fixed.** In Chromium, desktop and phone, the weight from the refused save came back; the journey stopped there. `clear()` now resets the attributes as well, for all fields but the spot, for the species box and for the prefilled bait.
+   Tests: journey "Back after a refused save brings nothing of the last fish back"; unit "after the clear, a copy of the page has none of the old values either".
+
+Red first, round 2 (test commit before the fix):
+- `bin/e2e`, the three new journeys, 6 of 6 failed: double tap `Expected: "Saved on this phone. It will be sent..." Received: ""`; changes `Expected: "Saved on this phone as it was when you tapped Save..." Received: "Saved on this phone. It will be sent..."`; Back `weight Expected: "" Received: "3.5"`.
+- Vitest, 8 failed: second tap `expected 'Not saved yet...' to be 'Saved on this phone...'`; share box, both ways: the stored catch did not match what was sent; a field `expected [ '5' ] to deeply equal [ '3.5', '5' ]`; a photo `expected 'Not saved yet...' to be 'Saved on this phone as it was...'`; typed species, deleted notes and the copy of the page also failed.
+- `bin/rspec spec/requests/offline_catch_queue_spec.rb`, 2 failures: the new actions and texts were not in the page.
+- Passed before the fix (guards): "is sent again as soon as something is filled in", "on the page the browser kept...", "is only what changed since the last tap".
+
+Deliberate breaks in the new code: 21, all caught by the unit tests.
+
+Seen, not changed: after a refused save, "Please fix the highlighted fields below." stays above the form when the corrected catch is then stored on the phone.
+Screenshots added: `S2F-203-form-changed-while-waiting-{phone,desktop}.png`.
+
+Round 1, 2026-12-26 (its head, CI result and budgets are replaced by the above):
 - PR: https://github.com/scottmascio2115/spot2fish_v7/pull/470, head 879d438e on main f1b168de (nothing newer on main at hand-off).
 - `CI gate`: **not read**; it had just started when this was written.
 - Checks, 2026-12-26: `bin/verify --fast` (3537 examples, 0 failures, 64 pending), Vitest 529, `bin/lint`, `bin/tests-accompany-code`, changed JS lines 64 of 64 and arms 47 of 47: green. The two changed request spec files also pass under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (112 each). `bin/e2e`, desktop and mobile: 125 passed, 1 skipped, covering "catch form offline" (7 journeys), "bite mode offline", "waiting catches", logbook, smart catch form, account deletion and sign-out.

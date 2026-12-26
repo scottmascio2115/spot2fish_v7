@@ -807,3 +807,4 @@ the bottom. Format:
 - 2026-12-26 03:10Z release-watcher: S2F-202 (PR 462, f1b168de) released as Heroku v311 at 02:38Z; post-deploy gate passed (run 51885126407); Sentry watch healthy to 03:09Z. No rollback. offline_catch_queue stays off.
 - 2026-12-26 03:25Z orchestrator: S2F-202 released (v311, watch healthy to 03:09Z). S2F-203 is PR 470 at 879d438e; review and privacy audit run together. Filed I-188.
 - 2026-12-26 03:24Z orchestrator: S2F-203 review round 1: changes (review 1): a second tap on Save says "Not saved yet" about a stored catch. Fixed together with the optional snapshot finding and both privacy LOWs.
+- 2026-12-26 04:20Z orchestrator: S2F-203 fixes pushed as e6e8a878; review round 2 and a privacy re-read run together.
