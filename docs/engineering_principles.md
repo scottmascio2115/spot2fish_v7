@@ -52,6 +52,14 @@ Each of those is a numbered item on the reviewer agent's checklist
 | The guest, user and global prompt caps and the history bound keep their values. | They bound what the app can spend on Azure OpenAI. | `spec/config/pinned_values_spec.rb` pins the four constants as literals; `spec/requests/ai_spec.rb` covers the behaviour. Changing a cap means editing the pin in the same diff. |
 | The Skipper controller and `lib/azure_service.rb` are linted and measured like any other file. | They used to be excluded from RuboCop. | `.rubocop.yml` no longer excludes them; both are critical files in `spec/coverage/floor.rb`. |
 
+## Speed and capacity
+
+| Principle | Why | Check |
+| --- | --- | --- |
+| A page builds only the records it shows. | Discover built all 5,000 public spots for a page of 20, which nobody notices until the table is big. | `spec/requests/listing_page_size_spec.rb` (Discover, Anglers directory); the nightly load test for the rest. Exception: the Anglers name search still builds every angler, because its fuzzy matching runs in Ruby. |
+| One process carries the goal: 10 pages a second with 5,000 anglers and 10,000 spots, 95 of 100 within 500 ms, inside 512 MB. | It is the size we're building for, on the dyno we pay for. | `script/load_test.rb evening`, goals in `script/load_test/goals.yml` (`load-test.yml`). |
+| A slow or refusing Azure never holds up pages that don't use it. | Three Skipper questions used to take all three web threads. | `script/load_test.rb azure_slow azure_throttled`; `spec/lib/skipper_slots_spec.rb`, `spec/requests/skipper_slots_spec.rb`. |
+
 ## Views and frontend
 
 | Principle | Why | Check |

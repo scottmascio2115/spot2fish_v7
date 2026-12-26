@@ -7,6 +7,9 @@
   posts:
     - roll-back-first-debug-second
     - agents-write-github-checks
+    - tdd-everything-code-agents-blog-post
+    - tdd-everything-heroku-load-testing
+    - tdd-everything-azure-load-testing
 
 - slug: run-a-team-of-ai-agents
   title: Run a team of AI agents

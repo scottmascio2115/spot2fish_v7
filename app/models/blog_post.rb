@@ -13,7 +13,9 @@ require 'yaml'
 #   ## Product lesson learned
 #   ## Technical lesson learned
 # spec/models/blog_post_spec.rb fails on a post that is missing one, links an
-# image that isn't in public/blog/<slug>/, or has incomplete front matter.
+# image that isn't in public/blog/<slug>/, or has incomplete front matter. A
+# published post also can't name a file or command the repository doesn't have,
+# or link a post that isn't published: if a post says we do it, we do it.
 #
 # /blog lists the most recent post first (Scott, 2026-12-21). Posts with the
 # same date go by the `position` front matter, the later one in the series
@@ -22,6 +24,8 @@ require 'yaml'
 # it by tag or by words in the title (.filtered). Every post has one or more
 # `tags` from TAGS. BlogPath strings posts together into learning paths.
 class BlogPost
+  include BlogPostChecks
+
   DIR = Rails.root.join('content/blog')
   SECTIONS = ['Problem', 'Solution', 'Product lesson learned', 'Technical lesson learned'].freeze
   FRONT_MATTER = /\A---\s*\n(.*?)\n---\s*\n(.*)\z/m
@@ -119,30 +123,5 @@ class BlogPost
     paths = body.scan(%r{!\[[^\]]*\]\((/blog/[^)\s]+)\)}).flatten
     paths.unshift(cover) if cover
     paths.uniq
-  end
-
-  # What is wrong with the post, if anything (checked by its spec, not at render).
-  def problems
-    out = []
-    out << 'slug must be lowercase words joined by dashes' unless SLUG.match?(slug)
-    out << 'title is missing' if title.blank?
-    out << 'summary is missing' if summary.blank?
-    out << "sections must be exactly: #{SECTIONS.join(', ')}" unless headings == SECTIONS
-    out + tag_problems + image_problems
-  end
-
-  private
-
-  def tag_problems
-    return ['has no tags: add one or more from BlogPost::TAGS'] if tags.empty?
-
-    (tags - TAGS.keys).map { |tag| "tag #{tag} is not in BlogPost::TAGS" }
-  end
-
-  def image_problems
-    image_paths.flat_map do |image|
-      [("image #{image} is not under /blog/#{slug}/" unless image.start_with?("/blog/#{slug}/")),
-       ("image #{image} is missing from public/" unless Rails.public_path.join(image.delete_prefix('/')).file?)]
-    end.compact
   end
 end
