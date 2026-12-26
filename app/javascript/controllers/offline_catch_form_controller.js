@@ -3,9 +3,8 @@ import { currentQueue, newItem, timeOf, uuid } from "../offline_queue/queue"
 import { sender } from "../offline_queue/sender"
 
 const PATIENCE = 20_000
-const MINUTE = 60_000
-const SLOW_CLOCK = 5 * MINUTE // how far ahead of this phone's clock "When?" may be
-const MAX_AGE = 7 * 24 * 60 * MINUTE // ClientCatch::MAX_AGE
+const SLOW_CLOCK = 300_000 // 5 minutes: how far ahead of this phone's clock "When?" may be
+const MAX_AGE = 604_800_000 // 7 days: ClientCatch::MAX_AGE
 
 // The catch[...] fields of a form or of what it sent, by name, a photo by its
 // file name. The share box comes after its hidden 0, so its 1 wins.
@@ -106,8 +105,8 @@ export default class extends Controller {
   // when the server would refuse it later, with the form long empty.
   simpleCatch({ client_uuid, fish_id, spot_id, bait_used, length, weight, caught_at, notes, weather_conditions, photo, public: share }) {
     const age = Date.now() - timeOf({ caught_at })
-    if (!fish_id || photo || notes || weather_conditions) return
-    if ([length, weight].some((size) => size && !(size > 0)) || !(age >= -SLOW_CLOCK && age <= MAX_AGE)) return
+    if (!fish_id || photo || notes || weather_conditions || (length && !(length > 0)) || (weight && !(weight > 0))
+      || !(age >= -SLOW_CLOCK && age <= MAX_AGE)) return
 
     // From the list: the box may hold anything the angler typed since.
     const { label } = this.element.querySelector(`[data-value="${fish_id}"]`).dataset
@@ -126,8 +125,15 @@ export default class extends Controller {
     this.uuidTarget.value = uuid()
   }
 
-  // The texts are in the page (catches/_form).
+  // The texts are in the page (catches/_form). In the logbook the first waiting
+  // catch draws a card above the form, which pushes the text away: so it is
+  // brought back into view, after the second tap of a double tap, or that would
+  // land on whatever is under the finger by then.
   say(name) {
-    this.statusTarget.textContent = this.statusTarget.dataset[name] ?? ""
+    this.statusTarget.textContent = this.statusTarget.dataset[name] // none for ""
+    if (name) setTimeout(() => {
+      sender.page?.changed()
+      this.statusTarget.scrollIntoView({ block: "center" })
+    }, 500)
   }
 }

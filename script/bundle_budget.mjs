@@ -26,7 +26,7 @@ export const BUDGETS = {
   // which adds 1,455 B (waiting catches in the logbook, reasons, sign-out) after
   // its markup moved to the page's HTML and its reasons became one module, on
   // top of the 238 B of S2F-220 (light and moon card), merged first. +900 for
-  // S2F-203, which adds 904 B (the catch form keeps a simple catch) after it read
+  // S2F-203, which adds 907 B (the catch form keeps a simple catch) after it read
   // the form with one FormData, shared the queue's helpers and left its markup,
   // events and texts for the angler that never change to the page's HTML.
   "application.js": 166_700,
