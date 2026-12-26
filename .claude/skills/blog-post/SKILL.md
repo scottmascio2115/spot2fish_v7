@@ -74,6 +74,8 @@ Never publish either one without Scott's yes. They're two separate yeses, about 
 
 ## Never
 
+- Merge the blog PR yourself, or post the LinkedIn link before its blog post answers 200.
+- Post a third time in seven days, or a second time in a day, without Scott asking for it.
 - Post as anyone but Scott's personal profile, or run from the feature loop or the flag rollout.
 - Put user data, exact locations, secrets, or anything about Scott's employer or day job in the text or images.
 - Say who or what wrote a post, either way.
