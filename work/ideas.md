@@ -394,7 +394,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-036: Keep logging when the signal drops: catches wait on the phone and send themselves later
 - Kind: feature
 - Source: brainstormer
-- Status: carded (S2F-200 to S2F-204; judge 2026-12-23, feature 1 of 1, score 4.0)
+- Status: released (S2F-200 to S2F-206; flag offline_catch_queue at admins)
 - Problem: plenty of good water has one bar or none. Today, if an angler taps Save on the catch form or a species button in bite mode while the signal is gone, the request fails, the catch is lost, and nothing tells them. On a weak-signal day the logbook misses exactly the fish they cared about, and a failed save teaches them not to bother at the water.
 - Why anglers would use it: you opened the spot at the truck where you had signal, walked down the bank, and the bite turned on. Each tap still says "Saved on this phone, will send when you have signal (2 waiting)". Back at the truck the badge clears and the catches are in your logbook with the times you caught them, not the time they uploaded.
 - Evidence: creative bet, backed by the strategy and the market. Strategy theme 2 (fit 5) names "works ... on weak signal" and gives "offline queue" as an example. work/market/2026-12-16.md section 2: Fishing Knots Pro stays installed because it works with no signal, and "Spot2fish has no offline mode (known since 2026-12-15)". The bite-mode card left it out on purpose (work/cards/S2F-039-bite-mode-screen.md, out of scope: "Offline logging"). No app/javascript controller stores anything locally today (only the theme toggle uses localStorage).

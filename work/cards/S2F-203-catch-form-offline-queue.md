@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -316,3 +316,17 @@ Round 1, 2026-12-26, head 5a1ad0d3 on main f1b168de (main unchanged at scoring t
 - **`CI gate`:** success on 5a1ad0d3; no failed check run (RSpec system and non-system, Playwright, Vitest and XCUITest all success).
 - **Local runs:** `bin/rspec` without system specs, 6826 examples, 0 failures, 64 pending; Vitest 550 passed. System specs rely on `CI gate`. Run in a throwaway clone of the branch, because another agent was using the worktree.
 - This verdict does not cover the review of the test-only delta, which was running at the same time.
+
+## Release
+Status: released (verdict of the release watch, 2026-12-26; Sentry quiet is weak evidence, see below)
+
+- Merge: 1c46f6731ffb5784a58465a998f8e20ac143afb2 (PR 470, merged by Scott 14:16:49Z), 17 s after PR 468 (8638bf6e, S2F-221, adds `user_spots.light_times_seen_at`). One release carries both; 8638bf6e was not released on its own.
+- Versions: new v314, live 2026-12-26T15:03:13Z. Previous (rollback target) v313, f1b168de.
+- Release phase (`storage:verify`, `db:migrate`): v314 `succeeded`; `/up/ready` 200 with database, migrations, storage and queues ok.
+- `CI gate` on 1c46f673: success at 15:01:44Z, no failed check left. XCUITest attempt 1 was cancelled at 14:33:36Z with 0 steps run (no macOS runner acquired); the automatic requeue ran 14:40Z onward and passed. That delay put the release 46 min after the merge, past the 35 min Release wait. `CI gate` on 8638bf6e: success.
+- Post-deploy gate: https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51965285570 passed (started by the deployment itself): 26 curl checks, revision 1c46f673; Playwright 76 passed.
+- Sentry watch: `healthy` in three foreground windows from SINCE 15:03:13Z: 15:22:01Z (5 checks), 15:30:09Z (5 checks), 15:34:15Z (3 checks), so 31 min after the release. An earlier first window was cut off by my own command time limit and gave no verdict; later windows re-read from SINCE. No issue seen since the release.
+- How strong the quiet is: weak. Sentry's daily received-event count is 0 for every day from 2026-12-18 through today (I-163), so a new error might not arrive at all. The gate, the Playwright run and `/up/ready` are the real evidence.
+- Monitor: latest `monitor.yml` run (2026-12-25 17:55Z, green) is older than the release.
+- Undone: nothing. No rollback, no flag change, no new idea.
+- Rollback note: v313 predates the new column; it is nullable with no default or index, and v313's code reads `user_spots` without depending on it, so a rollback to v313 is judged safe by reading the code. `Rollback safety` itself runs against an older baseline (954fc19), not v313.
