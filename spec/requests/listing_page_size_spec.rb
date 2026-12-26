@@ -39,6 +39,25 @@ RSpec.describe 'Listing pages load a page, not the table', type: :request do
       expect(pages.flatten).to eq(Array.new(45) { |i| format('Reef %02d', i) }.reverse)
     end
 
+    it 'offers a next page only while there is one' do
+      Spot.where(name: 'Reef 40'..).destroy_all
+      next_page = ->(page) { "#{discover_path}?page=#{page + 1}" }
+
+      get discover_path
+      expect(response.body).to include(next_page.call(1))
+      get discover_path(page: 2), as: :turbo_stream
+      expect(response.body).not_to include(next_page.call(2))
+    end
+
+    it 'does not count whole tables to page' do
+      counts = []
+      whole_table = /\ASELECT COUNT\(\*\) FROM "(posts|spots)"/
+      counter = ->(*, payload) { counts << payload[:sql] if payload[:sql].match?(whole_table) }
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { get discover_path }
+
+      expect(counts).to eq([])
+    end
+
     it 'mixes official posts in by date' do
       official = create(:user, :official)
       create(:post, user: official, body: 'Newest tip')

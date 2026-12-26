@@ -15,8 +15,10 @@ class DiscoverItems
     @page = [page.to_i, 1].max
   end
 
+  # The total only reaches one row past this page: enough to know whether there
+  # is a next one, without counting both tables on every visit.
   def page
-    Kaminari.paginate_array(records, limit: PER_PAGE, offset: offset, total_count: @posts.count + @spots.count)
+    Kaminari.paginate_array(records, limit: PER_PAGE, offset: offset, total_count: newest_rows.size)
   end
 
   private
@@ -30,12 +32,15 @@ class DiscoverItems
   end
 
   def newest_refs
-    rows = newest(@posts, 'Post') + newest(@spots, 'Spot')
-    rows.sort_by { |_, id, created_at| [created_at, id] }.reverse[offset, PER_PAGE] || []
+    newest_rows.sort_by { |_, id, created_at| [created_at, id] }.reverse[offset, PER_PAGE] || []
+  end
+
+  def newest_rows
+    @newest_rows ||= newest(@posts, 'Post') + newest(@spots, 'Spot')
   end
 
   def newest(scope, type)
-    scope.order(created_at: :desc, id: :desc).limit(offset + PER_PAGE).pluck(:id, :created_at)
+    scope.order(created_at: :desc, id: :desc).limit(offset + PER_PAGE + 1).pluck(:id, :created_at)
          .map { |id, created_at| [type, id, created_at] }
   end
 
