@@ -28,6 +28,11 @@ RSpec.describe 'The blog critic' do
     expect(text).to include('CLAIMS:', 'spec/blog/examples_spec.rb')
   end
 
+  it 'fails a post that does not sound like Scott, or sounds like AI' do
+    expect(text).to include('VOICE:', 'SOUNDS LIKE AI:', 'work/announcements/voice_reference.yml', 'bin/voice-check')
+    expect(text[/^Pass only if.*$/]).to include('sounds like Scott', 'no sentence reads as AI')
+  end
+
   it 'never asks for hype or a fact that is not true' do
     expect(text).to include('Never ask for hype', 'work/announcements/voice.md')
   end
