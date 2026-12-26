@@ -76,6 +76,19 @@ load, and disables schedules in a repository with no activity for 60 days. A
 gap in the run history means "not measured", not "healthy". The Sentry cron
 monitor below is the independent second opinion on the queue.
 
+## Is Heroku set up the way we said? `bin/heroku-check`
+
+`config/heroku.yml` says what production should look like: the web command, the
+stack, certificates, required config vars, and what each dyno size and database
+plan allows. `bin/heroku-check` reads the app through Heroku's API (GET only,
+needs `HEROKU_API_KEY`; config values are never printed) and lists what differs.
+Change the file first, watch the check fail, then change production.
+
+`bin/heroku-check --dynos 2` asks whether it could run two web dynos and names
+what has to change first (dyno size, database connections). Run it before
+scaling. How much traffic one dyno's worth of app carries is the load test's
+question: `ruby script/load_test.rb capacity`, `load-test.yml` nightly.
+
 ## Sentry alerts raised by the app
 
 The operations check (`app/services/operations_check.rb`, every 10 minutes as

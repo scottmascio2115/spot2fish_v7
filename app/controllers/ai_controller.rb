@@ -13,6 +13,7 @@ class AiController < ApplicationController
   # Number of recent user/assistant messages sent to Azure as context so Skipper
   # can follow up coherently while keeping token usage (and cost) bounded.
   MAX_HISTORY_MESSAGES = 6
+  BUSY_ANSWER = 'Skipper is busy helping another angler right now — please try again in a moment.'
 
   skip_before_action :authenticate_user!, only: %i[chat_index chat_completions]
   # The answer is only ever rendered as a Turbo Stream. Refuse anything else
@@ -93,7 +94,8 @@ class AiController < ApplicationController
     @response = Message.new(role: 'assistant', content: guest_answer(prompt))
     @served = true
     # log_ai_usage runs after render, so subtract the prompt being served now
-    @guest_prompts_left -= 1
+    # (one refused for want of a slot is free).
+    @guest_prompts_left -= 1 if @prompt_sent
   end
 
   def verify_turnstile
@@ -101,12 +103,22 @@ class AiController < ApplicationController
   end
 
   def guest_answer(prompt)
-    @prompt_sent = true
-    AzureService.new.generate_text(prompt)
+    ask_azure(prompt)
+  rescue SkipperSlots::Busy
+    BUSY_ANSWER
   rescue StandardError => e
     Rails.logger.error "Error in guest chat_completions: #{e.message}"
     note_answer_failure(e)
-    'Skipper is busy helping another angler right now — please try again in a moment.'
+    BUSY_ANSWER
+  end
+
+  # The only way to Azure from here. Raises SkipperSlots::Busy, with nothing
+  # sent, when too many questions are already waiting for an answer.
+  def ask_azure(input)
+    SkipperSlots.hold do
+      @prompt_sent = true
+      AzureService.new.generate_text(input)
+    end
   end
 
   # Counted per IP across every spelling of the endpoint's URL. Matching on
@@ -166,10 +178,11 @@ class AiController < ApplicationController
       answer = generate_answer
       create_assistant_message(answer)
     end
+  rescue SkipperSlots::Busy
+    create_fallback_messages(prompt, BUSY_ANSWER)
   rescue StandardError => e
-    note_answer_failure(e)
-    log_error(e.message)
-    create_error_messages(prompt)
+    log_failed_answer(e)
+    create_fallback_messages(prompt, 'Skipper hit a snag answering that one — please try again.')
   end
 
   # An answer that failed is shown as a friendly fallback, so nobody sees the
@@ -186,10 +199,7 @@ class AiController < ApplicationController
 
   # Sends the recent conversation (including the just-created user message) so
   # Skipper has context for follow-ups. AzureService prepends the system prompt.
-  def generate_answer
-    @prompt_sent = true
-    AzureService.new.generate_text(conversation_history)
-  end
+  def generate_answer = ask_azure(conversation_history)
 
   def conversation_history
     @chat.messages
@@ -203,15 +213,16 @@ class AiController < ApplicationController
     @response = @chat.messages.create!(role: 'assistant', content: answer)
   end
 
-  def log_error(message)
-    Rails.logger.error "Error in chat_completions: #{message}"
-    @logger = @chat.messages.create!(role: 'logger', content: "Error in chat_completions: #{message}")
+  def log_failed_answer(error)
+    note_answer_failure(error)
+    line = "Error in chat_completions: #{error}"
+    Rails.logger.error line
+    @logger = @chat.messages.create!(role: 'logger', content: line)
   end
 
-  def create_error_messages(prompt)
-    @question = @chat.messages.create!(role: 'user', content: prompt)
-    @response = @chat.messages.create!(role: 'assistant',
-                                       content: 'Skipper hit a snag answering that one — please try again.')
+  def create_fallback_messages(prompt, answer)
+    create_user_message(prompt)
+    create_assistant_message(answer)
   end
 
   def trim_to_150_words(text)
