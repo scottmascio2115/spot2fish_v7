@@ -786,6 +786,118 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    # Light and moon (S2F-221): admin-only, shown whatever the spot_light_times flag stage.
+    describe 'the light and moon section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.utc(2026, 12, 9, 18) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#light-times')
+      end
+
+      def tiles(node)
+        node.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def shown(next_day_catch: false, spot: {}, **attrs)
+        angler = create(:user, **attrs)
+        shown_spot = create(:spot, users: [angler], **spot)
+        UserSpot.where(user: angler).update_all(light_times_seen_at: now - 3.days)
+        create(:catch, user: angler, spot: shown_spot, created_at: now - 2.days) if next_day_catch
+        shown_spot
+      end
+
+      it 'dashboard shows the light and moon panel' do
+        shown(next_day_catch: true)
+        2.times { shown }
+        shown(next_day_catch: true, smoke_test: true)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section).to be_present
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Light and moon')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'Anglers shown the card on their own spot page in the last 7 days (latest recorded showing per spot), ' \
+          'and how many logged a catch at that spot the next day. Showings from today and yesterday can still turn ' \
+          'into a yes. Excludes test and house accounts.'
+        )
+        expect(tiles(section)).to eq(
+          'Anglers shown the card' => '3', 'Logged a catch there the next day' => '1',
+          'Shown anglers who logged' => '33%'
+        )
+        # Rendered right after the trip forecast panel.
+        ids = response.parsed_body.css('section.admin-section').pluck('id')
+        expect(ids.index('light-times')).to eq(ids.index('trip-forecast') + 1)
+      end
+
+      it 'light and moon panel shows counts only' do
+        spot = shown(next_day_catch: true, display_name: 'MoonName', email: 'moon@example.com',
+                     spot: { name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321 })
+        angler = spot.users.first
+
+        get admin_root_path
+
+        html = section.to_html
+        expect(tiles(section)['Logged a catch there the next day']).to eq('1')
+        expect(html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        expect(html).not_to include(spot.name, '28.12', '81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'light and moon panel shows zeros with spot_light_times off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:spot_light_times, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(tiles(section)).to eq(
+          'Anglers shown the card' => '0', 'Logged a catch there the next day' => '0',
+          'Shown anglers who logged' => '0%'
+        )
+      end
+
+      # End to end in Ruby: a member opens their spot, logs a catch there the
+      # next day, and the panel counts both.
+      it 'counts a member shown the card who logged a catch there the next day' do
+        sign_out admin
+        member = create(:user)
+        spot = create(:spot, users: [member])
+        sign_in member
+        travel_to(now - 2.days)
+        get spot_path(spot)
+        travel_to(now - 1.day)
+        post catches_path, params: { catch: { fish_id: create(:fish).id, spot_id: spot.id, caught_at: now - 1.day } }
+        travel_to(now)
+        expect(member.catches.sole.spot).to eq(spot)
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles(section)).to eq(
+          'Anglers shown the card' => '1', 'Logged a catch there the next day' => '1',
+          'Shown anglers who logged' => '100%'
+        )
+      end
+
+      it 'refuses the dashboard, light and moon included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Light and moon')
+      end
+    end
+
     # Smart catch form (S2F-101): admin-only, shown whatever the smart_catch_form flag stage.
     describe 'the smart catch form section on the dashboard' do
       include ActiveSupport::Testing::TimeHelpers
@@ -829,10 +941,10 @@ RSpec.describe 'Admin', type: :request do
           'Form catches' => '4', 'Prefilled form catches' => '3', 'Saved with prefill unchanged' => '2',
           'Prefill kept' => '67%', 'Catches per angler who logged' => '2.5'
         )
-        # Rendered right after the what works here panel and its want to try (S2F-085) and trip
-        # forecast (S2F-082) neighbours.
+        # Rendered right after the what works here panel and its want to try (S2F-085), trip
+        # forecast (S2F-082) and light and moon (S2F-221) neighbours.
         ids = response.parsed_body.css('section.admin-section').pluck('id')
-        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 3)
+        expect(ids.index('smart-catch-form')).to eq(ids.index('spot-patterns') + 4)
         expect(ids.index('trip-forecast')).to eq(ids.index('spot-patterns') + 2)
       end
 

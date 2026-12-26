@@ -1,8 +1,23 @@
 import { vi } from "vitest"
+import { newItem } from "../../../app/javascript/offline_queue/queue.js"
 
 // What the offline queue specs share: a signed-in page and a fake server.
 export const ANGLER = "7"
 export const KEY = `s2f:catch-queue:${ANGLER}:`
+
+// The logbook's card for them, as catches/_waiting.html.erb draws it
+// (spec/requests/offline_catch_queue_spec.rb checks that one has these parts).
+export const WAITING_HTML = `
+  <div hidden data-controller="offline-waiting dismissible" data-dismissible-focus-target-value="#catches"
+       data-action="offline-waiting:empty->dismissible#close">
+    <p data-offline-waiting-target="title" role="status" tabindex="-1"></p>
+    <p data-offline-waiting-target="advice"></p>
+    <ul data-offline-waiting-target="list"></ul>
+    <template data-offline-waiting-target="row"><li><strong data-slot="species"></strong> <span data-slot="time"></span>
+      <p data-slot="reason"></p>
+      <div data-slot="actions"><a data-slot="form" href="/catches/new">Log it by hand</a>
+        <button data-slot="remove" data-action="offline-waiting#remove">Remove</button></div></li></template>
+  </div>`
 
 export function signedIn(id = ANGLER) {
   document.head.innerHTML = `<meta name="csrf-token" content="token-1">${id ? `<meta name="angler-id" content="${id}">` : ""}`
@@ -40,6 +55,13 @@ export function fakeServer() {
   vi.stubGlobal("fetch", server.fetch)
   return server
 }
+
+// A catch the form kept (S2F-203): "When?" as typed, and a share choice, which
+// is how it is told from a bite-mode tap.
+export const formCatch = (changes = {}) => ({
+  ...newItem({ fishId: "2", fishName: "Walleye", spotId: "3", bait: "Senko" }),
+  size: { length: "18", weight: "" }, caught_at: new Date().toISOString().slice(0, 16), share: false, attempted: true, ...changes,
+})
 
 export const noSignal = () => { throw new TypeError("Failed to fetch") }
 

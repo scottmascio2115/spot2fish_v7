@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
-import { currentQueue, newItem, oldestFirst } from "../offline_queue/queue"
+import { currentQueue, fromForm, newItem, oldestFirst } from "../offline_queue/queue"
+import { biteLine, sortOut } from "../offline_queue/reasons"
 import { sender, WAITING_AFTER } from "../offline_queue/sender"
 
 const DOUBLE_TAP = 3_000 // the server's own rule for a page without the queue (BiteModeSession::DOUBLE_TAP)
@@ -207,8 +208,8 @@ export default class extends Controller {
 
   render() {
     const queue = currentQueue()
-    const count = queue ? queue.waiting().filter((item) => this.countsAsWaiting(item)).length : 0
-    const line = this.alert || (count ? `Saved on this phone. ${count} waiting for signal.` : this.idle)
+    const { waiting, ...rest } = sortOut(queue, sender)
+    const line = this.alert || biteLine({ ...rest, waiting: waiting.filter((item) => this.countsAsWaiting(item)) }) || this.idle
     // A live region: written only when it changes.
     if (this.statusTarget.textContent !== line) this.statusTarget.textContent = line
 
@@ -222,7 +223,7 @@ export default class extends Controller {
 
   // Not a fish whose first attempt is still on its way.
   countsAsWaiting(item) {
-    return !navigator.onLine || sender.noSignal || item.error !== null
+    return sender.offline || item.error !== null || fromForm(item)
       || Date.now() - Date.parse(item.caught_at) >= WAITING_AFTER
   }
 
@@ -230,10 +231,11 @@ export default class extends Controller {
     return queue.waiting().filter((item) => this.inSession(item))
   }
 
-  // Tapped here, or on this session's page before it was reloaded.
+  // Tapped here, or on this session's page before it was reloaded. Never a form
+  // catch: Undo by UUID removes only what bite mode logged.
   inSession(item) {
     return this.mine.has(item.uuid)
-      || (item.spot_id === this.spotValue && Date.parse(item.caught_at) >= Number(this.sinceValue) * 1000)
+      || (!fromForm(item) && item.spot_id === this.spotValue && Date.parse(item.caught_at) >= Number(this.sinceValue) * 1000)
   }
 }
 

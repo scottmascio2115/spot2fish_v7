@@ -3,7 +3,7 @@ import OfflineBiteController from "../../../app/javascript/controllers/offline_b
 import { currentQueue, newItem } from "../../../app/javascript/offline_queue/queue.js"
 import { Sender, sender } from "../../../app/javascript/offline_queue/sender.js"
 import { mount, teardown } from "../test_helper.js"
-import { ANGLER, KEY, fakeServer, inAnotherTab, noSignal, online, reply, signedIn } from "../offline_queue/support.js"
+import { ANGLER, KEY, fakeServer, formCatch, inAnotherTab, noSignal, online, reply, signedIn } from "../offline_queue/support.js"
 
 const START = new Date("2026-06-01T06:00:00.000Z")
 const HINT = "Keep this page open."
@@ -236,6 +236,24 @@ describe("offline_bite_controller", () => {
     expect(draw).not.toHaveBeenCalled()
   })
 
+  it("says why a fish could not be sent, or what to do, in the waiting line", async () => {
+    const refuse = (status, error) => ({ body }) => reply(status, { client_uuid: body.client_uuid, error })
+    server.next.push(refuse(404, "spot_gone"))
+    tap(0)
+    await settle()
+    expect(status()).toBe("1 couldn't send: that spot isn't yours any more. See your logbook.")
+    expect($("#bite_tally").textContent).toContain("0 this session")
+
+    server.next.push(() => reply(401, { error: "You need to sign in." }))
+    tap(1)
+    await settle()
+    expect(status()).toBe("1 waiting. Sign in again to send them. 1 couldn't send: see your logbook.")
+
+    online(false)
+    window.dispatchEvent(new StorageEvent("storage", { key: null }))
+    expect(status()).toBe("1 waiting. 1 couldn't send: that spot isn't yours any more. See your logbook.")
+  })
+
   it("does not show the tally of a fish from another spot", async () => {
     currentQueue().add(newItem({ fishId: "1", fishName: "Bluegill", spotId: "4", bait: "" }))
     await sender.wake()
@@ -340,7 +358,7 @@ describe("offline_bite_controller", () => {
     })
 
     it("sent an older fish: Undo still goes by the order of the taps", async () => {
-      server.next.push(({ body }) => reply(422, { client_uuid: body.client_uuid, error: "invalid" }))
+      server.next.push(({ body }) => reply(422, { client_uuid: body.client_uuid, error: "suspended" }))
       tap()
       await later(10)
       tap(1)
@@ -507,6 +525,35 @@ describe("offline_bite_controller", () => {
       expect(passedOn).toEqual([])
       tap()
       expect(waiting()).toHaveLength(1)
+    })
+
+    // S2F-203. The server's undo by UUID only removes bite-mode catches.
+    it("skips a form catch, waiting or saved, on a phone in Los Angeles too", async () => {
+      const zone = process.env.TZ
+      process.env.TZ = "America/Los_Angeles"
+      try {
+        expect(new Date().getTimezoneOffset()).not.toBe(0)
+        const kept = formCatch()
+        currentQueue().add(kept)
+        await open(0)
+        expect(status()).toBe(waitingFor(1)) // it waits, whatever its time
+        online(false)
+        expect(undoButton().disabled).toBe(true)
+
+        tap()
+        await undo()
+        expect(waiting()).toEqual([kept])
+        expect(undoButton().disabled).toBe(true)
+
+        online(true)
+        server.next.push(({ url, body }) => reply(url === "/catches" ? 200 : 404, { client_uuid: body.client_uuid, result: "saved" }))
+        await sender.wake()
+        expect(waiting()).toEqual([])
+        expect(undoButton().disabled).toBe(true)
+      } finally {
+        if (zone === undefined) delete process.env.TZ
+        else process.env.TZ = zone
+      }
     })
 
     it("takes back a sent but unconfirmed fish on the server", async () => {

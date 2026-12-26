@@ -221,4 +221,52 @@ RSpec.describe LightTimes do
       expect(described_class.visible_to?(stranger, spot)).to be(false)
     end
   end
+
+  # Recording that an owner was shown the card at a spot (S2F-221).
+  describe '.mark_shown!' do
+    let(:now) { Time.utc(2026, 12, 25, 18) }
+    let(:spot) { create(:spot, users: [owner], lat: 46.87, long: -94.42) }
+    let(:row) { UserSpot.find_by!(user: owner, spot: spot) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def seen_at = row.reload.light_times_seen_at
+
+    def statements(&)
+      queries = []
+      recorder = lambda do |*, payload|
+        queries << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+      ActiveSupport::Notifications.subscribed(recorder, 'sql.active_record', &)
+      queries
+    end
+
+    it 'mark_shown! leaves updated_at alone and runs one UPDATE' do
+      row.update_columns(created_at: now - 9.days, updated_at: now - 9.days)
+      before = row.reload.attributes.except('light_times_seen_at')
+
+      queries = statements { described_class.mark_shown!(owner, spot) }
+
+      expect(queries).to contain_exactly(a_string_matching(/\AUPDATE "user_spots"/))
+      expect(seen_at).to eq(now)
+      expect(row.attributes.except('light_times_seen_at')).to eq(before)
+    end
+
+    it 'keeps a showing for 48 hours, then replaces it' do
+      described_class.mark_shown!(owner, spot, now: now)
+
+      described_class.mark_shown!(owner, spot, now: now + 48.hours)
+      expect(seen_at).to eq(now)
+
+      described_class.mark_shown!(owner, spot, now: now + 48.hours + 1.second)
+      expect(seen_at).to eq(now + 48.hours + 1.second)
+    end
+
+    it 'asks visible_to?, and touches the database only when the card is there' do
+      allow(described_class).to receive(:visible_to?).with(owner, spot).and_return(false)
+
+      expect(statements { described_class.mark_shown!(owner, spot) }).to be_empty
+      expect(seen_at).to be_nil
+    end
+  end
 end

@@ -73,12 +73,14 @@ module CatchFormFromPhone
   end
 
   # Closes the form and shows the notice: create's stream would show the card
-  # of a catch that was not logged.
+  # of a catch that was not logged. With nothing else logged, the logbook's
+  # "No catches logged yet" takes the form's place, not an empty page.
   def answer_deleted
     refresh_or_respond_with_success catches_path, DELETED
     return if performed?
 
-    render turbo_stream: [turbo_stream.update('new_catch', ''),
+    in_its_place = current_user.catches.none? ? { partial: 'catches/empty_state' } : { html: '' }
+    render turbo_stream: [turbo_stream.update('new_catch', **in_its_place),
                           turbo_stream.prepend('flash', partial: 'layouts/flash_messages')]
   end
 end

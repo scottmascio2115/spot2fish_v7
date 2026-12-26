@@ -128,6 +128,7 @@ features:
       - app/assets/stylesheets/components/_bite-reports.scss
       - app/services/want_to_try.rb
       - db/migrate/20261219100000_add_want_to_try_to_spots.rb
+      - db/migrate/20261225100000_add_light_times_seen_at_to_user_spots.rb
     specs:
       - spec/models/spot_spec.rb
       - spec/models/spot_near_spec.rb
@@ -158,6 +159,7 @@ features:
       - spec/requests/want_to_try_spec.rb
       - spec/requests/want_to_try_catch_spec.rb
       - spec/migrations/add_want_to_try_to_spots_spec.rb
+      - spec/migrations/add_light_times_seen_at_to_user_spots_spec.rb
       - spec/system/spots_spec.rb
       - spec/tasks/data_backfill_tasks_spec.rb
       - spec/tasks/normalize_states_spec.rb
@@ -214,6 +216,9 @@ features:
       days around the spot's solar date from display_lat/display_long (never
       raw, never logged); light_times_controller picks the phone's today and
       tomorrow by data-noon and formats them. No time zone is ever guessed.
+      SpotsController#show records an owner shown the card (S2F-221,
+      LightTimes.mark_shown!: that user_spots row's light_times_seen_at, one
+      UPDATE, kept 48 hours, no updated_at bump), for the admin panel only.
 
   - id: trips
     name: Trips
@@ -283,7 +288,11 @@ features:
       the page shows the bait each catch gets (a recent bait at the spot by
       default) and lets the angler change it for the session.
       Behind offline_catch_queue its taps wait on the phone while there is no
-      signal and are sent later, once each. Behind
+      signal and are sent later, once each, and so does a simple catch from the
+      "Log a catch" form (S2F-203); one with a photo, notes or conditions stays
+      in the form, which says it isn't saved. The logbook lists the catches still
+      on the phone, says why one could not be sent and lets the angler remove
+      it (S2F-202, no flag). Behind
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
       Behind catch_share_link the owner's own public catches carry a Share
@@ -322,6 +331,8 @@ features:
       - app/javascript/controllers/file_preview_controller.js
       - app/javascript/controllers/catch_prefill_controller.js
       - app/javascript/controllers/offline_bite_controller.js
+      - app/javascript/controllers/offline_catch_form_controller.js
+      - app/javascript/controllers/offline_waiting_controller.js
       - app/javascript/offline_queue/*.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
@@ -360,6 +371,8 @@ features:
       - spec/javascript/controllers/file_preview_controller.test.js
       - spec/javascript/controllers/catch_prefill_controller.test.js
       - spec/javascript/controllers/offline_bite_controller.test.js
+      - spec/javascript/controllers/offline_catch_form_controller.test.js
+      - spec/javascript/controllers/offline_waiting_controller.test.js
       - spec/javascript/offline_queue/*.js
     skills: [spot-privacy]
     notes: >-
@@ -408,6 +421,37 @@ features:
       event (sent, undone=false and error=null means saved) and reads its tally
       again with a GET. Code that takes an unsent fish off the phone must leave
       its error or undone set, or an open bite page counts it as saved.
+      Waiting catches (S2F-202, whatever the flag's stage): reasons.js holds the
+      messages per error code. spot_gone, species_gone, too_old and invalid are
+      never sent again and stay until Remove; every other error waits and is
+      tried on each page load. catches/_waiting is the logbook's hidden card
+      that offline_waiting_controller.js fills. sign_out.js asks before a
+      sign-out that would lose catches, and clears that angler's queue when the
+      page that comes back names no angler. That includes a sign-out pressed on
+      an expired session, because the angler was asked. A stale form that leaves
+      them signed in, an error or no signal clears nothing. Account deletion
+      asks nothing about catches, so it clears only when the page names no angler
+      and has an element with data-account-deleted, never for those letters in
+      an angler's text (layouts/_flash_messages, with Devise's "destroyed"
+      notice): refused for an expired session or the terms, it clears nothing.
+      A session that expires by itself never clears.
+      The catch form (S2F-203): with the flag, a new catch's form carries a
+      client_uuid that offline_catch_form_controller.js fills in, new on connect,
+      on a pageshow from the browser's own cache and after a save, and kept
+      after a failure so that a second tap on Save logs one catch. Only a lost
+      request (Turbo's error, a cut-off answer, or 20 seconds without one when
+      there is no photo) is kept on the phone or answered with "Not saved yet";
+      an answer from the server is shown as without the flag. What is queued is
+      what the lost request sent; anything the angler changed since stays in the
+      form and is said to be, but never a share tick meant for the queued catch. The
+      text is scrolled to the centre once the logbook's waiting card is drawn
+      above it, half a second later so that a double tap stays on Save. Right
+      after a catch is stored, Save on the emptied form sends nothing until
+      something is filled in. Queuing also resets
+      the fields' attributes, which Turbo's Back copies. "When?" has no zone
+      and is UTC: compare it with timeOf (queue.js), never Date.parse. A form
+      catch in the queue is the one with a share choice (fromForm): it goes to
+      POST /catches as JSON with late=1, and bite mode's Undo last skips it.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -958,7 +1002,10 @@ features:
       flag-gated), and a "Personal bests" section (last 7 days: form catches,
       those with a length or weight, that share %, catches per angler who
       logged, plus a by-week table over the weekly-active-anglers weeks; counts
-      only, not flag-gated), and a "Shared catch signups" section (signups from
+      only, not flag-gated), a "Light and moon" section (last 7 days: anglers
+      shown the card on their own spot, how many logged a catch there the next
+      day, that share %; counts only, not flag-gated), and a "Shared catch
+      signups" section (signups from
       shared catch links in 7 days, all signups in 7 days, shared-link total,
       how many of that total were ever active; counts only, not flag-gated).
       The engagement page has a "Welcome-back card" section (shown in the last
@@ -1046,6 +1093,13 @@ features:
       admin/dashboard/_trip_forecast renders AdminMetrics#trip_forecast_stats
       (two aggregate queries, last 7 days, AnglerActivity.anglers and events;
       active_pct a whole percent, 0 with nobody shown).
+      Light and moon panel (S2F-221): admin/dashboard/_light_times, right after
+      the trip forecast panel, renders AdminMetrics#light_times_stats (one
+      aggregate query over user_spots.light_times_seen_at in the last 7 days,
+      AnglerActivity.anglers only, soft-deleted spots left out; the next day is
+      by the spot's solar date, inside a CASE because spots.long is not
+      validated) on every dashboard load, whatever the spot_light_times flag
+      stage. Counts only.
       Bite reports panel (S2F-092): admin/dashboard/_bite_reports, after the
       smart catch form panel, renders AdminMetrics#bite_report_stats (one
       aggregate query over spot_reports.created_at in the last 7 days,

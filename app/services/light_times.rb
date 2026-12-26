@@ -5,6 +5,7 @@
 #
 #   LightTimes.visible_to?(viewer, spot)  # => flag on and a usable position
 #   LightTimes.for_spot(spot, viewer)     # => [#<data LightTimes::Day ...>] * 4, or nil
+#   LightTimes.mark_shown!(viewer, spot)  # records an owner as shown the card
 #
 # The server knows neither the phone's time zone nor the spot's, so it never
 # says which day is today: it works out four days around the spot's own solar
@@ -21,6 +22,9 @@ class LightTimes
   ROUNDS = 4
   SECONDS_PER_DEGREE = 240
   RADIANS = Math::PI / 180 # in a degree
+  # How long a recorded showing is kept (S2F-221): by then its next day at the
+  # spot is over, so opening the page again cannot erase a catch logged on it.
+  SHOWING_KEPT_FOR = 48.hours
 
   # Instants are nil when they do not happen that day; `notes` then says why.
   Day = Data.define(:date, :noon, :first_light, :sunrise, :sunset, :last_light, :notes, :moon)
@@ -29,6 +33,17 @@ class LightTimes
   # rule lives.
   def self.visible_to?(viewer, spot)
     usable_position?(spot) && FeatureFlag.enabled?(:spot_light_times, viewer)
+  end
+
+  # Records that `user` was shown the card at their own spot, for the admin
+  # Light and moon panel (S2F-221): one UPDATE of the user_spots row alone, no
+  # updated_at. A viewer who does not own the spot has no row to match.
+  def self.mark_shown!(user, spot, now: Time.current)
+    return unless visible_to?(user, spot)
+
+    row = UserSpot.where(user_id: user.id, spot_id: spot.id)
+    row.where(light_times_seen_at: nil).or(row.where(light_times_seen_at: ...(now - SHOWING_KEPT_FOR)))
+       .update_all(light_times_seen_at: now)
   end
 
   # The raw position is checked, never used: display_lat turns a missing one

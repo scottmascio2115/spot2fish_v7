@@ -184,4 +184,86 @@ RSpec.describe 'Spot light and moon card', type: :request do
     expect(logged).not_to match(/46\.8|94\.4/)
     card.css('time').each { |time| expect(logged).not_to include(time['datetime'], time.text) }
   end
+
+  # user_spots.light_times_seen_at, for the admin panel (S2F-221).
+  describe 'recording that an owner was shown the card' do
+    def seen_at(user, spot) = UserSpot.find_by!(user: user, spot: spot).light_times_seen_at
+
+    def recorded = UserSpot.where.not(light_times_seen_at: nil).pluck(:user_id, :spot_id)
+
+    it 'records an owner as shown at this spot only' do
+      other_spot = create(:spot, users: [owner])
+      private_spot.users << friend
+      link = UserSpot.find_by!(user: owner, spot: private_spot)
+      link.update_columns(created_at: now - 9.days, updated_at: now - 9.days)
+      before = link.reload.attributes
+      spot_before = private_spot.reload.attributes
+
+      open_as(owner, private_spot)
+
+      expect(card).to be_present
+      expect(recorded).to eq([[owner.id, private_spot.id]])
+      expect(seen_at(owner, other_spot)).to be_nil
+      expect(link.reload.attributes).to eq(before.merge('light_times_seen_at' => now))
+      expect(private_spot.reload.attributes).to eq(spot_before)
+
+      open_as(friend, private_spot)
+      expect(recorded).to contain_exactly([owner.id, private_spot.id], [friend.id, private_spot.id])
+    end
+
+    it 'does not record again within 48 hours' do
+      open_as(owner, private_spot)
+      first_page = text(card)
+      open_as(owner, private_spot)
+      expect(text(card)).to eq(first_page)
+
+      travel_to(now + 48.hours)
+      open_as(owner, private_spot)
+
+      expect(seen_at(owner, private_spot)).to eq(now)
+    end
+
+    it 'records again after 48 hours' do
+      open_as(owner, private_spot)
+
+      travel_to(now + 48.hours + 1.second)
+      open_as(owner, private_spot)
+
+      expect(seen_at(owner, private_spot)).to eq(now + 48.hours + 1.second)
+    end
+
+    it 'records nothing with spot_light_times off' do
+      flag_off!
+      open_as(owner, private_spot)
+
+      expect(recorded).to be_empty
+    end
+
+    it 'records nothing without a card' do
+      spot = create(:spot, users: [owner], lat: 0, long: 181)
+      open_as(owner, spot)
+
+      expect(card).to be_nil
+      expect(recorded).to be_empty
+    end
+
+    it 'records nothing for a non-owner' do
+      create(:spot_share, spot: private_spot, user: friend)
+
+      [[friend, private_spot], [stranger, public_spot]].each do |viewer, spot|
+        open_as(viewer, spot)
+        expect(card).to be_present
+      end
+      expect(recorded).to be_empty
+    end
+
+    it 'records nothing on a refused bite report' do
+      sign_in owner
+      post spot_bite_reports_path(private_spot), params: { spot_report: { note: 'no bite chosen' } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(card).to be_present
+      expect(recorded).to be_empty
+    end
+  end
 end
