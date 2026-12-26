@@ -29,7 +29,8 @@ RSpec.describe 'Listing pages load a page, not the table', type: :request do
     before { Array.new(45) { |i| create(:spot, :public, users: [owner], name: format('Reef %02d', i)) } }
 
     it 'builds only the spots it shows' do
-      expect(built(Spot) { get discover_path }).to be <= 20
+      expect(built(Spot) { get discover_path }).to eq(20)
+      expect(response).to have_http_status(:ok)
     end
 
     it 'still reaches every spot, newest first, none twice' do

@@ -1447,6 +1447,7 @@ features:
       - spec/requests/blog_spec.rb
       - spec/blog/examples_spec.rb
       - spec/agent_loop/blog_teaches_spec.rb
+      - spec/agent_loop/blog_critic_spec.rb
       - spec/javascript/controllers/blog_view_controller.test.js
     skills: [frontend]
     notes: >-

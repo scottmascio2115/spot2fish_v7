@@ -6,6 +6,7 @@ summary: In my load test, six anglers asking the AI guide a question while Azure
 cover: /blog/tdd-everything-azure-load-testing/01-three-threads.jpg
 cover_alt: Diagram of three web threads all waiting on Azure, then with one kept free for everyone else
 position: 8
+tags: [tdd, testing, load-testing, azure]
 published: false
 ---
 
@@ -44,7 +45,7 @@ Run it, set your app's address for the other service to `http://localhost:4000`,
 
 The goals went in first, like last time. It's the same busy evening from Part 2, 10 pages a second, but six anglers each ask Skipper one question and Azure takes 25 seconds to answer. Everybody who isn't talking to Skipper should still get their page within 500 ms.
 
-They didn't. The slowest 5 in 100 pages took 39 seconds or more, and three never loaded. Those are people opening the feed or a spot, nowhere near the AI.
+They didn't. The slowest 5 in 100 pages took 39 seconds or more, and three never loaded. Those are people opening the feed or a spot, nowhere near the AI. On Heroku it would look different but no better, because its router gives up after 30 seconds and shows an error page.
 
 The app runs 3 threads, so it can work on 3 requests at once. Asking Skipper a question held one of them until Azure answered or 20 seconds went by, whichever came first. After three questions there were no threads left to serve a page, and the line kept growing.
 
@@ -84,8 +85,16 @@ RSpec.describe Slots do
     end
     expect(slots.hold { :azure }).to eq(:azure)
   end
+
+  it 'gives the slot back when the call fails' do
+    slots = Slots.new(1)
+    expect { slots.hold { raise 'Azure is down' } }.to raise_error('Azure is down')
+    expect(slots.hold { :azure }).to eq(:azure)
+  end
 end
 ```
+
+The `ensure` is what gives the slot back when a call fails. Change it so the slot only comes back after a call that worked, and the second test goes red. Without it, two failed calls would use up both slots and nobody could ask Skipper anything until the app restarted.
 
 And this is where the call goes, with your own code in place of `ask_azure`:
 
@@ -99,11 +108,11 @@ rescue Slots::Busy
 end
 ```
 
-Make it one smaller than the web threads in one process, since each process gets its own `AZURE`. If you call two slow services, count them together, or between them they can still take every thread. The `ensure` matters too. Without it, a call that raises an error never gives its slot back, and with two slots it only takes two of those before nobody gets in.
+Make it one smaller than the web threads in one process, since each process gets its own `AZURE`. If you call two slow services, count them together, or between them they can still take every thread.
 
 I could've lowered the 20 second timeout instead. That helps, but a long answer from an AI can take a while on a normal day, and three people asking at once would still have stopped the site for as long as the timeout is.
 
-I ran the same test again. This time 95 of 100 pages came back within 132 ms, and none failed. The two questions that got through still timed out after 20 seconds, because Azure was still slow, and those anglers saw a message asking them to try again. The difference is that nobody else had to wait with them. One thread is enough for everyone else because half the pages take about 55 ms, so it can get through 10 a second.
+I ran the same test again. This time 95 of 100 pages came back within 132 ms, and none failed. The two questions that got through still timed out after 20 seconds, because Azure was still slow, and those anglers saw a message asking them to try again. The difference is that nobody else had to wait with them. One free thread was enough for everyone else at 10 pages a second. At some higher number it won't be, and then I'd need more threads or a second dyno.
 
 ![Three threads before and after the fix](/blog/tdd-everything-azure-load-testing/01-three-threads.jpg)
 
@@ -111,7 +120,7 @@ Then I tried the other kind of bad day. Azure limits how much you can use per mi
 
 So, like the Heroku check, I hadn't seen it go red. I broke the code that handles the error and ran it again, and all six anglers got an error page instead of the message. The test caught it, and I put the code back.
 
-Photos are the other thing I keep on Azure, in Blob Storage. The tests for those run against Azurite, Microsoft's own copy of Blob Storage that you can run yourself. One of them tries to release the app with the wrong key and expects the release to be stopped. Real releases get checked too: `bin/rails storage:verify` uploads a file to the real storage and reads it back before the new version goes live.
+Photos are the other thing I keep on Azure. For those I didn't have to write a fake, because Microsoft makes one called Azurite that you can run yourself.
 
 ## Product lesson learned
 

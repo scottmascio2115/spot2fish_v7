@@ -1,15 +1,16 @@
 ---
 slug: tdd-everything-heroku-load-testing
-title: "TDD Everything Part 2: Load Testing Heroku for 5,000 Users I Don't Have Yet"
+title: "TDD Everything Part 2: Load Testing My Heroku App for 5,000 Users I Don't Have Yet"
 date: 2027-01-05
-summary: I wrote down what my Heroku setup has to look like and how fast the app has to be with 200 anglers online, then ran both as tests. The load test failed by a lot, and a bigger server wouldn't have fixed it.
+summary: I wrote down what my Heroku setup has to look like and how fast the app has to be, then checked the setup on Heroku and the speed on a test copy with 5,000 anglers in it. The speed test failed by a lot, and a bigger server wouldn't have fixed it.
 cover: /blog/tdd-everything-heroku-load-testing/01-before-after.jpg
 cover_alt: Chart of page times before and after the fix, against the 500 ms goal
 position: 7
+tags: [tdd, testing, load-testing, heroku]
 published: false
 ---
 
-[Part 1](/blog/tdd-everything-code-agents-blog-post) was about writing the test first for things in my repo: the code, the settings, the agents, even the post. The server was the first thing that isn't, so I tried the same steps on Heroku.
+[Part 1](/blog/tdd-everything-code-agents-blog-post) was about writing the test first for things in my repo: the code, the settings, the agents, even the post. The server was the first thing that isn't, so I tried the same steps on Heroku. Two things came out of it. I can't add a second server without running out of database connections, and with 5,000 anglers in the database, some pages took 3.4 seconds.
 
 ## Problem
 
@@ -31,6 +32,8 @@ The "95 of every 100" part is called the 95th percentile, or p95. An average hid
 
 `script/load_test.rb` fills an empty database with 5,000 anglers, 10,000 spots, 25,000 catches and 10,000 posts. Then it starts the app with the same command Heroku uses and opens pages at that rate for 40 seconds. It never touches the live site, and I left out any option to point it there.
 
+It also doesn't run on Heroku. It runs on a test machine with 4 cores, and a Basic dyno shares its CPU with other people's apps. So it can tell me if a change made the app faster, and it'll catch a page that loads the whole database. It can't tell me what my dyno would do with 200 people.
+
 Mine is long because it signs people in and mixes different pages. The core of it is small, and you can run this against your own app on your laptop:
 
 ```ruby
@@ -46,8 +49,8 @@ pages = Array.new(rate * seconds) do |i|
     due = start + (i.to_f / rate)
     sleep([due - Time.now, 0].max)
     ok = begin
-      Net::HTTP.get_response(url).is_a?(Net::HTTPSuccess)
-    rescue SystemCallError, Timeout::Error, EOFError
+      Net::HTTP.get_response(url, 'X-Forwarded-Proto' => 'https').is_a?(Net::HTTPSuccess)
+    rescue SystemCallError, SocketError, Timeout::Error, EOFError
       false # refused, hung up on or timed out
     end
     [((Time.now - due) * 1000).round, ok]
@@ -59,7 +62,7 @@ p95 = times[(times.size * 0.95).ceil - 1]
 puts "95 of 100 pages came back within #{p95} ms, #{pages.count { |_, ok| !ok }} failed"
 ```
 
-Give it a page that loads without signing in, because a redirect to the login page counts as failed here. Rails is also a lot slower in development mode, so run your app in production mode if you want numbers you can believe.
+Give it a page that loads without signing in, because a redirect to the login page counts as failed here. Rails is a lot slower in development mode, so for numbers you can believe, run `bin/rails assets:precompile` and start the server with `RAILS_ENV=production` and a `DATABASE_URL` that points at a test database. A lot of apps redirect to https in production, and the `X-Forwarded-Proto` header is there so yours doesn't.
 
 The line to notice is `due`. The clock starts when the page should've been asked for, even if the test is running behind. If the test waited for each page before asking for the next, a slow app would get fewer requests and look better than it is. Fill the database first, too. Mine would've passed with 50 spots in it.
 
@@ -99,7 +102,7 @@ RSpec.describe 'Discover', type: :request do
 end
 ```
 
-I check for exactly 20 because a page that failed to load would build none, and "at most 20" would've passed. It runs in a normal test suite, so I don't have to wait for a load test to find out somebody did it again. In the same load test, 95 of 100 pages now come back within 127 ms, and the app uses 251 MB.
+My own version of this test said "at most 20" until I wrote this post. A page that failed to load would build none, and none is at most 20, so it would've passed. Now it's exactly 20, plus a check that the page loaded. It runs in a normal test suite, so I don't have to wait for a load test to find out somebody did it again. In the same load test, 95 of 100 pages now come back within 127 ms, and the app uses 251 MB.
 
 ![Page times before and after, against the 500 ms goal](/blog/tdd-everything-heroku-load-testing/01-before-after.jpg)
 
@@ -117,7 +120,7 @@ I do know what to buy now, though. When one dyno isn't enough, I need a differen
 
 I'm glad I had the 500 ms in a file before I saw the result. After seeing 3.4 seconds it's tempting to decide that 4 would be fine.
 
-There's a gap in this one. The load test runs on a machine with 4 cores, and that isn't a dyno. It's good for comparing before and after, and it'll catch the next page that loads the whole database. It can't tell me what my dyno would do with 400 people. For that I'd need a second copy of the app on Heroku to test against, and I haven't paid for one yet.
+What I still don't know is how many people one dyno can handle. For that I'd need a second copy of the app on Heroku to test against, and I haven't paid for one yet.
 
 It runs every night now, and on any pull request that touches those pages.
 
