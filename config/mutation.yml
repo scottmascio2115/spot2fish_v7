@@ -162,8 +162,6 @@ subjects:
         reason: "The exception is interpolated into the log line, and an exception's to_s is its message."
       - mutant: "#guest_prompts_left: change number: 0 -> -1"
         reason: "Every reader treats anything below 1 alike: the wall check is `< 1` (and then sets 0), the banner and suggestions use `positive?`."
-      - mutant: "#handle_chat_completions: drop call: `e.message`: drop `.message`"
-        reason: "log_error interpolates its argument into strings, and an exception's to_s is its message."
 
   - name: Skipper Azure client
     file: lib/azure_service.rb
