@@ -19,6 +19,7 @@
 require 'yaml'
 require 'time'
 require_relative 'runtime_smoke/harness'
+require_relative 'load_test/local_database'
 require_relative 'load_test/traffic'
 require_relative 'load_test/azure_stand_in'
 require_relative 'load_test/stages'
@@ -26,8 +27,7 @@ require_relative 'load_test/stages'
 names = ARGV.empty? ? %w[evening azure_slow azure_throttled] : ARGV
 unknown = names - LoadTest::Stages::NAMES
 abort "Unknown stage(s): #{unknown.join(', ')}. Known: #{LoadTest::Stages::NAMES.join(', ')}" if unknown.any?
-local = %r{\A\w+://(?:[^@/]*@)?(?:localhost|127\.0\.0\.1)?(?::\d+)?/[^/?]*load_test[^/?]*(?:\?|\z)}
-unless ENV['DATABASE_URL'].to_s.match?(local)
+unless LoadTest::LocalDatabase.allowed?(ENV.fetch('DATABASE_URL', nil))
   abort 'DATABASE_URL must name a local database called *load_test* (it is emptied).'
 end
 
