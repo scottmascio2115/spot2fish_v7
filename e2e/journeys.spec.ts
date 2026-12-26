@@ -1688,6 +1688,10 @@ test.describe('angler journeys', () => {
     const tripForecast = admin.locator('#trip-forecast');
     await expect(tripForecast.getByRole('heading', { name: 'Trip forecast', exact: true })).toBeVisible();
     await expect(tripForecast).toContainText('Shown anglers who were active');
+    // S2F-221: the light and moon panel (counts only) shows whatever the spot_light_times flag stage.
+    const lightTimes = admin.locator('#light-times');
+    await expect(lightTimes.getByRole('heading', { name: 'Light and moon', exact: true })).toBeVisible();
+    await expect(lightTimes).toContainText('Shown anglers who logged');
     // S2F-101: the smart catch form panel (counts only) shows whatever the flag stage.
     const smartForm = admin.locator('#smart-catch-form');
     await expect(smartForm.getByRole('heading', { name: 'Smart catch form', exact: true })).toBeVisible();
