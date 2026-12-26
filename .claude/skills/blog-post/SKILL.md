@@ -26,7 +26,7 @@ Scott (2026-12-26): "I just give you a topic and you write the blog post and lin
 
 ## 4. Review
 
-6. Commit both drafts and the images on a branch `claude/blog-<date>`, with the post's row in `work/announcements/series.md`, and open a PR titled `Blog post <date>: <title>`.
+6. Commit both drafts and the images on a branch `claude/blog-<date>`, with the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` if it fits a learning path, and open a PR titled `Blog post <date>: <title>`.
 7. **Send Scott both** in one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images, and the PR link. Add one line on what a reader learns, and any critic finding that's still open. If he asks for changes, make them in both drafts where they apply, rerun the checks and send both again.
 
 ## 5. Publish, only on his yes

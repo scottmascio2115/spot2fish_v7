@@ -1,9 +1,124 @@
 // Public engineering blog (/blog, BlogController). Reading width, plain type,
 // screenshots that fit the column.
 
-.blog-sort {
-  margin: 0 auto 0.5rem;
+.blog-paths,
+.blog-find {
+  display: block;
+  margin: 0 auto 2.5rem;
   max-width: 44rem;
+
+  h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.5rem;
+  }
+}
+
+.blog-find .m3-public-search {
+  max-width: none;
+  margin: 1rem 0;
+
+  input {
+    min-width: 0;
+  }
+}
+
+.blog-paths__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+// The whole card is the link: the title's ::after covers it.
+.blog-path-card {
+  position: relative;
+  padding: 1rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container);
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--md-sys-color-primary);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  p {
+    margin: 0.5rem 0 0;
+  }
+}
+
+.blog-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-tag {
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--md-sys-color-primary);
+  }
+}
+
+nav.blog-tags .blog-tag {
+  min-height: 40px;
+}
+
+.blog-results {
+  margin: 1rem 0 0;
+}
+
+.blog-steps {
+  padding-left: 1.5rem;
+
+  li {
+    padding: 0.75rem 0;
+
+    &::marker {
+      color: var(--md-sys-color-primary);
+      font-size: 1.35rem;
+      font-weight: 500;
+    }
+  }
+}
+
+.blog-next {
+  margin-top: 2.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container);
+
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  p {
+    margin: 0.5rem 0 0;
+  }
 }
 
 .blog-list {
