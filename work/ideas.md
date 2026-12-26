@@ -1925,3 +1925,23 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: open "When?" in the angler's own time zone and store it with its zone, everywhere the form is used.
 - Value: high  ·  Effort: M
 - Risks: touches how every catch time is read and shown; old catches need no change. Decide before `offline_catch_queue` goes past admins.
+
+## I-217: A catch saved from the full "Log a Catch" page leaves an empty page
+- Kind: feature
+- Source: reviewer (S2F-203, PR 470)
+- Status: new
+- Problem: an angler who opens /catches/new directly, or taps "Log a Catch" before the page's scripts run, is left after saving on a page with only the title and "Back to catches" once the notice goes. The catch is logged but can look lost.
+- Evidence: seen while reproducing the "personal bests" journey failure, 2026-12-26; also on main.
+- Proposal: after a save from the full page, go to the logbook, where the new card is.
+- Value: medium  ·  Effort: S
+- Risks: keep the in-logbook form and the app's modal as they are.
+
+## I-218: Small slips around a fast second tap on the catch form
+- Kind: feature
+- Source: qa (S2F-203, PR 470)
+- Status: new
+- Problem: with signal, a second tap on Save between the answer and the new page can log two catches (1 in about 110 double taps, 1 in 92 with the flag off). And typing the next fish within half a second of "Saved on this phone" scrolls the field out of view; the text still arrives.
+- Evidence: QA round 2 of S2F-203, 2026-12-26. The double log is on main too.
+- Proposal: ignore a second submit until the answer has been shown, and skip the scroll when a field has the focus.
+- Value: low  ·  Effort: S
+- Risks: application.js is near its size limit.
