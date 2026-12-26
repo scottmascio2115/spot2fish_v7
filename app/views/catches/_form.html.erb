@@ -16,7 +16,9 @@
   <% this_form = '[data-controller~=offline-catch-form]' %>
   <% form_data = form_data.merge(controller: "#{form_data[:controller]} offline-catch-form",
                                  action: "#{form_data[:action]} turbo:submit-start->offline-catch-form#start " \
-                                         'turbo:submit-end->offline-catch-form#end pageshow@window->offline-catch-form#shown',
+                                         'turbo:submit-end->offline-catch-form#end pageshow@window->offline-catch-form#shown ' \
+                                         'submit->offline-catch-form#submit input->offline-catch-form#edit ' \
+                                         'change->offline-catch-form#edit',
                                  offline_catch_form_combobox_outlet: "#{this_form} .m3-combobox",
                                  offline_catch_form_catch_prefill_outlet: this_form) %>
 <% end %>
@@ -115,7 +117,10 @@
 
       <% if queue %>
         <p class="text-muted small mb-2">No signal? A catch without a photo, notes or conditions is saved on this phone and sent later. You need signal to open this page.</p>
-        <p class="mb-2" role="status" data-offline-catch-form-target="status"></p>
+        <p class="mb-2" role="status" data-offline-catch-form-target="status"
+           data-saved="Saved on this phone. It will be sent when you have signal."
+           data-not-saved="Not saved yet. Keep this page open and tap Save again when you have signal."
+           data-edited="Saved on this phone as it was when you tapped Save. What you changed since is still here: Save logs it as another catch."></p>
       <% end %>
       <div class="m3-form-actions">
         <%= f.md_submit 'Save catch', data: { file_preview_target: 'submit' } %>

@@ -436,7 +436,11 @@ features:
       after a failure so that a second tap on Save logs one catch. Only a lost
       request (Turbo's error, a cut-off answer, or 20 seconds without one when
       there is no photo) is kept on the phone or answered with "Not saved yet";
-      an answer from the server is shown as without the flag. "When?" has no zone
+      an answer from the server is shown as without the flag. What is queued is
+      what the lost request sent; anything the angler changed since stays in the
+      form and is said to be. Right after a catch is stored, Save on the emptied
+      form sends nothing until something is filled in. clear() also resets the
+      attributes, which Turbo's Back copies. "When?" has no zone
       and is UTC: compare it with timeOf (queue.js), never Date.parse. A form
       catch in the queue is the one with a share choice (fromForm): it goes to
       POST /catches as JSON with late=1, and bite mode's Undo last skips it.

@@ -82,8 +82,10 @@ export default class extends Controller {
     this.valueTarget.dispatchEvent(new Event("change", { bubbles: true }))
   }
 
+  // The attribute too, for the copy of the page that Turbo shows after Back.
   clear() {
     this.inputTarget.value = ""
+    this.inputTarget.setAttribute("value", "")
     this.filter() // offers every option again
     this.commit({ dataset: { value: "", label: "" } })
   }
