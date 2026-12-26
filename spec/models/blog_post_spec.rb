@@ -118,6 +118,16 @@ RSpec.describe BlogPost do
         .to eq('part-1' => ['links /blog/part-2, which is not a published post'], 'part-2' => [])
     end
 
+    it 'wants a post since 2026-12-26 to give the reader steps or an example to try' do
+      write('old.md', meta('old', '2026-12-25'), body)
+      write('new.md', meta('new', '2026-12-26'), body)
+      write('steps.md', meta('steps', '2026-12-26'), "#{body}\n\n1. Pick a line.\n2. Break it.")
+      write('code.md', meta('code', '2026-12-26'), "#{body}\n\n```ruby\nputs 1\n```")
+
+      expect(described_class.all(dir).to_h { |post| [post.slug, post.problems] }.reject { |_, list| list.empty? })
+        .to eq('new' => ['gives the reader nothing to try: add numbered steps or a code example'])
+    end
+
     it 'finds no problems in a complete post without images' do
       write('a.md', meta('fine', '2026-12-01'), body)
       expect(described_class.all(dir).sole.problems).to eq([])

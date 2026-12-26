@@ -49,6 +49,13 @@ RSpec.describe 'Listing pages load a page, not the table', type: :request do
       expect(response.body).not_to include(next_page.call(2))
     end
 
+    it 'answers a page number far past the end with an empty page' do
+      get discover_path(page: '9' * 20), as: :turbo_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('Reef')
+    end
+
     it 'does not count whole tables to page' do
       counts = []
       whole_table = /\ASELECT COUNT\(\*\) FROM "(posts|spots)"/
