@@ -188,6 +188,91 @@ RSpec.describe 'Offline catch queue', type: :request do
     end
   end
 
+  # S2F-203: what offline_catch_form_controller.js needs of the catch form.
+  describe 'the catch form' do
+    let(:hint) do
+      'No signal? A catch without a photo, notes or conditions is saved on this phone and sent later. ' \
+        'You need signal to open this page.'
+    end
+
+    def form = page.at_css('form.m3-form--catch')
+
+    def names = %w[client_uuid catch[fish_id] catch[spot_id] catch[bait_used] catch[length] catch[weight]
+                   catch[caught_at] catch[weather_conditions] catch[notes] catch[photo] catch[public]]
+
+    # The form without anything this card put in it.
+    def without_queue(form)
+      form.css('[data-offline-catch-form-target]').each(&:remove)
+      form.css('p').select { |line| line.text.squish == hint }.each(&:remove)
+      form.attributes.each_value { |attribute| attribute.remove if attribute.name.start_with?('data-offline') }
+      %w[data-controller data-action].each { |name| form[name] = form[name].split.grep_v(/offline-catch-form/).join(' ') }
+      form.to_html.gsub(/\s+/, ' ').gsub('> <', '><').gsub(/name="authenticity_token" value="[^"]*"/, '')
+    end
+
+    before { sign_in user }
+
+    it 'has every part the controller uses, on the web and in the iOS app' do
+      create(:catch, user:, spot:, fish: bass, bait_used: 'Senko', caught_at: 1.hour.ago)
+      [{}, native].each do |headers|
+        get(new_catch_path, headers:)
+
+        expect(form['data-controller'].split).to eq(%w[file-preview catch-prefill offline-catch-form])
+        expect(form['data-action'].split.grep(/offline-catch-form/))
+          .to eq(%w[turbo:submit-start->offline-catch-form#start turbo:submit-end->offline-catch-form#end
+                    pageshow@window->offline-catch-form#shown])
+        expect(form.css('[name]').pluck('name')).to include(*names, 'prefill[spot_id]', 'prefill[bait]')
+        expect(form.at_css('[name=client_uuid]').to_h)
+          .to include('type' => 'hidden', 'data-offline-catch-form-target' => 'uuid', 'autocomplete' => 'off')
+        expect(form.at_css('[name=client_uuid]')['value']).to be_blank
+        expect(page.css(form['data-offline-catch-form-combobox-outlet']).pluck('data-controller')).to eq(['combobox'])
+        expect(page.css(form['data-offline-catch-form-catch-prefill-outlet'])).to eq([form])
+        expect(form.at_css(%([data-value="#{bass.id}"]))['data-label']).to eq('Largemouth Bass')
+      end
+    end
+
+    it 'says what waits on the phone, with room for the answer next to Save' do
+      get new_catch_path
+
+      expect(form.text.squish).to include(hint)
+      expect(form.css('[role=status]').pluck('data-offline-catch-form-target')).to eq(['status'])
+      expect(form.at_css('[role=status]').text).to eq('')
+    end
+
+    it 'keeps the queue when the server shows the form again' do
+      post catches_path, params: { client_uuid: uuid, catch: { spot_id: spot.id, caught_at: start.iso8601 } }, headers: turbo
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(form['data-controller']).to include('offline-catch-form')
+      # A new one is made by the phone: that catch was not saved.
+      expect(response.body).not_to include(uuid)
+    end
+
+    it "flag off renders today's catch form" do
+      create(:catch, user:, spot:, fish: bass, bait_used: 'Senko', caught_at: 1.hour.ago)
+      get new_catch_path
+      flag_on = without_queue(form)
+      flag_off!
+      get new_catch_path
+
+      expect(response.body).not_to include('offline-catch-form', 'client_uuid', 'No signal?')
+      expect(form['data-action'])
+        .to eq('turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd')
+      expect(form.css('[role=status]')).to be_empty
+      expect(without_queue(form)).to eq(flag_on)
+    end
+
+    it 'the edit form never queues' do
+      mine = create(:catch, user:, spot:, fish: bass)
+      get edit_catch_path(mine)
+      expect(form['data-controller']).to eq('file-preview')
+      expect(response.body).not_to include('offline-catch-form', 'client_uuid', 'No signal?')
+
+      patch catch_path(mine), params: { catch: { fish_id: '' } }, headers: turbo
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(form['data-controller']).to eq('file-preview')
+    end
+  end
+
   # S2F-202: what offline_waiting_controller.js fills, the same whatever the
   # flag's stage. spec/javascript/offline_queue/support.js holds a copy.
   describe "the logbook's card for waiting catches" do
@@ -330,6 +415,30 @@ RSpec.describe 'Offline catch queue', type: :request do
       delete bite_last_catches_path, params: sent.slice(:client_uuid, :angler_id, :spot_id, :since), as: :json
       expect(page).to include('client_uuid' => uuid, 'result' => 'removed')
       expect(user.catches.count).to eq(0)
+    end
+
+    # "When?" as typed, without seconds or a zone, is read as UTC.
+    it 'a late form catch is saved as it was filled in, once, with the flag off too' do
+      flag_off!
+      late = { client_uuid: uuid, angler_id: user.id.to_s, late: 1,
+               catch: { fish_id: bass.id.to_s, spot_id: spot.id.to_s, bait_used: 'Senko', length: '18', weight: '',
+                        caught_at: '2026-05-31T22:15', public: true } }
+      2.times { post catches_path, params: late, as: :json }
+
+      expect(page).to eq('client_uuid' => uuid, 'result' => 'already_saved')
+      expect(user.catches.sole).to have_attributes(
+        fish: bass, spot:, bait_used: 'Senko', length: 18.0, weight: nil, public: true, sent_late: true,
+        caught_at: Time.utc(2026, 5, 31, 22, 15), logged_via: nil, notes: nil, weather_conditions: nil
+      )
+    end
+
+    it 'a late form catch without a spot or a share choice is private and has none' do
+      post catches_path, params: { client_uuid: uuid, angler_id: user.id.to_s, late: 1,
+                                   catch: { fish_id: bass.id.to_s, spot_id: '', bait_used: '', length: '', weight: '',
+                                            caught_at: '2026-06-01T06:04', public: false } }, as: :json
+
+      expect(page).to include('result' => 'saved')
+      expect(user.catches.sole).to have_attributes(spot: nil, public: false, caught_at: start)
     end
 
     it 'the answer brings the tally of the new layout' do

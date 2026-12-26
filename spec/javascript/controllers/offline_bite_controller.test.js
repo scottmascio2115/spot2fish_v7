@@ -3,7 +3,7 @@ import OfflineBiteController from "../../../app/javascript/controllers/offline_b
 import { currentQueue, newItem } from "../../../app/javascript/offline_queue/queue.js"
 import { Sender, sender } from "../../../app/javascript/offline_queue/sender.js"
 import { mount, teardown } from "../test_helper.js"
-import { ANGLER, KEY, fakeServer, inAnotherTab, noSignal, online, reply, signedIn } from "../offline_queue/support.js"
+import { ANGLER, KEY, fakeServer, formCatch, inAnotherTab, noSignal, online, reply, signedIn } from "../offline_queue/support.js"
 
 const START = new Date("2026-06-01T06:00:00.000Z")
 const HINT = "Keep this page open."
@@ -525,6 +525,34 @@ describe("offline_bite_controller", () => {
       expect(passedOn).toEqual([])
       tap()
       expect(waiting()).toHaveLength(1)
+    })
+
+    // S2F-203. The server's undo by UUID only removes bite-mode catches.
+    it("skips a form catch, waiting or saved, on a phone in Los Angeles too", async () => {
+      const zone = process.env.TZ
+      process.env.TZ = "America/Los_Angeles"
+      try {
+        expect(new Date().getTimezoneOffset()).not.toBe(0)
+        const kept = formCatch()
+        currentQueue().add(kept)
+        online(false)
+        await open(0)
+        expect(status()).toBe(waitingFor(1)) // it waits, whatever its time
+        expect(undoButton().disabled).toBe(true)
+
+        tap()
+        await undo()
+        expect(waiting()).toEqual([kept])
+        expect(undoButton().disabled).toBe(true)
+
+        online(true)
+        await sender.wake()
+        expect(server.logbook.has(kept.uuid)).toBe(true)
+        expect(undoButton().disabled).toBe(true)
+      } finally {
+        if (zone === undefined) delete process.env.TZ
+        else process.env.TZ = zone
+      }
     })
 
     it("takes back a sent but unconfirmed fish on the server", async () => {

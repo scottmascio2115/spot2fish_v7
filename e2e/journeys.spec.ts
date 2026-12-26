@@ -4351,3 +4351,282 @@ test.describe('bite mode offline (S2F-201)', () => {
     }
   });
 });
+
+// S2F-203 (flag offline_catch_queue): the normal catch form without signal.
+test.describe('catch form offline (S2F-203)', () => {
+  const SAVED = 'Saved on this phone. It will be sent when you have signal.';
+  const NOT_SAVED = 'Not saved yet. Keep this page open and tap Save again when you have signal.';
+  const HINT = 'No signal? A catch without a photo, notes or conditions is saved on this phone and sent later. You need signal to open this page.';
+  const form = (page: Page) => page.locator('form.m3-form--catch');
+  const status = (page: Page) => form(page).getByRole('status');
+  const save = (page: Page) => form(page).locator('md-filled-button[type="submit"]');
+  const share = (page: Page) => form(page).locator('md-checkbox[name="catch[public]"]');
+  const species = (page: Page) => form(page).locator('.m3-combobox');
+  const spotSelect = (page: Page) => form(page).locator('md-outlined-select[name="catch[spot_id]"]');
+  const value = (page: Page, name: string) => form(page).locator(`[name="catch[${name}]"]`).last()
+    .evaluate((field) => (field as HTMLInputElement).value);
+  const uuid = (page: Page) => form(page).locator('[name="client_uuid"]').inputValue();
+  const stored = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('s2f:catch-queue:')).length);
+
+  async function atTheWater(browser: Browser, testInfo: TestInfo, options: { timezoneId?: string; userAgent?: string } = {}) {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const spotName = `No Bars Point ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const page = await signedInPage(browser, anglers.angler, options);
+    return { page, name: (fish as { name: string }).name, spotName, spotId: spot.id };
+  }
+
+  async function fill(page: Page, name: string, values: Record<string, string> = {}): Promise<void> {
+    const box = species(page).locator('md-outlined-text-field');
+    await box.click();
+    await box.pressSequentially(name);
+    await species(page).locator('[role="option"]').filter({ hasText: name }).click();
+    if (Object.keys(values).length === 0) return;
+    if (!(await form(page).locator('details').evaluate((details) => (details as HTMLDetailsElement).open))) {
+      await form(page).locator('summary').click();
+    }
+    for (const [field, text] of Object.entries(values)) await typeInto(page, `#catch_${field}`, text);
+  }
+
+  const cards = (page: Page, name: string) => page.locator('turbo-frame[id^="catch_"]').filter({ hasText: name });
+
+  async function logged(page: Page, name: string, count: number): Promise<void> {
+    await page.goto('/catches');
+    await expect(cards(page, name)).toHaveCount(count);
+  }
+
+  // The server gets every save; none of its answers reaches the phone.
+  async function loseReplies(page: Page): Promise<{ reached: () => number; release: () => Promise<void> }> {
+    let count = 0;
+    await page.context().route('**/catches', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      if ((await route.fetch()).ok()) count += 1;
+      return route.abort('connectionreset');
+    });
+    return { reached: () => count, release: () => page.context().unroute('**/catches') };
+  }
+
+  test('catch form offline: a simple catch waits and is logged once', async ({ browser }, testInfo) => {
+    const { page, name, spotName, spotId } = await atTheWater(browser, testInfo, { timezoneId: 'America/Los_Angeles' });
+    await page.goto('/catches/new');
+    expect(await page.evaluate(() => new Date().getTimezoneOffset())).not.toBe(0);
+    await expect(form(page)).toContainText(HINT);
+    await expect(status(page)).toHaveText('');
+    const opened = await value(page, 'caught_at');
+    expect(Math.abs(Date.parse(`${opened}Z`) - Date.now())).toBeLessThan(3 * 60_000);
+
+    await page.context().setOffline(true);
+    await fill(page, name, { weight: '3.5', length: '18', bait_used: 'Wacky Senko' });
+    await chooseOption(spotSelect(page), spotSelect(page).locator('md-select-option').filter({ hasText: spotName }));
+    await share(page).click();
+    await submitForm(page, save(page));
+    await expect(status(page)).toHaveText(SAVED);
+    expect(await stored(page)).toBe(1);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(spotName);
+
+    // Cleared, ready for the next fish, and Save works.
+    for (const field of ['fish_id', 'weight', 'length', 'bait_used']) expect(await value(page, field)).toBe('');
+    await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', '');
+    await expect(share(page)).toHaveJSProperty('checked', false);
+    await expect(save(page)).toBeEnabled();
+    await expect(save(page)).toHaveText('Save catch');
+    await expect(page.locator('#spinner')).toBeHidden();
+    await expect(status(page)).toBeInViewport();
+    await expectFitsScreen(page);
+    expect((await new AxeBuilder({ page }).include('form.m3-form--catch [role="status"]').analyze()).violations).toEqual([]);
+
+    await page.context().setOffline(false);
+    await expect.poll(() => stored(page)).toBe(0);
+    await logged(page, name, 1);
+    await expect(cards(page, name)).toContainText('3.5 lb · 18.0 in');
+    await page.goto(`/catches/${((await cards(page, name).getAttribute('id')) as string).replace('catch_', '')}/edit`);
+    expect(await value(page, 'caught_at')).toBe(opened);
+    expect(await value(page, 'bait_used')).toBe('Wacky Senko');
+    expect(await value(page, 'spot_id')).toBe(String(spotId));
+    await expect(share(page)).toHaveJSProperty('checked', true);
+  });
+
+  test("catch form offline: a photo or notes keeps the form open and says it isn't saved", async ({ browser }, testInfo) => {
+    const { page, name } = await atTheWater(browser, testInfo);
+    await page.goto('/catches/new');
+    await page.context().setOffline(true);
+    await fill(page, name, { weight: '4.5', notes: 'Under the dock' });
+    await submitForm(page, save(page));
+    await expect(status(page)).toHaveText(NOT_SAVED);
+
+    await form(page).locator('#catch_photo').setInputFiles({ name: 'catch.png', mimeType: 'image/png', buffer: pngFixture(`form ${runId(testInfo)}`) });
+    await typeInto(page, '#catch_notes', '', { clear: true });
+    await submitForm(page, save(page));
+    await expect(status(page)).toHaveText(NOT_SAVED);
+    await typeInto(page, '#catch_notes', 'Under the dock');
+    expect(await stored(page)).toBe(0);
+    expect(await value(page, 'weight')).toBe('4.5');
+    await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', name);
+    await expect(form(page).locator('.m3-photo-feedback')).toBeVisible();
+    await expect(save(page)).toBeEnabled();
+    await expectFitsScreen(page);
+
+    await page.context().setOffline(false);
+    await submitForm(page, save(page));
+    await expectFlash(page, 'Catch was successfully logged.');
+    await logged(page, name, 1);
+    await expect(cards(page, name)).toContainText('Under the dock');
+    await expect(cards(page, name).locator('img').first()).toBeVisible();
+    expect(await stored(page)).toBe(0);
+  });
+
+  test('catch form offline: a lost reply still logs one catch', async ({ browser }, testInfo) => {
+    const { page, name } = await atTheWater(browser, testInfo);
+    await page.goto('/catches/new');
+    const lost = await loseReplies(page);
+
+    // The phone sends this one again by itself, from any page.
+    await fill(page, name, { weight: '2.5' });
+    await submitForm(page, save(page));
+    await expect(status(page)).toHaveText(SAVED);
+    expect(lost.reached()).toBeGreaterThan(0);
+    expect(await stored(page)).toBe(1);
+
+    // This one the angler has to save again.
+    await fill(page, name, { weight: '4.5', notes: 'Under the dock' });
+    const named = await uuid(page);
+    await submitForm(page, save(page));
+    await expect(status(page)).toHaveText(NOT_SAVED);
+    expect(await uuid(page)).toBe(named);
+    await lost.release();
+    await submitForm(page, save(page));
+    await expectFlash(page, 'This catch was already saved. Open it to make changes.');
+
+    await page.goto('/spots');
+    await expect.poll(() => stored(page)).toBe(0);
+    await logged(page, name, 2);
+    await expect(cards(page, name).filter({ hasText: '2.5 lb' })).toHaveCount(1);
+    await expect(cards(page, name).filter({ hasText: '4.5 lb' })).toHaveCount(1);
+  });
+
+  // S2F-205's notice, from the first page that sends a uuid.
+  test('catch form offline: a catch deleted since is not logged again, and the empty logbook says so', async ({ browser }, testInfo) => {
+    const { page, name } = await atTheWater(browser, testInfo);
+    await page.goto('/catches');
+    await page.getByRole('link', { name: /log your first catch/i }).click();
+    const lost = await loseReplies(page);
+    await fill(page, name, { notes: 'Under the dock' });
+    await submitForm(page, save(page));
+    await expect(status(page)).toHaveText(NOT_SAVED);
+    await lost.release();
+
+    const tab = await page.context().newPage();
+    await logged(tab, name, 1);
+    await tab.goto(`/catches/${((await cards(tab, name).getAttribute('id')) as string).replace('catch_', '')}/edit`);
+    await answerDeleteConfirm(tab, tab.getByRole('link', { name: /delete catch/i }), 'accept');
+    await expectFlash(tab, 'Catch was successfully deleted.');
+
+    await submitForm(page, save(page));
+    await expectFlash(page, 'This catch was deleted, so it was not logged again. To log it, start a new catch.');
+    await expect(form(page)).toHaveCount(0);
+    await expect(page.getByText('No catches logged yet')).toBeVisible();
+    await logged(page, name, 0);
+  });
+
+  test('catch form offline: the next fish is a new catch, also after Back', async ({ browser }, testInfo) => {
+    // The iOS app's pages: there the form is a page of its own, which Back shows
+    // again as it was filled in.
+    const { page, name } = await atTheWater(browser, testInfo, { userAgent: NATIVE_USER_AGENT });
+    await page.goto('/catches');
+    await page.getByRole('link', { name: /log your first catch/i }).click();
+    await expect(page).toHaveURL(/\/catches\/new$/);
+    await fill(page, name, { weight: '2.5' });
+    const first = await uuid(page);
+    await submitForm(page, save(page));
+    await expect(page).not.toHaveURL(/\/catches\/new$/);
+
+    await page.goBack();
+    await expect(form(page)).toBeVisible();
+    await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', name);
+    const second = await uuid(page);
+    expect(second).not.toBe(first);
+    await typeInto(page, '#catch_weight', '2.5', { clear: true });
+    await submitForm(page, save(page));
+    await expect(page).not.toHaveURL(/\/catches\/new$/);
+    await logged(page, name, 2);
+
+    // Two the same without signal, one after the other.
+    await page.goto('/catches/new');
+    await page.context().setOffline(true);
+    for (const count of [1, 2]) {
+      await fill(page, name, { weight: '2.5' });
+      await submitForm(page, save(page));
+      await expect(status(page)).toHaveText(SAVED);
+      expect(await stored(page)).toBe(count);
+    }
+    await page.context().setOffline(false);
+    await expect.poll(() => stored(page)).toBe(0);
+    await logged(page, name, 4);
+  });
+
+  test('catch form offline: Save stops waiting after 20 seconds, but not for a photo', async ({ browser }, testInfo) => {
+    const { page, name } = await atTheWater(browser, testInfo);
+    await page.clock.install();
+    await page.goto('/catches/new');
+    // No answer until `answer` is called.
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    await page.context().route('**/catches', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await answered;
+      return route.continue().catch(() => undefined);
+    });
+
+    await fill(page, name, { weight: '2.5' });
+    await submitForm(page, save(page));
+    await page.clock.fastForward(19_000);
+    await expect(save(page)).toHaveAttribute('disabled');
+    await expect(status(page)).toHaveText('');
+    await page.clock.fastForward(1_500);
+    await expect(status(page)).toHaveText(SAVED);
+    await expect(save(page)).not.toHaveAttribute('disabled');
+
+    await fill(page, name, { weight: '4.5' });
+    await form(page).locator('#catch_photo').setInputFiles({ name: 'catch.png', mimeType: 'image/png', buffer: pngFixture(`slow ${runId(testInfo)}`) });
+    await submitForm(page, save(page));
+    await page.clock.fastForward(120_000);
+    await expect(save(page)).toHaveAttribute('disabled');
+    await expect(status(page)).toHaveText('');
+    answer();
+    await expectFlash(page, 'Catch was successfully logged.');
+    await page.context().unroute('**/catches');
+    await page.goto('/spots');
+    await expect.poll(() => stored(page)).toBe(0);
+    await logged(page, name, 2);
+  });
+
+  test('catch form offline: the edit form never queues, and a waiting catch is sent from another page', async ({ browser }, testInfo) => {
+    const { page, name, spotId } = await atTheWater(browser, testInfo);
+    await page.goto('/catches/new');
+    await page.context().route('**/catches', (route) => (route.request().method() === 'POST'
+      ? route.abort('connectionreset') : route.fallback()));
+    await fill(page, name, { weight: '2.5' });
+    await submitForm(page, save(page));
+    await expect(status(page)).toHaveText(SAVED);
+    await page.goto('/catches');
+    await expect(page.locator('[data-controller~="offline-waiting"]')).toContainText('1 catch waiting');
+    await expect(page.locator('[data-controller~="offline-waiting"]').getByRole('listitem')).toContainText(name);
+    await page.context().unroute('**/catches');
+
+    await page.goto(`/spots/${spotId}`);
+    await expect.poll(() => stored(page)).toBe(0);
+    await logged(page, name, 1);
+
+    await page.goto(`/catches/${((await cards(page, name).getAttribute('id')) as string).replace('catch_', '')}/edit`);
+    await expect(form(page)).not.toContainText('No signal?');
+    await typeInto(page, '#catch_weight', '9.5', { clear: true });
+    await page.context().setOffline(true);
+    await submitForm(page, save(page));
+    await expect(save(page)).not.toHaveAttribute('disabled');
+    await expect(status(page)).toHaveCount(0);
+    expect(await stored(page)).toBe(0);
+    expect(await value(page, 'weight')).toBe('9.5');
+  });
+});
