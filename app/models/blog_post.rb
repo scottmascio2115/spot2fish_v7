@@ -13,7 +13,9 @@ require 'yaml'
 #   ## Product lesson learned
 #   ## Technical lesson learned
 # spec/models/blog_post_spec.rb fails on a post that is missing one, links an
-# image that isn't in public/blog/<slug>/, or has incomplete front matter.
+# image that isn't in public/blog/<slug>/, or has incomplete front matter. A
+# published post also can't name a file or command the repository doesn't have,
+# or link a post that isn't published: if a post says we do it, we do it.
 #
 # /blog lists the most recent post first (Scott, 2026-12-21). Posts with the
 # same date go by the `position` front matter, the later one in the series
@@ -23,6 +25,12 @@ class BlogPost
   DIR = Rails.root.join('content/blog')
   SECTIONS = ['Problem', 'Solution', 'Product lesson learned', 'Technical lesson learned'].freeze
   FRONT_MATTER = /\A---\s*\n(.*?)\n---\s*\n(.*)\z/m
+  # A path in backticks, as in `bin/voice-check draft.md` (globs are left alone).
+  NAMED_FILE = %r{`((?:app|bin|config|db|docs|e2e|lib|script|spec|work)/[\w./-]+)(?: [^`]*)?`}
+  # Scott, 2026-12-26: a post teaches people, it doesn't only show off what was
+  # done. From that day on it has numbered steps or a code example to try.
+  TEACHES_SINCE = Date.new(2026, 12, 26)
+  SOMETHING_TO_TRY = /^(?:1\. |```)/
   SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
 
   # Orders /blog offers (?sort=); anything else is DEFAULT_SORT.
@@ -90,16 +98,34 @@ class BlogPost
   end
 
   # What is wrong with the post, if anything (checked by its spec, not at render).
-  def problems
+  def problems = text_problems + nothing_to_try + image_problems + (published? ? missing_files + dead_links : [])
+
+  private
+
+  def text_problems
     out = []
     out << 'slug must be lowercase words joined by dashes' unless SLUG.match?(slug)
     out << 'title is missing' if title.blank?
     out << 'summary is missing' if summary.blank?
     out << "sections must be exactly: #{SECTIONS.join(', ')}" unless headings == SECTIONS
-    out + image_problems
+    out
   end
 
-  private
+  def nothing_to_try
+    return [] if date < TEACHES_SINCE || body.match?(SOMETHING_TO_TRY)
+
+    ['gives the reader nothing to try: add numbered steps or a code example']
+  end
+
+  def missing_files
+    body.scan(NAMED_FILE).flatten.uniq.reject { |file| Rails.root.join(file).exist? }
+        .map { |file| "names #{file}, which is not in the repository" }
+  end
+
+  def dead_links
+    (body.scan(%r{\]\(/blog/([a-z0-9-]+)\)}).flatten.uniq - self.class.published(File.dirname(path)).map(&:slug))
+      .map { |slug| "links /blog/#{slug}, which is not a published post" }
+  end
 
   def image_problems
     image_paths.flat_map do |image|

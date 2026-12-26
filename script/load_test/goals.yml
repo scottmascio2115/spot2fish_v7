@@ -1,0 +1,40 @@
+# What the load test has to prove (script/load_test.rb). Written before the
+# first run, from the goal in work/strategy.md: 5,000 active anglers and
+# 10,000 spots. Change a number here only with a reason in the pull request.
+
+world:                 # rows seeded before the run
+  anglers: 5000
+  spots: 10000
+  catches: 25000
+  posts: 10000
+
+# The busiest evening we plan for: 4 in 100 active anglers online at the same
+# time (200), each opening a page every 20 seconds, is 10 pages a second.
+evening:
+  pages_per_second: 10
+  seconds: 40
+  p95_ms: 500          # 95 of 100 pages answer within this
+  errors: 0            # pages that fail or time out
+  memory_mb: 512       # what a Basic or Standard-1X dyno has
+
+# Capacity: the rate goes up a step at a time until a step misses p95_ms.
+capacity:
+  steps: [10, 15, 20, 25, 30, 40]
+  seconds: 15
+
+# The same evening while Azure misbehaves. A stand-in on this machine plays
+# Azure OpenAI, so no run ever reaches (or pays for) the real one.
+azure_slow:            # Azure takes longer than the app's own 20 second timeout
+  pages_per_second: 10
+  seconds: 40
+  askers: 6            # anglers who each ask Skipper one question
+  answer_seconds: 25
+  p95_ms: 500          # for every page that isn't Skipper
+  errors: 0
+
+azure_throttled:       # Azure says 429, too many requests, to everything
+  pages_per_second: 10
+  seconds: 20
+  askers: 6
+  p95_ms: 500
+  errors: 0

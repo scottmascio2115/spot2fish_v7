@@ -332,11 +332,11 @@ variables:
     when_unset: Production logs at the built-in level set in config/environments/production.rb.
 
   - name: RAILS_MAX_THREADS
-    read_in: [config/database.yml, config/puma.rb]
+    read_in: [config/database.yml, config/puma.rb, lib/skipper_slots.rb]
     kind: boot
     required_in_production: false
     secret: false
-    purpose: Puma threads per process; also counted into the database connection pool.
+    purpose: Puma threads per process; also counted into the database connection pool, and one fewer is how many Skipper questions may wait on Azure at once.
     when_unset: Puma runs its configured number of threads.
 
   - name: REDIS_URL

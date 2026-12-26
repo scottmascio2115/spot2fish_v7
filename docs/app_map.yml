@@ -689,18 +689,25 @@ features:
     routes: [/discover, /profiles]
     code:
       - app/controllers/discover_controller.rb
+      - app/services/angler_candidates.rb
+      - app/services/angler_directory.rb
       - app/services/angler_ranker.rb
       - app/services/angler_search.rb
       - app/services/angler_stats.rb
+      - app/services/discover_items.rb
       - app/views/discover/**
     specs:
+      - spec/requests/listing_page_size_spec.rb
       - spec/requests/discover_spec.rb
       - spec/services/angler_ranker_spec.rb
       - spec/services/angler_stats_spec.rb
       - spec/services/angler_search_spec.rb
       - spec/system/anglers_directory_spec.rb
     skills: [feed]
-    notes: Suggestion order comes from RankingSeed (from current_sign_in_at).
+    notes: >-
+      Suggestion order comes from RankingSeed (from current_sign_in_at). Neither
+      page may build records it doesn't show: ranking sees the 500 most recently
+      active anglers (AnglerCandidates), and the directory lists the rest after them.
 
   - id: posts
     name: Posts, likes and recasts
@@ -867,6 +874,7 @@ features:
       - app/javascript/controllers/suggestion_controller.js
       - lib/azure_service.rb
       - lib/azure_healthcheck.rb
+      - lib/skipper_slots.rb
       - lib/tasks/azure.rake
       - lib/tasks/send_email.rake
       - lib/tasks/throttle_logs.rake
@@ -884,6 +892,8 @@ features:
       - spec/requests/landing_and_chat_query_count_spec.rb
       - spec/lib/azure_service_spec.rb
       - spec/lib/azure_healthcheck_spec.rb
+      - spec/lib/skipper_slots_spec.rb
+      - spec/requests/skipper_slots_spec.rb
       - spec/tasks/send_email_spec.rb
       - spec/system/ai_chat_spec.rb
       - spec/javascript/controllers/suggestion_controller.test.js
@@ -891,6 +901,8 @@ features:
     notes: >-
       Preserve the prompt caps (constants in AiController) and Azure spend caps
       (docs/azure_cost_controls.md). Raising AI spend is a hard stop for the loop.
+      Every call goes through SkipperSlots, which keeps one web thread free while
+      Azure is slow (script/load_test.rb azure_slow proves it).
       Evals: work/evals/skipper/.
 
   - id: moderation
@@ -1439,6 +1451,10 @@ features:
       - spec/models/blog_post_spec.rb
       - spec/models/blog_page_view_spec.rb
       - spec/requests/blog_spec.rb
+      - spec/blog/examples_spec.rb
+      - spec/agent_loop/blog_teaches_spec.rb
+      - spec/agent_loop/blog_critic_spec.rb
+      - spec/agent_loop/blog_topic_spec.rb
       - spec/javascript/controllers/blog_view_controller.test.js
     skills: [frontend]
     notes: >-
@@ -1660,7 +1676,7 @@ features:
     summary: >-
       Base classes, Solid Queue in Puma, Redis cache and Cable, Active Storage on
       Azure, Sentry, security headers, smoke-test account, DB integrity, runtime
-      smoke, and the agent-loop gate scripts.
+      smoke, load test, Heroku setup check, and the agent-loop gate scripts.
     routes: [/up, /up/revision, /smoke_test/signups, /admin/sentry_test, /sentry_test]
     code:
       - app/controllers/application_controller.rb

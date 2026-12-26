@@ -5,14 +5,14 @@
 class ProfilesController < ApplicationController
   include RankingSeed
 
-  # Anglers directory: rank every other angler as a "who's who" browse
+  # Anglers directory: rank the most recently active anglers (AnglerDirectory) as a "who's who" browse
   # (popularity- and profile-richness-led), so ghost accounts sink to the bottom.
   # With a `q`, switch to a fuzzy name search ordered best-match first instead.
   before_action :page_unless_paging, only: :index
 
   def index
     @query = params[:q].to_s.strip
-    @users = Kaminari.paginate_array(ordered_anglers).page(params[:page]).per(30)
+    @users = @query.present? ? search_results : directory
     @angler_stats = directory_stats(@users)
   end
 
@@ -89,14 +89,15 @@ class ProfilesController < ApplicationController
     Kaminari.paginate_array(items).page(params[:page]).per(20)
   end
 
-  # Every other real angler, ordered for the directory: a fuzzy name search
-  # (best-match first) when `q` is present, otherwise the "who's who" ranking.
-  def ordered_anglers
-    exclude = current_user.blocked_either_way_ids + [current_user.id]
-    candidates = User.real.where.not(id: exclude).with_attached_avatar.to_a
-    return AnglerSearch.call(candidates, @query) if @query.present?
+  # Every other real angler, minus either side of a block.
+  def directory_anglers = User.real.where.not(id: current_user.blocked_either_way_ids + [current_user.id])
 
-    AnglerRanker.rank(candidates, viewer: current_user, seed: ranking_seed, profile: :directory)
+  def directory = AnglerDirectory.new(directory_anglers, viewer: current_user, seed: ranking_seed).page(params[:page])
+
+  # A fuzzy name search, best match first.
+  def search_results
+    found = AnglerSearch.call(directory_anglers.with_attached_avatar.to_a, @query)
+    Kaminari.paginate_array(found).page(params[:page]).per(AnglerDirectory::PER_PAGE)
   end
 
   # Attach a preset avatar the user picked from the gallery. An uploaded file in

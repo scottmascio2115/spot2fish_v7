@@ -48,7 +48,7 @@ RSpec.describe AgentLoop::Voice do
       first_person: ->(t) { t.gsub(/\bI\b/, 'we').gsub(/\bmy\b/i, 'our') },
       second_person: ->(t) { t.gsub(/\b(?:I|agents)\b/, 'you') },
       numbers: ->(t) { t.gsub(described_class::NUMBER, 'several') },
-      adverbs: ->(t) { t.gsub(/\b(?:agents|tests)\b/, 'really \0') },
+      adverbs: ->(t) { t.gsub(/\b(?:agents|tests|checks)\b/, 'really \0') },
       exclamations: ->(t) { t.gsub(/\.$/, '!') },
       sentence_length: ->(t) { t.gsub(/(?<=[a-z])\. /, ', and ') },
       short_sentences: ->(t) { t.gsub(/((?:[\w'-]+ ){5}[\w'-]+) /, '\1. ') }

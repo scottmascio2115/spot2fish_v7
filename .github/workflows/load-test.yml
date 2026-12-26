@@ -1,0 +1,117 @@
+name: Load test
+
+# Can one Heroku-sized process carry the goal in work/strategy.md (5,000 active
+# anglers, 10,000 spots)? script/load_test.rb boots the app in production mode
+# with the Procfile's command and production's default threads, seeds a database
+# that size and opens pages at a fixed rate, first with Azure behaving and then
+# with a stand-in for Azure that hangs or answers 429. The goals are in
+# script/load_test/goals.yml; a missed one fails the job.
+#
+# It runs against the server it starts on the runner and nothing else: never the
+# live site, never the real Azure. A runner is not a dyno, so the milliseconds
+# are for comparing one night with the next; what they catch is a page that gets
+# slower as the tables grow, and a slow dependency that takes the app with it.
+#
+# Nightly, because it takes minutes and most changes can't move it; on a pull
+# request only when the load test itself or a file it guards changes.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "script/load_test.rb"
+      - "script/load_test/**"
+      - "script/runtime_smoke/harness.rb"
+      - ".github/workflows/load-test.yml"
+      - "config/puma.rb"
+      - "config/database.yml"
+      - "lib/skipper_slots.rb"
+      - "lib/azure_service.rb"
+      - "app/controllers/ai_controller.rb"
+      - "app/controllers/feed_controller.rb"
+      - "app/controllers/discover_controller.rb"
+      - "app/controllers/profiles_controller.rb"
+      - "app/services/feed_*.rb"
+      - "app/services/discover_items.rb"
+      - "app/services/angler_*.rb"
+  schedule:
+    - cron: "43 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  load-test:
+    name: Load test (5,000 anglers, slow Azure)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16.6
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7.4.1
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    # The same placeholder environment as the "Production boot" job in ci.yml.
+    env:
+      RAILS_ENV: production
+      SECRET_KEY_BASE_DUMMY: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/spot2fish_load_test
+      REDIS_URL: redis://localhost:6379/1
+      AZURE_STORAGE_ACCOUNT_NAME: placeholder
+      AZURE_STORAGE_ACCESS_KEY: cGxhY2Vob2xkZXI=
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - name: Install JS dependencies
+        run: yarn install --frozen-lockfile
+      - name: Load schema
+        run: bin/rails db:create db:schema:load
+      - name: Precompile assets in production mode
+        # BUNDLE_WITHOUT is set per step, not on the job, so setup-ruby still
+        # installs and caches the same full bundle as the other workflows.
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: bundle exec rails assets:precompile
+      - name: The busiest evening, then the same with Azure hanging and refusing
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: ruby script/load_test.rb evening azure_slow azure_throttled
+      - name: How many pages a second until it stops keeping up (reported, never fails)
+        env:
+          BUNDLE_WITHOUT: development:test
+        run: ruby script/load_test.rb capacity
+      - name: Upload server logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-test-logs
+          path: tmp/runtime_smoke/
+          retention-days: 7
+          if-no-files-found: ignore

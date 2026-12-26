@@ -39,7 +39,7 @@ Scott (2026-12-21) wants the posts to build on each other. Start where the last 
 
 1. `bin/voice-check <file>` measures the draft against the approved posts: contractions, "I", "you", real numbers, plain words, adverbs, exclamation marks and sentence length. It names what is off and by how much. CI runs it on every pull request, and `bin/linkedin-post` refuses to post a draft that fails.
 2. Rewrite the sentence, not the count. A draft that passes because contractions were sprinkled in is worse than one that fails.
-3. The blind read. The numbers can't hear a sentence, so someone who didn't write the draft reads it. The session running the skill starts one fresh general-purpose agent and gives it only the draft's text and two approved posts, with this question: "The first two texts are by the same person. Quote every sentence in the third that this person wouldn't write, and say why in a few words. If there are none, say none." Rewrite what it quotes and run step 1 again. Two rounds at most, then show Scott the draft and any sentence still in doubt.
+3. The blind read. The numbers can't hear a sentence, so someone who didn't write the draft reads it. The session running the skill starts one fresh general-purpose agent and gives it only the draft's text and two approved posts, with this question: "The first two texts are by the same person. Quote every sentence in the third that this person wouldn't write, and say why in a few words. If there are none, say none." For a blog post, also ask: "What could you do now that you couldn't before you read it, and where did you get lost?" If the answer is nothing, or only what Spot2Fish did, the post isn't teaching yet (Scott, 2026-12-26), so fix that first. Rewrite what it quotes and run step 1 again. Two rounds at most, then show Scott the draft and any sentence still in doubt.
 
 If Scott's own wording fails the check, his wording is right and the check is wrong. Widen the measure in `script/agent_loop/voice.rb`, or add his post to `voice_reference.yml` if he says it sounds like him.
 
@@ -52,9 +52,9 @@ What they have in common, with lines to listen to:
 - They start in the middle of what happened. "The release was tiny: a new chart on an admin-only page."
 - He nearly always contracts. "I didn't want to buy a bigger computer for a side project."
 - A short sentence lands after a longer one. "The coding part had gotten fast. Everything around it hadn't."
-- Numbers are exact and ordinary. "The fixed test passed 40 runs in a row."
+- Numbers are exact and ordinary. "The fix shipped about an hour and a half after the bad release."
 - He says what he got wrong, without a speech. "The same symptom was sitting in my notes as a flaky test from an earlier run, and I'd written it down instead of fixing it."
 - He says what isn't solved. "That's a gap I know about." "The one I haven't fixed is Redis."
-- Advice comes from what happened to him, and there isn't much of it. "Nobody presses start" does more than a paragraph about autonomy.
+- Advice comes from what happened to him. Since 2026-12-26 he wants every blog post to teach something too, so show the reader how to do it next to the story, and don't preach.
 
 The winter species post (2026-12-19) was written before this guide and isn't in the list. It fails the check.

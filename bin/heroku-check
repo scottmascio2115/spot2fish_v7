@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Is production's Heroku setup what config/heroku.yml says, and could it run
+# more dynos? Read only. See script/heroku_check.rb.
+require_relative '../script/heroku_check'
+exit HerokuCheck.cli(ARGV.dup)
