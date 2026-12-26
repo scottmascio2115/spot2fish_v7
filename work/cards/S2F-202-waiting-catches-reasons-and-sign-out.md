@@ -249,17 +249,17 @@ History: round 1, 2026-12-25, eb667975 on a2e98804: pass, three minor notes.
 ## Risk
 Verdict: auto_merge
 
-Round 3, 2026-12-25, head d4ccc24c on main cd18eecd. `bin/risk-score`: exit 0.
+Round 4, 2026-12-26, head ff24a839 on main 904f3b9d. `bin/risk-score`: exit 0. It holds only once `CI gate` is green on this head.
 
 - **Tier:** medium, 25 structural points (size 25: 21 files, 1254 lines). No other factor.
-- **Changed-line coverage:** Ruby 100% as the script reports it (0 of 0 executable lines; the tier needs 90%). JavaScript, which the script does not count (`bin/changed-lines-coverage --only js`): lines 75 of 75, branch arms 98 of 98.
+- **Changed-line coverage:** Ruby 100% as the script reports it (0 of 0 executable lines; the tier needs 90%). JavaScript, which the script does not count, measured in round 3 on the same code: lines 75 of 75, branch arms 98 of 98.
 - **Gaps:** none.
-- **Hard stops:** none. No raise. `script/bundle_budget.mjs` is not a `gate_integrity` path: it matches no pattern in `script/agent_loop/risk_score.rb` and is not named in `docs/agent_workflow.md`'s hard-stop table. The `application.js` limit, 165,800, is what the judge ruled (ceiling 165,938); `yarn budget` passes.
-- **Since 229bb48e:** merge 3c609656 is exactly the plain merge of 229bb48e and cd18eecd (same tree), and d4ccc24c changes only `script/bundle_budget.mjs`.
-- **Local specs, run fresh on d4ccc24c** (own worktree and test database): `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 6818 examples, 0 failures, 64 pending. System specs cannot start Chrome in this cloud session and rest on CI. Vitest 483 of 483.
-- **CI on d4ccc24c** (11:06 UTC): `CI gate` success; XCUITest, Playwright, RSpec and Vitest included. No failed or cancelled check.
+- **Hard stops:** none. No raise.
+- **Identity with round 3:** `git diff cd18eecd d4ccc24c` and `git diff 904f3b9d ff24a839` are byte-identical. ff24a839 has the same tree as a plain merge of d4ccc24c and 904f3b9d, and differs from d4ccc24c only under `work/`. `bin/catch-up-check`: clean.
+- **Local specs:** not run again. The coverage in the worktree was written 2026-12-25 10:43 UTC on d4ccc24c (after S2F-220 came in), and no file outside `work/` has changed since. It is round 3's run: non-system, 6818 examples, 0 failures, 64 pending. System specs rest on CI. Vitest was 483 of 483.
+- **CI on ff24a839** (01:43 UTC): `CI gate` **in progress**. No check has failed; most are still running. It was green on d4ccc24c.
 
-History: round 1, 6ab2e3d8 on 69c80252: auto_merge/medium (25 points). Round 2, 229bb48e on 0c253af5: auto_merge/medium (25 points).
+History: round 1, 6ab2e3d8 on 69c80252: auto_merge/medium (25 points). Round 2, 229bb48e on 0c253af5: auto_merge/medium (25 points). Round 3, d4ccc24c on cd18eecd: auto_merge/medium (25 points), `CI gate` green.
 
 ## Privacy
 - 2026-12-25 privacy-auditor on a2e98804..bfc0ea3d: 0 high, 0 medium, 4 low. No second angler sees or sends the first one's catches. LOW 1: "Delete account" that ends in a redirect to sign-in or to the terms clears the queue though nothing was deleted (sign_out.js:22-29), same as review finding 1, being fixed. LOW 2: entries stay on the phone after an expired session, a deletion from another device, or a lost sign-out reply; no age limit (I-183). LOW 3: a logbook tab left open still shows its own angler's card; accepted, criterion 2 needs it. LOW 4: tests for LOW 1 and a real stale-token sign-out.
