@@ -41,7 +41,7 @@ Six releases a day felt like plenty when I picked the number. On Monday my agent
 
 I'm keeping the cap for now. Spot2Fish is small, and with only a handful of people using it at once, a bad change might not show up in Sentry for a while. Spacing releases out is how I find out which one caused it. A queue of green pull requests is annoying, but it's a lot cheaper than guessing.
 
-Update, December 26: I lifted the cap the next day to clear that queue. Twelve cards that only changed tests went out together as one release.
+Update, December 26: I lifted the cap the next day so that queue could clear, and twelve cards that only changed tests went out together as one release. Six is still the normal number.
 
 ## Technical lesson learned
 

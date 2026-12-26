@@ -45,7 +45,7 @@ The upside is that a clear rule gets applied every time. My list of things we'll
 
 ## Technical lesson learned
 
-Anything that has to be true every single time can't live only in a prompt. The agents mostly follow their instructions, but mostly isn't good enough for things like test coverage on changed lines, the hard stops, or which script is allowed to write to Sentry. So each of those got a script. CI fails if the changed lines aren't tested, another script looks for hard stops before anything merges, and `bin/sentry-sync` is the only thing in the repo that writes to Sentry. The prompt describes the job, and the script decides whether it got done.
+Anything that has to be true every single time can't live only in a prompt. The agents mostly follow their instructions, but mostly isn't good enough for things like test coverage on changed lines, the hard stops, or which script is allowed to write to Sentry. So each of those got a script. CI fails if the changed lines aren't tested, another script looks for hard stops before anything merges, and my agents can only change things in Sentry through `bin/sentry-sync`. The prompt describes the job, and the script decides whether it got done.
 
 I also got more out of making the repo easy to find your way around than out of tuning prompts. There's a feature map that lists every feature's files and specs, so an agent can open the handful of files that matter instead of searching the whole app.
 

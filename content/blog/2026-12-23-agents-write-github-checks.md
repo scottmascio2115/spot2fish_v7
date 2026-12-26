@@ -79,7 +79,7 @@ jobs:
       - run: bundle exec rspec
 ```
 
-If your tests need a database, you'll have to add that as a service. Then put something like this in the instructions your agent reads:
+It reads the Ruby version from a `.ruby-version` file, so add one if you don't have it. If your tests need a database, you'll have to add that as a service. Then put something like this in the instructions your agent reads:
 
 ```
 Before you push, run only the tests for the files you changed.

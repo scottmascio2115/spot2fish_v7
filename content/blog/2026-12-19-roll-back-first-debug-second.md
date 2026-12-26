@@ -27,13 +27,13 @@ The bug was a race in the test. Our sign-up form uses custom Material input elem
 
 The fix came in two pieces. First, a test that reproduces it on demand by delaying the page's scripts by two seconds. That one failed on `main`, which is what I wanted to see. Second, a small typing helper that waits for the element to be registered, then checks the text actually landed in the field. If it didn't, the failure names the field instead of saying "message not found."
 
-I had two tests now, and they passed 40 runs in a row: each one 10 times on a desktop screen and 10 on a phone. The fix shipped about an hour and a half after the bad release, the admin chart went back out with it, and merges opened up again.
+That new test and the old flaky one passed 40 runs in a row, each one 10 times on a desktop screen and 10 on a phone. The fix shipped about an hour and a half after the bad release, the admin chart went back out with it, and merges opened up again once that release had been watched for 30 minutes.
 
 ![Diagram: merge is deploy, then a gate and a Sentry watch; a failure rolls back, freezes merges and sends a fix through the same loop](/blog/roll-back-first-debug-second/02-merge-is-deploy.jpg)
 
 ## Product lesson learned
 
-I'm glad I made rollback the default before I knew the cause. In this case the release was harmless, and rolling it back cost me an hour and a half where nothing else could ship. If sign-up really had been broken, leaving it up while I investigated would have cost me anglers who tried to join and gave up. I'd never have heard from them.
+I'm glad I made rollback the default before I knew the cause. In this case the release was harmless, and rolling it back cost me two hours where nothing else could ship. If sign-up really had been broken, leaving it up while I investigated would have cost me anglers who tried to join and gave up. I'd never have heard from them.
 
 ## Technical lesson learned
 
@@ -50,6 +50,13 @@ async function typeInto(page, selector, text) {
 }
 ```
 
-If you think you have the same problem, delay your scripts by two seconds in a test and see if the typing survives.
+If you think you have the same problem, delay your scripts by two seconds in a test and see if the typing survives. Put this before the page loads:
+
+```js
+await page.route('**/*.js', async (route) => {
+  await new Promise((done) => setTimeout(done, 2000));
+  await route.continue();
+});
+```
 
 The part I'm less proud of is that I'd already seen this. The same symptom was sitting in my notes as a flaky test from an earlier run, and I'd written it down instead of fixing it. If I'd fixed the helper then, this release would have gone out clean. Now when a test flakes for a reason I can't explain, I treat it as a bug.

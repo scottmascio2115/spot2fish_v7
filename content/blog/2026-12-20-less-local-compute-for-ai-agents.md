@@ -21,7 +21,7 @@ Then there's the test suite. The full run takes about 11 minutes locally, and ev
 
 Two moves: the tests went to GitHub, and the agents went to the cloud.
 
-Agents now run only the quick checks themselves: lint on the files they changed and the specs mapped to the feature they touched. Then they push a branch, and GitHub Actions does the rest. One change on December 20 got 25 checks, running side by side. Together they used about 55 minutes of runner time but finished in about 18. Most of that wait was the iOS UI suite on a macOS runner, which only runs when a change could affect the iOS app, so a lot of them finish sooner. One check, called the CI gate, waits for all the others and is the only thing the loop looks at before it merges. Over the roughly 250 pull requests merged in those ten days, my rough math says that's more than a hundred hours of test time my laptop never had to do.
+Agents now run only the quick checks themselves: lint on the files they changed and the specs mapped to the feature they touched. Then they push a branch, and GitHub Actions does the rest. One change on December 20 got 25 checks, running side by side. Together they used about 55 minutes of runner time but finished in about 18. Most of that wait was the iOS UI suite on a macOS runner, which only runs when a change could affect the iOS app, so a lot of changes finish sooner. One check, called the CI gate, waits for all the others and is the only thing the loop looks at before it merges. Over the roughly 250 pull requests merged in those ten days, my rough math says that's more than a hundred hours of test time my laptop never had to do.
 
 ![Timings of the 25 checks on one pull request](/blog/less-local-compute-for-ai-agents/02-one-pr-in-ci.jpg)
 
