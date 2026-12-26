@@ -298,6 +298,57 @@ describe("offline_catch_form_controller", () => {
     })
   })
 
+  // In the logbook the card of waiting catches appears above the form and pushes
+  // the message down, off the screen or behind the bars.
+  describe("brings the message into view", () => {
+    let order
+    beforeEach(() => {
+      order = []
+      sender.page = { confirmed() {}, changed: () => order.push("card") }
+      vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (options) {
+        order.push([this.getAttribute("role"), this.textContent, options])
+      })
+    })
+    afterEach(() => { sender.page = null })
+
+    it.each([
+      ["saved", SAVED, {}, () => {}],
+      ["not saved", NOT_SAVED, { notes: "By the dock" }, () => {}],
+      ["changed meanwhile", EDITED, {}, () => type("weight", "5")],
+    ])("%s: once the card above is drawn, and not under the second tap of a double tap", async (_name, text, values, meanwhile) => {
+      fill(values)
+      field("weight").focus()
+      noAnswer()
+      await tapSave(hangs)
+      meanwhile()
+      await later(19_980)
+      expect(status()).toBe(text)
+      const scrolls = () => order.filter((step) => step !== "card")
+      await later(400)
+      expect(scrolls()).toEqual([])
+      order.length = 0
+      await later(200)
+      expect(order).toEqual(["card", ["status", text, { block: "center" }]])
+      expect(document.activeElement).toBe(field("weight"))
+    })
+
+    it("not for a page that opens or a save that is answered", async () => {
+      fill()
+      await tapSave(kept)
+      await later(1_000)
+      expect(order).toEqual([])
+    })
+
+    it("works where no page listens to the sender", async () => {
+      sender.page = null
+      online(false)
+      fill()
+      await tapSave(noSignal)
+      await later(600)
+      expect(order).toEqual([["status", SAVED, { block: "center" }]])
+    })
+  })
+
   describe("something changed while Save was waiting", () => {
     const tick = (checked) => {
       field("public").checked = checked

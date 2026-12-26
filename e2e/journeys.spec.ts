@@ -4384,7 +4384,10 @@ test.describe('catch form offline (S2F-203)', () => {
     await box.click();
     await box.pressSequentially(name);
     await species(page).locator('[role="option"]').filter({ hasText: name }).click();
-    if (Object.keys(values).length === 0) return;
+    if (Object.keys(values).length) await fillDetails(page, values);
+  }
+
+  async function fillDetails(page: Page, values: Record<string, string>): Promise<void> {
     if (!(await form(page).locator('details').evaluate((details) => (details as HTMLDetailsElement).open))) {
       await form(page).locator('summary').click();
     }
@@ -4656,6 +4659,64 @@ test.describe('catch form offline (S2F-203)', () => {
     await submitForm(page, save(page));
     await expectFlash(page, 'Catch was successfully logged.');
     await logged(page, name, 3);
+  });
+
+  // The card of waiting catches appears above the form, which used to push the
+  // message off the screen. Phones without scroll anchoring are the worst case.
+  test('catch form offline: in the logbook the message is on the screen, clear of the bars', async ({ browser }, testInfo) => {
+    const { page, name } = await atTheWater(browser, testInfo);
+    await page.clock.install();
+    await page.goto('/catches');
+    await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+    await page.getByRole('link', { name: /log your first catch/i }).click();
+    await fill(page, name);
+    await fontsReady(page);
+
+    // Every corner and the middle of the text can be seen and touched.
+    const readable = () => status(page).evaluate((line) => {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      return [...range.getClientRects()].filter(({ width }) => width > 0).every(({ left, right, top, bottom }) =>
+        [[left + 1, top + 1], [right - 1, top + 1], [left + 1, bottom - 1], [right - 1, bottom - 1], [(left + right) / 2, (top + bottom) / 2]]
+          .every(([x, y]) => document.elementFromPoint(x, y) === line));
+    });
+    const waitingCard = page.locator('[data-controller~="offline-waiting"]');
+
+    // Save low on the screen, as it is when the form has just been filled in.
+    if (isMobile(testInfo)) {
+      await save(page).evaluate((button) => window.scrollBy({ top: button.getBoundingClientRect().bottom - innerHeight + 150, behavior: 'instant' }));
+    } else {
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    }
+    const box = (await save(page).boundingBox())!;
+    const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.context().setOffline(true);
+    await tap();
+    await expect(status(page)).toHaveText(SAVED);
+    await tap();
+    await expect(waitingCard).toContainText('1 catch waiting');
+    await page.clock.runFor(700);
+    await expect(status(page)).toHaveText(SAVED);
+    expect(await readable()).toBe(true);
+    // The button is somewhere else now; it still sends nothing.
+    await save(page).click();
+    await expect(status(page)).toHaveText(SAVED);
+    expect(await stored(page)).toBe(1);
+
+    // The angler is back at the top when Save gives up.
+    await page.context().setOffline(false);
+    await expect.poll(() => stored(page)).toBe(0);
+    await page.context().route('**/catches', (route) => (route.request().method() === 'POST' ? undefined : route.fallback()));
+    await fill(page, name);
+    await submitForm(page, save(page));
+    await fillDetails(page, { weight: '2.5' });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const focused = () => page.evaluate(() => document.activeElement?.id);
+    expect(await focused()).toBe('catch_weight');
+    await page.clock.runFor(21_000);
+    await expect(status(page)).toHaveText(EDITED);
+    expect(await readable()).toBe(true);
+    expect(await focused()).toBe('catch_weight');
   });
 
   test('catch form offline: what changes while Save waits is neither sent nor lost', async ({ browser }, testInfo) => {
