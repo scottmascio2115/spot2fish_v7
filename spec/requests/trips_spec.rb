@@ -9,10 +9,19 @@ RSpec.describe 'Trips', type: :request do
     { name: 'Weekend Trip', start_date: '2026-07-01 08:00', end_date: '2026-07-02 17:00' }
   end
 
-  # Stubs the flag off for this card only; every other flag keeps its test default.
-  def stub_trip_form_without_emails(enabled)
-    allow(FeatureFlag).to receive(:enabled?).and_call_original
-    allow(FeatureFlag).to receive(:enabled?).with(:trip_form_without_emails, anything).and_return(enabled)
+  # trip_emails holds the old Emails field's addresses and has no model any more
+  # (S2F-072): rows are written and counted with raw SQL.
+  def store_invite_email(trip, email)
+    ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql(
+                                            ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
+                                             'VALUES (?, ?, now(), now())', trip.id, email]
+                                          ))
+  end
+
+  def stored_invite_email_count(trip = nil)
+    sql = 'SELECT COUNT(*) FROM trip_emails'
+    sql = ActiveRecord::Base.sanitize_sql(["#{sql} WHERE trip_id = ?", trip.id]) if trip
+    ActiveRecord::Base.connection.select_value(sql)
   end
 
   describe 'authentication guard' do
@@ -25,7 +34,7 @@ RSpec.describe 'Trips', type: :request do
       expect { post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com') } }
         .not_to change(Trip, :count)
       expect(response).to redirect_to(new_user_session_path)
-      expect(TripEmail.count).to eq(0)
+      expect(stored_invite_email_count).to eq(0)
     end
 
     it 'new sends a user without terms to the EULA page' do
@@ -52,7 +61,7 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).to include('Keys Run')
       end
 
-      it 'empty state does not mention inviting when trip_form_without_emails is on' do
+      it 'empty state does not mention inviting' do
         get trips_path
 
         expect(response).to have_http_status(:ok)
@@ -61,9 +70,9 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).not_to include('bring your crew along')
       end
 
-      it 'lists a trip that already has stored emails, with the flag on' do
+      it 'lists a trip that already has stored emails' do
         trip = create(:trip, users: [user], name: 'Old Invites Run')
-        create(:trip_email, trip: trip, email: 'pal@example.com')
+        store_invite_email(trip, 'pal@example.com')
 
         get trips_path
         expect(response.body).to include('Old Invites Run')
@@ -74,7 +83,7 @@ RSpec.describe 'Trips', type: :request do
     end
 
     describe 'GET /trips/new' do
-      it 'new shows no Emails field or invite text when trip_form_without_emails is on' do
+      it 'new shows no Emails field or invite text' do
         get new_trip_path
 
         expect(response).to have_http_status(:ok)
@@ -105,8 +114,7 @@ RSpec.describe 'Trips', type: :request do
         expect(user.trips.last.creator).to eq(user)
       end
 
-      it 'ignores trip[emails] when trip_form_without_emails is on: ' \
-         'no trip_emails, no job, account, membership, push or email' do
+      it 'ignores trip[emails]: no stored address, no job, account, membership, push or email' do
         spot = create(:spot, users: [user])
         allow(PushNotifier).to receive(:notify)
         ActionMailer::Base.deliveries.clear
@@ -120,63 +128,12 @@ RSpec.describe 'Trips', type: :request do
         expect(flash[:notice]).to eq('Trip was successfully created.')
         trip = user.trips.last
         expect(trip.spots).to contain_exactly(spot)
-        expect(TripEmail.count).to eq(0)
+        expect(stored_invite_email_count).to eq(0)
         expect(enqueued_jobs + performed_jobs).to be_empty
         expect(trip.users).to contain_exactly(user)
         expect(User.where(email: %w[a@example.com b@example.com])).to be_empty
         expect(PushNotifier).not_to have_received(:notify)
         expect(ActionMailer::Base.deliveries).to be_empty
-      end
-
-      context 'with trip_form_without_emails off' do
-        before { stub_trip_form_without_emails(false) }
-
-        it 'adds valid participant emails' do
-          post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, b@example.com') }
-
-          expect(user.trips.last.trip_emails.pluck(:email)).to match_array(%w[a@example.com b@example.com])
-        end
-
-        # Trip invites are off. With a durable queue a kickoff job would run after
-        # the invited emails are saved, i.e. it would start inviting people, so
-        # creating a trip must not queue anything, whatever runs afterwards.
-        it 'invites nobody: no job, account, membership, push or email for the listed addresses' do
-          allow(PushNotifier).to receive(:notify)
-          ActionMailer::Base.deliveries.clear
-
-          perform_enqueued_jobs do
-            post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, b@example.com') }
-          end
-
-          trip = user.trips.last
-          expect(trip.trip_emails.count).to eq(2)
-          expect(enqueued_jobs + performed_jobs).to be_empty
-          expect(trip.users).to contain_exactly(user)
-          expect(User.where(email: %w[a@example.com b@example.com])).to be_empty
-          expect(PushNotifier).not_to have_received(:notify)
-          expect(ActionMailer::Base.deliveries).to be_empty
-        end
-
-        it 'skips all emails when any one is invalid' do
-          post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com, not-an-email') }
-
-          expect(user.trips.last.trip_emails).to be_empty
-        end
-
-        it 'new shows the Emails field when trip_form_without_emails is off' do
-          get new_trip_path
-
-          expect(response.body).to include('trip[emails]')
-          expect(response.body).to include('Participants')
-          expect(response.body).to include('Each recipient will receive an invite to the trip.')
-        end
-
-        it 'empty state reads as today when trip_form_without_emails is off' do
-          get trips_path
-
-          expect(response.body).to include('Group your spots into a trip and bring your crew along')
-          expect(response.body).not_to include('Group your spots into a trip: set the dates and pin the spots.')
-        end
       end
 
       it 'attaches an existing spot' do
@@ -198,13 +155,29 @@ RSpec.describe 'Trips', type: :request do
         expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
       end
 
-      it 'destroys a trip that has invited emails' do
-        trip = create(:trip, users: [user])
-        create(:trip_email, trip: trip, email: 'pal@example.com')
+      it 'destroys a trip that has stored invite emails' do
+        trip = create(:trip, users: [user], creator: user)
+        other = create(:trip)
+        store_invite_email(trip, 'pal@example.com')
+        store_invite_email(trip, 'mate@example.com')
+        store_invite_email(other, 'stays@example.com')
 
         expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
-        expect(TripEmail.where(trip_id: trip.id)).to be_empty
         expect(response).to redirect_to(trips_path)
+        expect(Trip.exists?(trip.id)).to be(false)
+        expect(stored_invite_email_count(trip)).to eq(0)
+        expect(stored_invite_email_count(other)).to eq(1)
+      end
+
+      # What S2F-074 leaves behind, and what a rollback to this release finds.
+      # The DROP runs inside the example's transaction, so it is rolled back.
+      it 'deletes a trip when the trip_emails table is gone' do
+        trip = create(:trip, users: [user], creator: user)
+        ActiveRecord::Base.connection.execute('DROP TABLE trip_emails')
+
+        expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
+        expect(response).to redirect_to(trips_path)
+        expect(flash[:notice]).to eq('Trip was successfully destroyed.')
       end
 
       context 'when the trip has a creator' do
@@ -254,53 +227,7 @@ RSpec.describe 'Trips', type: :request do
       end
     end
 
-    # QA (S2F-070): the flag as production stages it, keyed on the signed-in angler.
-    describe 'trip_form_without_emails at the admins stage' do
-      around do |example|
-        key = FeatureFlag.key(:trip_form_without_emails)
-        original = ENV.fetch(key, nil)
-        ENV[key] = 'admins'
-        example.run
-      ensure
-        ENV[key] = original
-      end
-
-      it 'hides the field from an admin and ignores the addresses they post' do
-        admin = create(:user, :admin)
-        sign_out user
-        sign_in admin
-
-        get new_trip_path
-        expect(response.body).not_to include('trip[emails]')
-        expect(response.body).not_to match(/receive an invite/i)
-
-        post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com') }
-        expect(response).to redirect_to(trips_path)
-        expect(admin.trips.last.trip_emails).to be_empty
-      end
-
-      it 'keeps the field and stores valid addresses for a member outside the stage' do
-        get new_trip_path
-        expect(response.body).to include('trip[emails]')
-        expect(response.body).to include('Each recipient will receive an invite to the trip.')
-
-        post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com') }
-        expect(user.trips.last.trip_emails.pluck(:email)).to eq(['a@example.com'])
-      end
-
-      it 'shows the new empty state to an admin and the old one to a member' do
-        get trips_path
-        expect(response.body).to include('Group your spots into a trip and bring your crew along')
-
-        sign_out user
-        sign_in create(:user, :admin)
-        get trips_path
-        expect(response.body).to include('Group your spots into a trip: set the dates and pin the spots.')
-        expect(response.body).not_to match(/invite/i)
-      end
-    end
-
-    describe 'trip_form_without_emails on: edge cases' do
+    describe 'the trip form without emails: edge cases' do
       it 're-renders a rejected trip without the Emails field and stores nothing' do
         post trips_path, params: { trip: base_attrs.merge(name: '', emails: 'a@example.com') }
 
@@ -308,7 +235,7 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).to include('trip_name')
         expect(response.body).not_to include('trip[emails]')
         expect(response.body).not_to include('Participants')
-        expect(TripEmail.count).to eq(0)
+        expect(stored_invite_email_count).to eq(0)
       end
 
       it 'silently ignores an invalid address list: trip created, no alert, nothing stored' do
@@ -318,7 +245,7 @@ RSpec.describe 'Trips', type: :request do
         expect(response).to redirect_to(trips_path)
         expect(flash[:notice]).to eq('Trip was successfully created.')
         expect(flash[:alert]).to be_nil
-        expect(TripEmail.count).to eq(0)
+        expect(stored_invite_email_count).to eq(0)
       end
 
       it 'shows no Emails field in the iOS app variant' do
@@ -328,6 +255,50 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).to include('trip_name')
         expect(response.body).not_to include('trip[emails]')
         expect(response.body).not_to match(/receive an invite/i)
+      end
+    end
+
+    # S2F-072 QA: the stored rows only go with a delete that actually happens,
+    # and a stray trip[emails] of any shape is ignored, never a 400 or 500.
+    describe 'stored invite emails: QA unhappy paths' do
+      let(:creator) { create(:user) }
+
+      it 'keeps the stored rows when a member who did not create the trip is refused' do
+        trip = create(:trip, users: [creator, user], creator: creator)
+        store_invite_email(trip, 'pal@example.com')
+
+        expect { delete trip_path(trip) }.not_to change(Trip, :count)
+        expect(response).to redirect_to(trip_path(trip))
+        expect(stored_invite_email_count(trip)).to eq(1)
+      end
+
+      it "keeps the stored rows when a non-member tries to delete someone else's trip" do
+        trip = create(:trip, users: [creator], creator: creator)
+        store_invite_email(trip, 'pal@example.com')
+
+        expect { delete trip_path(trip) }.not_to change(Trip, :count)
+        expect(response).to redirect_to(spots_path)
+        expect(stored_invite_email_count(trip)).to eq(1)
+      end
+
+      it 'keeps the stored rows when a signed-out visitor tries to delete the trip' do
+        trip = create(:trip, users: [user], creator: user)
+        store_invite_email(trip, 'pal@example.com')
+        sign_out user
+
+        expect { delete trip_path(trip) }.not_to change(Trip, :count)
+        expect(response).to redirect_to(new_user_session_path)
+        expect(stored_invite_email_count(trip)).to eq(1)
+      end
+
+      it 'ignores trip[emails] sent as an array or a hash: trip created, nothing stored' do
+        [%w[a@example.com b@example.com], { '0' => 'a@example.com' }].each do |emails|
+          expect { post trips_path, params: { trip: base_attrs.merge(emails: emails) } }
+            .to change(user.trips, :count).by(1)
+          expect(response).to redirect_to(trips_path)
+        end
+        expect(stored_invite_email_count).to eq(0)
+        expect(User.where(email: 'a@example.com')).to be_empty
       end
     end
 

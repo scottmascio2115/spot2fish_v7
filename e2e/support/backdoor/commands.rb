@@ -3,7 +3,7 @@
 # The commands e2e/support/backdoor.rb serves, one per public method.
 module E2eBackdoor
   COMMANDS = %w[anglers spot spot_visibility post report ai_usage_to_cap failed_sign_ins sign_in_state link_preview
-                trip trip_member trip_invites queue catch_reviews showcase email_enrolled
+                trip trip_member queue catch_reviews showcase email_enrolled
                 unsubscribe_link email_preferences bite_history recent_catch old_shared_catch trophy_catch
                 shared_catch].freeze
 
@@ -117,17 +117,6 @@ module E2eBackdoor
     trip = Trip.find_by!(name: payload.fetch('name'))
     trip.users << User.find(payload.fetch('member_id'))
     { id: trip.id }
-  end
-
-  # payload: { name:, emails: [] } -- everything a trip invite would have left behind.
-  def trip_invites(payload)
-    trip = Trip.find_by(name: payload.fetch('name'))
-    {
-      exists: trip.present?,
-      stored_emails: trip ? trip.trip_emails.pluck(:email) : [],
-      members: trip ? trip.users.count : 0,
-      accounts_for_invitees: User.where(email: payload.fetch('emails')).count
-    }
   end
 
   # The queue the app is really using, and whether a supervisor is working it.

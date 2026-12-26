@@ -143,16 +143,6 @@ flags:
       - app/controllers/catches_controller.rb
     metric: none yet; /admin What works here panel (anglers shown the panel, catches logged from its link) is the I-018 metric card, required before spot_patterns goes past admins
 
-  trip_form_without_emails:
-    added: "2026-12-16"
-    summary: Trip form without the Emails field or its invite promise; typed addresses are no longer stored in trip_emails (S2F-070).
-    class: ui
-    code:
-      - app/views/trips/_form.html.erb
-      - app/controllers/trips_controller.rb
-      - app/views/trips/_empty_state.html.erb
-    metric: none (health; removes a false promise and stops collecting non-members' email addresses)
-
   want_to_try_spots:
     added: "2026-12-19"
     summary: "Want to try mark on own spots: form checkbox, owner-only chip, My Spots filter; cleared on the first catch (S2F-083, S2F-084)."

@@ -27,7 +27,6 @@ else
 
   t = FactoryBot.create(:trip, name: 'Everglades Trip')
 
-  FactoryBot.create_list(:trip_email, 5, trip_id: t.id)
   t.spots << FactoryBot.create_list(:spot, 5)
   t.users << FactoryBot.create_list(:user, 5)
 

@@ -40,8 +40,6 @@ class TripsController < ApplicationController
 
     if @trip.save
       add_spots_to_trip(@trip.reload)
-      # With trip_form_without_emails on, a stray trip[emails] is silently ignored.
-      add_emails_to_trip(@trip.reload) unless FeatureFlag.enabled?(:trip_form_without_emails, current_user)
       refresh_or_respond_with_success trips_path, 'Trip was successfully created.'
     else
       render :new, status: :unprocessable_content
@@ -76,37 +74,6 @@ class TripsController < ApplicationController
   def spot_ids
     spot_attributes&.values&.pluck(:id)
   end
-
-  ## ADD EMAILS TO TRIP
-  def add_emails_to_trip(trip)
-    return true unless participant_emails.present? && valid_participant_emails?
-
-    parsed_participant_emails.each do |email|
-      trip.trip_emails.create(email:)
-    end
-  end
-
-  def parsed_participant_emails
-    return [] if participant_emails.blank?
-
-    participant_emails.split(',').map(&:strip)
-  end
-
-  def valid_participant_emails?
-    return false if parsed_participant_emails.blank?
-
-    parsed_participant_emails.all? { |email| valid_email?(email) }
-  end
-
-  def valid_email?(email)
-    pattern = /\A[\w+\-.]+@[a-z\d\-.]+\.[a-z]+\z/i
-    email =~ pattern
-  end
-
-  def participant_emails
-    params.dig(:trip, :emails)
-  end
-  ###
 
   def set_trip
     @trip = current_user.trips.find(params[:id])
