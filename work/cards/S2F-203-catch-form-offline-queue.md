@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
 pr: 470
 ---
@@ -133,3 +133,33 @@ Not checked: the iOS app itself, Safari, a real phone, a screen reader, and a re
 
 Files: `app/views/catches/_form.html.erb`, `app/controllers/concerns/catch_form_from_phone.rb`, `app/javascript/controllers/{offline_catch_form,offline_bite,combobox,catch_prefill}_controller.js`, `controllers/index.js`, `app/javascript/offline_queue/{queue,reasons,sender}.js`, `script/bundle_budget.mjs`, `docs/app_map.yml`, and the specs.
 Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-203-form-{hint,saved-on-phone,not-saved-yet}-{phone,desktop}.png`.
+
+## Review
+Verdict: changes
+
+Round 1, 2026-12-26, head 879d438e on main f1b168de. One blocking finding.
+
+1. **`app/javascript/controllers/offline_catch_form_controller.js:65-73` (`lost`): a double tap on Save says "Not saved yet" about a catch that is saved on the phone.** Without signal the request fails at once, so the first tap stores the catch, clears the form and gives Save back within the double tap. The second tap submits the cleared form; it has no species, so "Saved on this phone..." is replaced by "Not saved yet. Keep this page open and tap Save again when you have signal." An angler who believes that logs the fish again under a new uuid: two catches (criteria 1 and 4).
+   - Reproduce: log one catch at a spot with a bait, so the next form opens prefilled. Open `/catches/new`, go offline, pick a species, click Save, wait 200 ms, click the same place. In Chromium on the web page, desktop and phone width, at the middle and the lower part of the button, 4 of 4: 1 catch stored, and the status goes from "Saved on this phone..." to "" to "Not saved yet...". With the prefill the hidden bait note makes room for the status line, so Save stays under the finger. Without it Save moved 40 to 64 px down and the second tap missed; that is luck, not a guard. By reading, a second tap that does have signal sends the empty form too, and its 422 replaces the "Saved" message.
+   - Done: a second tap right after a catch was stored sends nothing and leaves "Saved on this phone..." standing, on every layout, while a real next fish can still be saved. A unit example and a journey on a prefilled form fail without the fix. `application.js` has 53 B left under its limit and 91 B under the judge's ceiling.
+
+Optional (not blocking):
+- `offline_catch_form_controller.js:79-91`: the stored catch is read from the form when the save is given up, not as it was sent, and the fields can be edited during the 20 seconds. If the first request had landed, an edit made meanwhile is dropped without a word. Unit probe: sent weight 3, changed to 5 while waiting, server answers `already_saved`: the page says "Saved on this phone", the logbook keeps 3. It needs a lost reply and an edit in the same 20 seconds, and no catch is lost or doubled. Worth settling in the same fix if it fits.
+
+Departures in `## Dev`: all acceptable. `turbo:submit-end` with `error` covers Turbo's failure and the stopped request in one handler, checked in Turbo 8.0.23. A cut-off answer as lost is right: the same uuid is sent again. Hiding the spinner, the species name from the list and the place of the Undo test are fine. The Back fault with the species box is older than this card.
+
+The replaced S2F-205 assertion still protects what it did: the order of the two streams stays pinned, and the empty slot is still checked when another catch exists. Always rendering an empty slot, or always "No catches logged yet", fails the new example.
+
+Checked and good:
+- 23 single breaks in the controller, queue, sender and bite mode: all caught by the unit tests. Dropping the new-record rule or the flag from the form: caught by the request specs.
+- The card's 7 journeys on desktop and phone: 14 of 14. Vitest 529 of 529, the two request spec files 112 of 112, `bin/lint`, `bin/app-map --check`, the budget (166.6 of 166.7 kB).
+- Extra browser probes: a double click offline in the iOS variant stores one catch; a double click with signal logs one (the notice may be "This catch was already saved"); the form opened inside the logbook updates the waiting card and an identical second fish is a second catch; an answer whose text stalls is given up at 20 seconds and logged once.
+- Test commit a6a3dff3 comes before the code; `## Dev` has the Red first lines. Scope is the card's. Nothing under `ios/`, `.github/` or `docs/feature_flags.yml`.
+- `CI gate` on 879d438e: success.
+
+Not checked: Safari, the iOS app itself, a real phone.
+
+Review-only principles: 1 ok (only the spot's id is stored), 2 n/a, 3 n/a (no disabled check), 4 n/a, 5 ok, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 ok, 11 ok (journeys run at both widths), 12 ok.
+
+## Privacy
+Round 1, 2026-12-26, 879d438e: 0 high, 0 medium, 2 low. LOW 1: the share choice is read when Save gives up, not when it was tapped, so a change during the wait can publish a private catch or leave a shared one shared. LOW 2: after a refused save with share ticked, then a lost signal, then Back, the old values and the tick may come back (from reading, not reproduced). Both go back to the developer. Stored fields, angler separation, spot ownership and logs: no finding.

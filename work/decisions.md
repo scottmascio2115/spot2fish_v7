@@ -806,3 +806,4 @@ the bottom. Format:
 - 2026-12-26 02:21Z orchestrator: S2F-202 (PR 462) merged as f1b168de at head ff24a839, after the coordinator attached Scott's requests to merge the open PRs and with his tap "Merge it" (23:21Z); one retry, allowed. Rollback target v310. S2F-203 to development from f1b168de.
 - 2026-12-26 03:10Z release-watcher: S2F-202 (PR 462, f1b168de) released as Heroku v311 at 02:38Z; post-deploy gate passed (run 51885126407); Sentry watch healthy to 03:09Z. No rollback. offline_catch_queue stays off.
 - 2026-12-26 03:25Z orchestrator: S2F-202 released (v311, watch healthy to 03:09Z). S2F-203 is PR 470 at 879d438e; review and privacy audit run together. Filed I-188.
+- 2026-12-26 03:24Z orchestrator: S2F-203 review round 1: changes (review 1): a second tap on Save says "Not saved yet" about a stored catch. Fixed together with the optional snapshot finding and both privacy LOWs.
