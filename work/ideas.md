@@ -1906,7 +1906,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: low  ·  Effort: S
 - Risks: application.js is within 50 bytes of its limit.
 
-## I-205: Leaving the catch form while Save waits loses the catch
+## I-215: Leaving the catch form while Save waits loses the catch
 - Kind: health
 - Source: qa (S2F-203, PR 470)
 - Status: new
@@ -1916,7 +1916,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: medium  ·  Effort: M
 - Risks: must not log a catch twice if the request did arrive (the UUID covers it).
 
-## I-206: Waiting catches show two kinds of time
+## I-216: Waiting catches show two kinds of time
 - Kind: feature
 - Source: qa (S2F-203, PR 470)
 - Status: new

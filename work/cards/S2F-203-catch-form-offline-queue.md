@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -88,7 +88,28 @@ Anglers who log with the full form lose the catch the same way when Save fails (
 - 2026-12-24 orchestrator: after PR 440 and S2F-201, `application.css` is 20,925 of 21,000 B and `application.js` 164,097 of 165,000 B. The ceilings for `application.js` stand; CSS has 75 B left, so reuse existing classes.
 
 ## Dev
-Round 3, 2026-12-26, answers to the privacy re-read of e6e8a878 and the reviewer's optional point. Head 51b4bdbf on main f1b168de (nothing newer on main).
+Round 4, 2026-12-26, answer to `## Visual` round 1. PR https://github.com/scottmascio2115/spot2fish_v7/pull/470, head d637ddcb on main f1b168de (nothing newer on main).
+- `CI gate`: **not read** on this head; it had just started.
+- Checks: `bin/verify --fast` (3537 examples, 0 failures, 64 pending), Vitest 550, `bin/lint`, `bin/tests-accompany-code`, changed JS lines 72 of 72 and arms 64 of 64: green. The two request spec files pass under the four `SPEC_CLOCK` values. `bin/e2e`, desktop and mobile, the same set as before plus the new journey: 133 passed, 1 skipped (the budget gate, desktop only).
+- Budgets: `application.js` 166,697 B (+907 over main), limit unchanged at 166,700, 3 B left. `application.css` 20,922, unchanged.
+
+**The message off screen in the logbook: fixed**, for all three messages. Half a second after the message is set, the form has the logbook draw its waiting card, then scrolls the message to the middle of the screen.
+- The half second is for the double tap: an earlier scroll would put something else under the second tap.
+- It always scrolls to the centre, also when the message was visible already: checking first costs bytes.
+- The scroll is a jump, not an animation, so there is nothing to reduce for reduced motion. Focus stays where it was. On a real phone the keyboard was not checked.
+- This also covers notes 1 and 2 of `## Visual`. Notes 3 and 4 are unchanged.
+- To make room, the length and weight checks and two constants were written shorter; same rules.
+
+Tests: unit "brings the message into view" (all three messages, no scroll on opening or on an answered save, no logbook on the page) and "a length of 0" (a gap found by a deliberate break); journey "in the logbook the message is on the screen, clear of the bars", 1280x720 and phone, `overflow-anchor: none`: every corner of the text is on top at its place, a double tap stores one catch, and focus stays in the weight field.
+
+Red first, round 4 (test commit before the fix):
+- Vitest, 4 failed: three times `expected [] to deeply equal [ 'card', [ 'status', ...(2) ] ]`, once `expected [] to deeply equal [ [ 'status', ...(2) ] ]`. "not for a page that opens or a save that is answered" passed already (guard).
+- `bin/e2e`, 2 failed: `expect(await readable()).toBe(true)`: Expected true, Received false.
+
+Deliberate breaks in the changed code: 19; 18 caught, the last one by the added "a length of 0".
+Screenshots: `S2F-203-logbook-message-{phone,desktop}.png` in the project folder.
+
+Round 3, 2026-12-26 (its head, CI result and budgets are replaced by the above), answers to the privacy re-read of e6e8a878 and the reviewer's optional point. Head 51b4bdbf on main f1b168de (nothing newer on main).
 - `CI gate`: **not read** on this head; it had just started.
 - Checks: `bin/verify --fast` (3537 examples, 0 failures, 64 pending), Vitest 544, `bin/lint`, `bin/tests-accompany-code`, changed JS lines 70 of 70 and arms 65 of 65: green. The two request spec files pass under the four `SPEC_CLOCK` values. `bin/e2e`, desktop and mobile, the same set as before: 131 passed, 1 skipped (the budget gate, desktop only).
 - Budgets: `application.js` 166,694 B (+904 over main), limit unchanged at 166,700, 6 B left. `application.css` 20,922, unchanged.
