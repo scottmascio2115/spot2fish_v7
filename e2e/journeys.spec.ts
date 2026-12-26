@@ -4680,11 +4680,24 @@ test.describe('catch form offline (S2F-203)', () => {
       await expectFitsScreen(page);
     }
 
+    // The tick was meant for the first fish: with only the weight changed it goes.
+    await page.goto('/catches/new');
+    await fill(page, name, { weight: '6.5' });
+    await share(page).click();
+    await submitForm(page, save(page));
+    await typeInto(page, '#catch_weight', '7.5', { clear: true });
+    await page.clock.fastForward(20_500);
+    await expect(status(page)).toHaveText(EDITED);
+    expect(await shares()).toEqual([false, true, true]);
+    await expect(share(page)).toHaveJSProperty('checked', false);
+    expect(await value(page, 'weight')).toBe('7.5');
+    await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', name);
+
     await page.context().unroute('**/catches');
     await page.goto('/spots');
     await expect.poll(() => stored(page)).toBe(0);
-    await logged(page, name, 2);
-    for (const [weight, ticked] of [['2.5 lb', false], ['4.5 lb', true]] as const) {
+    await logged(page, name, 3);
+    for (const [weight, ticked] of [['2.5 lb', false], ['4.5 lb', true], ['6.5 lb', true]] as const) {
       await page.goto('/catches');
       const id = await cards(page, name).filter({ hasText: weight }).getAttribute('id');
       await page.goto(`/catches/${(id as string).replace('catch_', '')}/edit`);
@@ -4692,36 +4705,54 @@ test.describe('catch form offline (S2F-203)', () => {
     }
   });
 
-  test('catch form offline: Back after a refused save brings nothing of the last fish back', async ({ browser }, testInfo) => {
-    const { page, name } = await atTheWater(browser, testInfo);
-    await page.goto('/catches/new');
-    await form(page).locator('summary').click();
-    await typeInto(page, '#catch_weight', '3.5');
-    await typeInto(page, '#catch_bait_used', 'Wacky Senko');
-    await typeInto(page, '#catch_notes', 'Under the dock');
-    await share(page).click();
-    await submitForm(page, save(page));
-    await expect(form(page)).toContainText('Please fix the highlighted fields below.');
-    await expect(share(page)).toHaveJSProperty('checked', true);
+  for (const [how, changed] of [['', false], [', also when something changed while Save waited', true]] as const) {
+    test(`catch form offline: Back after a refused save brings nothing of the last fish back${how}`, async ({ browser }, testInfo) => {
+      const { page, name } = await atTheWater(browser, testInfo);
+      await page.goto('/catches/new');
+      await form(page).locator('summary').click();
+      await typeInto(page, '#catch_weight', '3.5');
+      await typeInto(page, '#catch_bait_used', 'Wacky Senko');
+      await typeInto(page, '#catch_notes', 'Under the dock');
+      await share(page).click();
+      await submitForm(page, save(page));
+      await expect(form(page)).toContainText('Please fix the highlighted fields below.');
+      await expect(share(page)).toHaveJSProperty('checked', true);
 
-    await fill(page, name);
-    await typeInto(page, '#catch_notes', '', { clear: true });
-    await page.context().setOffline(true);
-    await submitForm(page, save(page));
-    await expect(status(page)).toHaveText(SAVED);
-    await page.context().setOffline(false);
-    await expect.poll(() => stored(page)).toBe(0);
+      await fill(page, name);
+      await typeInto(page, '#catch_notes', '', { clear: true });
+      if (changed) {
+        await page.clock.install();
+        await page.context().route('**/catches', (route) => (route.request().method() === 'POST' ? undefined : route.fallback()));
+        await submitForm(page, save(page));
+        await typeInto(page, '#catch_length', '18');
+        await page.clock.fastForward(20_500);
+        await expect(status(page)).toHaveText(EDITED);
+        // Still on the screen, but for the tick.
+        expect([await value(page, 'weight'), await value(page, 'bait_used')]).toEqual(['3.5', 'Wacky Senko']);
+        await expect(share(page)).toHaveJSProperty('checked', false);
+        await page.context().unroute('**/catches');
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      } else {
+        await page.context().setOffline(true);
+        await submitForm(page, save(page));
+        await expect(status(page)).toHaveText(SAVED);
+        await page.context().setOffline(false);
+      }
+      await expect.poll(() => stored(page)).toBe(0);
 
-    // Within Turbo, so Back shows its copy of the page.
-    await navigate(page, testInfo, '/spots');
-    while (!new URL(page.url()).pathname.endsWith('/catches/new')) await page.goBack();
-    await expect(form(page)).toBeVisible();
-    await expect.poll(() => uuid(page)).toMatch(/^[0-9a-f-]{36}$/);
-    for (const field of ['fish_id', 'weight', 'bait_used', 'notes']) expect(await value(page, field), field).toBe('');
-    await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', '');
-    await expect(share(page)).toHaveJSProperty('checked', false);
-    await logged(page, name, 1);
-  });
+      // Within Turbo, so Back shows its copy of the page.
+      await navigate(page, testInfo, '/spots');
+      while (!new URL(page.url()).pathname.endsWith('/catches/new')) await page.goBack();
+      await expect(form(page)).toBeVisible();
+      await expect.poll(() => uuid(page)).toMatch(/^[0-9a-f-]{36}$/);
+      for (const field of ['weight', 'bait_used', 'notes']) expect(await value(page, field), field).toBe('');
+      // A species still picked when the angler left stays picked, by its own name.
+      await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', changed ? name : '');
+      if (!changed) expect(await value(page, 'fish_id')).toBe('');
+      await expect(share(page)).toHaveJSProperty('checked', false);
+      await logged(page, name, 1);
+    });
+  }
 
   test('catch form offline: the edit form never queues, and a waiting catch is sent from another page', async ({ browser }, testInfo) => {
     const { page, name, spotId } = await atTheWater(browser, testInfo);

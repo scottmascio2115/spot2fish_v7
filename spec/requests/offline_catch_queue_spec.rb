@@ -231,8 +231,7 @@ RSpec.describe 'Offline catch queue', type: :request do
         expect(form['data-controller'].split).to eq(%w[file-preview catch-prefill offline-catch-form])
         expect(form['data-action'].split.grep(/offline-catch-form/))
           .to eq(%w[turbo:submit-start->offline-catch-form#start turbo:submit-end->offline-catch-form#end
-                    pageshow@window->offline-catch-form#shown submit->offline-catch-form#submit
-                    input->offline-catch-form#edit change->offline-catch-form#edit])
+                    pageshow@window->offline-catch-form#shown submit->offline-catch-form#submit])
         expect(form.css('[name]').pluck('name')).to include(*names, 'prefill[spot_id]', 'prefill[bait]')
         expect(form.at_css('[name=client_uuid]').to_h)
           .to include('type' => 'hidden', 'data-offline-catch-form-target' => 'uuid', 'autocomplete' => 'off')

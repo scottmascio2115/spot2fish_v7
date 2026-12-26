@@ -29,7 +29,7 @@ const page = ({ prefill = true } = {}) => `
       data-controller="file-preview offline-catch-form${prefill ? " catch-prefill" : ""}"
       data-action="turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd
         turbo:submit-start->offline-catch-form#start turbo:submit-end->offline-catch-form#end pageshow@window->offline-catch-form#shown
-        submit->offline-catch-form#submit input->offline-catch-form#edit change->offline-catch-form#edit"
+        submit->offline-catch-form#submit"
       data-offline-catch-form-combobox-outlet="${FORM} .m3-combobox" data-offline-catch-form-catch-prefill-outlet="${FORM}"
       data-catch-prefill-baits-value='{"3":"Worm","4":"Frog"}' data-catch-prefill-bait-value="${prefill ? "Worm" : ""}">
     <input type="hidden" name="client_uuid" data-offline-catch-form-target="uuid">
@@ -320,6 +320,69 @@ describe("offline_catch_form_controller", () => {
       expect([field("fish_id").value, field("weight").value]).toEqual(["1", "3.5"])
       expect(uuid()).not.toBe(sent)
       expect($("[name=from], [name^=prefill]")).toBeNull()
+    })
+
+    // One fish's share choice never carries over to the next.
+    it("the tick untouched and the weight changed: the tick goes, the weight stays", async () => {
+      fill()
+      field("public").checked = true
+      await tapSave(hangs)
+      type("weight", "5")
+      noAnswer()
+      await later(20_000)
+      expect(waiting()).toMatchObject([{ share: true, size: { weight: "3.5" } }])
+      expect([status(), field("weight").value, field("public").checked]).toEqual([EDITED, "5", false])
+    })
+
+    it("the box ticked and the weight changed: both stay", async () => {
+      fill()
+      await tapSave(hangs)
+      type("weight", "5")
+      tick(true)
+      noAnswer()
+      await later(20_000)
+      expect(waiting()).toMatchObject([{ share: false }])
+      expect([status(), field("weight").value, field("public").checked]).toEqual([EDITED, "5", true])
+    })
+
+    it("nothing but the focus: the form is cleared as always", async () => {
+      fill()
+      await tapSave(hangs)
+      for (const event of ["input", "change", "blur"]) field("length").dispatchEvent(new Event(event, { bubbles: true }))
+      noAnswer()
+      await later(20_000)
+      expect([status(), field("length").value]).toEqual([SAVED, ""])
+    })
+
+    // After a refused save the attributes hold what it sent, and Turbo's Back
+    // copies them. The screen keeps what it shows.
+    it("a copy of the page has none of the refused values, and the screen all it had", async () => {
+      fill({ weight: "", bait_used: "" })
+      for (const [name, old] of [["weight", "3.5"], ["bait_used", "Old bait"], ["notes", "Old notes"], ["weather_conditions", "Old"]]) {
+        field(name).setAttribute("value", old)
+      }
+      field("notes").value = field("weather_conditions").value = ""
+      $("#species").setAttribute("value", "Bluegill")
+      field("public").setAttribute("checked", "")
+      field("public").checked = true
+      const untouched = field("length") // shown from its attribute, never typed in
+      untouched.replaceWith(Object.assign(document.createElement("input"), { name: "catch[length]" }))
+      field("length").setAttribute("value", "18")
+      field("weight").value = "2"
+
+      await tapSave(hangs)
+      pick("Walleye")
+      noAnswer()
+      await later(20_000)
+
+      expect(status()).toBe(EDITED)
+      expect(waiting()).toMatchObject([{ fish_name: "Bluegill", size: { length: "18", weight: "2" } }])
+      expect([field("fish_id").value, $("#species").value]).toEqual(["2", "Walleye"])
+      expect([field("weight").value, field("length").value, field("caught_at").value]).toEqual(["2", "18", OPENED])
+      for (const old of [...["weight", "length", "bait_used", "weather_conditions", "notes"].map(field), $("#species")]) {
+        expect(old.getAttribute("value")).toBe("")
+      }
+      expect(field("public").hasAttribute("checked")).toBe(false)
     })
 
     it("a field, and Save then logs it as another catch", async () => {
