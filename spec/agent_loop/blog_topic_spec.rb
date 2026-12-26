@@ -11,9 +11,14 @@ RSpec.describe 'A blog post from a topic' do
   let(:announcer) { File.read(File.join(root, '.claude/agents/announcer.md')) }
   let(:critic) { File.read(File.join(root, '.claude/agents/blog-critic.md')) }
 
+  # The other skills that spend tokens wait for a typed command. This one starts
+  # from Scott's topic in plain words, which he asked for and decisions.md records.
   it 'starts from a topic in plain words, but only from Scott' do
-    expect(meta['description']).to include('topic', 'Scott')
+    decisions = File.read(File.join(root, 'work/decisions.md'))
+
+    expect(meta['description']).to include('Use only when Scott himself gives a topic')
     expect(meta).not_to have_key('disable-model-invocation')
+    expect(decisions).to include('"I just give you a topic and you write the blog post and linked in comment')
     expect(announcer).to include('`topic: <what Scott said>`')
   end
 
@@ -37,6 +42,7 @@ RSpec.describe 'A blog post from a topic' do
 
   it 'never describes something that does not exist' do
     expect(skill).to include('Never write about something we don\'t have')
+    expect(skill).to include('reviewed by the `reviewer` and tested by `qa`', 'Scott merges it')
   end
 
   it 'is named by the agents it spawns and by CLAUDE.md' do
