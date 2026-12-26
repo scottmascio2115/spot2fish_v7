@@ -24,6 +24,7 @@ module RouteAccess
     'agentic_flows#show' => 'public engineering page',
     'agentic_flows#view' => 'its view-count beacon, same rules as blog#view',
     'blog#index' => 'public engineering blog',
+    'blog#path' => 'one learning path through the engineering blog (content/blog/paths.yml)',
     'blog#show' => 'one engineering blog post (Markdown from content/blog)',
     'blog#view' => 'blog view-count beacon from signed-out readers: adds one deduplicated daily count, ' \
                    'stores no IP or cookie, throttled per IP',

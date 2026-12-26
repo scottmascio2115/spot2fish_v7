@@ -99,6 +99,96 @@ RSpec.describe 'Engineering blog' do
     end
   end
 
+  describe 'finding a post' do
+    def page = response.parsed_body
+    def listed = page.css('.blog-list__title a').map { |link| link['href'].delete_prefix('/blog/') }
+
+    it 'filters by tag, keeping the search and the sort in the links' do
+      tag = post_record.tags.first
+      get blog_path(tag:, sort: 'oldest')
+
+      expect(listed).to eq(BlogPost.published.select { |post| post.tags.include?(tag) }.map(&:slug).reverse)
+      expect(page.at_css('nav.blog-tags [aria-current]').text).to include(BlogPost::TAGS.fetch(tag))
+      expect(page.css('.blog-sort a').pluck('href')).to all(include("tag=#{tag}"))
+      expect(page.at_css('.blog-find input[name=tag]')['value']).to eq(tag)
+      expect(page.at_css('link[rel=canonical]')['href']).to eq(blog_url)
+    end
+
+    it 'offers only tags that a published post has, with how many' do
+      get blog_path
+      counts = BlogPost.published.flat_map(&:tags).tally
+      labels = page.css('nav.blog-tags a').map { |link| link.text.squish }
+      expect(labels).to eq(['All', *BlogPost::TAGS.filter_map { |tag, name| "#{name} #{counts[tag]}" if counts[tag] }])
+    end
+
+    it 'searches titles' do
+      get blog_path(q: post_record.title.upcase)
+      expect(listed).to eq([post_record.slug])
+      expect(page.at_css('.blog-find input[type=search]')['value']).to eq(post_record.title.upcase)
+    end
+
+    it 'says so when nothing matches, escapes the search and offers the way back' do
+      get blog_path(q: '<b>trout</b>')
+      expect(listed).to be_empty
+      expect(page.at_css('.blog-results').text).to include('No posts', '<b>trout</b>')
+      expect(page.at_css('.blog-results a')['href']).to eq('/blog')
+    end
+
+    it 'ignores an unknown tag and malformed filters' do
+      ['/blog?tag=nope', '/blog?tag[]=testing', '/blog?q[a]=x', '/blog?q=%20'].each do |url|
+        get url
+        expect(response).to have_http_status(:ok)
+        expect(listed).to eq(BlogPost.published.map(&:slug))
+      end
+    end
+  end
+
+  describe 'learning paths' do
+    let(:path) { BlogPath.published.first }
+
+    it 'lists each path on the index' do
+      get blog_path
+      links = response.parsed_body.css('.blog-path-card a').pluck('href')
+      expect(links).to eq(BlogPath.published.map { |item| blog_learning_path_path(item.slug) })
+    end
+
+    it 'shows the posts of a path in reading order, and is in the sitemap' do
+      get blog_learning_path_path(path.slug)
+      expect(response).to have_http_status(:ok)
+      page = response.parsed_body
+      expect(page.at_css('h1').text).to eq(path.title)
+      expect(page.css('.blog-steps a').pluck('href')).to eq(path.posts.map { |post| blog_post_path(post.slug) })
+      expect(page.at_css('link[rel=canonical]')['href']).to eq(blog_learning_path_url(path.slug))
+      get '/sitemap.xml'
+      expect(response.body).to include(blog_learning_path_url(path.slug))
+    end
+
+    it 'never names an unpublished post, and says more is on the way' do
+      draft = BlogPost.new(path: 'x.md', body: '', meta: { 'slug' => 'secret-draft', 'title' => 'Secret draft',
+                                                           'date' => '2026-12-01', 'published' => false })
+      allow(BlogPost).to receive(:all).and_return([*BlogPost.all, draft])
+      item = BlogPath.new('slug' => 'p', 'title' => 'P', 'summary' => 's',
+                          'posts' => [*BlogPost.published.first(2).map(&:slug), 'secret-draft'])
+      allow(BlogPath).to receive(:all).and_return([item])
+
+      get blog_learning_path_path('p')
+      expect(response.body).to include('More posts are on the way')
+      expect(response.body).not_to include('Secret draft', 'secret-draft')
+    end
+
+    it 'points a reader at the next post of the path' do
+      get blog_post_path(path.posts.first.slug)
+      footer = response.parsed_body.at_css('.blog-next')
+      expect(footer.css('a').pluck('href')).to include(blog_learning_path_path(path.slug),
+                                                       blog_post_path(path.posts.second.slug))
+    end
+
+    it 'answers 404 for an unknown path' do
+      get '/blog/paths/nope'
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe 'view counts' do
     let(:browser) { 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15' }
     let(:headers) { { 'User-Agent' => browser } }

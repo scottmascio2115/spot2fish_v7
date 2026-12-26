@@ -22,30 +22,69 @@
   </p>
 </section>
 
-<% if @posts.empty? %>
+<% if @tag_counts.empty? %>
   <p class="blog-empty">The first post is on its way.</p>
 <% else %>
-  <% if @posts.many? %>
+  <% if @paths.any? %>
+    <section class="blog-paths" id="paths" aria-labelledby="paths-heading">
+      <h2 id="paths-heading">Learning paths</h2>
+      <p class="blog-meta">Posts on one topic, in the order to read them.</p>
+      <ul class="blog-paths__list">
+        <% @paths.each do |path| %>
+          <li class="blog-path-card">
+            <h3><%= link_to path.title, blog_learning_path_path(path.slug) %></h3>
+            <p><%= path.summary %></p>
+            <p class="blog-meta"><%= pluralize(path.posts.size, 'post') %> · <%= path.minutes %> min read</p>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <%# Tags, search and sort swap only this frame, so the reader keeps their place.
+      Links to a post leave it (target _top). %>
+  <%= turbo_frame_tag 'blog_posts', target: '_top', class: 'blog-find' do %>
+    <h2 id="posts">All posts</h2>
+    <%= form_with url: blog_path, method: :get, class: 'm3-public-search', data: BlogHelper::BLOG_LIST_FRAME do %>
+      <input type="search" name="q" value="<%= @query %>" maxlength="100" autocomplete="off" placeholder="Search posts by title" aria-label="Search posts by title">
+      <%= hidden_field_tag :tag, @tag, id: nil if @tag %>
+      <%= hidden_field_tag :sort, @sort, id: nil unless @sort == BlogPost::DEFAULT_SORT %>
+      <button type="submit" class="m3-btn m3-btn--filled">Search</button>
+    <% end %>
+    <nav class="blog-tags" aria-label="Filter posts by tag">
+      <% [nil, *BlogPost::TAGS.keys.select { |tag| @tag_counts[tag] }].each do |tag| %>
+        <%= blog_tag_filter(tag) %>
+      <% end %>
+    </nav>
     <nav class="blog-sort" aria-label="Sort posts">
       <div class="m3-segmented">
         <% BlogPost::SORTS.each do |sort| %>
-          <%= blog_sort_link(sort, @sort) %>
+          <%= blog_sort_link(sort) %>
         <% end %>
       </div>
     </nav>
-  <% end %>
-  <ol class="blog-list">
-    <% @posts.each do |post| %>
-      <li class="blog-list__item">
-        <article>
-          <p class="blog-meta"><time datetime="<%= post.date.iso8601 %>"><%= post.date.strftime('%B %-d, %Y') %></time></p>
-          <h2 class="blog-list__title"><%= link_to post.title, blog_post_path(post.slug) %></h2>
-          <% if (views = blog_view_count(@view_totals[post.slug])) %>
-            <p class="blog-meta blog-views"><%= views %></p>
-          <% end %>
-          <p class="blog-list__summary"><%= post.summary %></p>
-        </article>
-      </li>
+    <% if @tag || @query %>
+      <p class="blog-results" role="status">
+        <%= blog_results_label(@posts.size) %>.
+        <%= link_to 'Show all posts', blog_filter_path(tag: nil, q: nil), data: BlogHelper::BLOG_LIST_FRAME %>
+      </p>
     <% end %>
-  </ol>
+    <% if @posts.any? %>
+      <ol class="blog-list">
+        <% @posts.each do |post| %>
+          <li class="blog-list__item">
+            <article>
+              <p class="blog-meta"><time datetime="<%= post.date.iso8601 %>"><%= post.date.strftime('%B %-d, %Y') %></time></p>
+              <h2 class="blog-list__title"><%= link_to post.title, blog_post_path(post.slug) %></h2>
+              <% if (views = blog_view_count(@view_totals[post.slug])) %>
+                <p class="blog-meta blog-views"><%= views %></p>
+              <% end %>
+              <p class="blog-list__summary"><%= post.summary %></p>
+              <%= render 'blog/tags', post: %>
+            </article>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+  <% end %>
 <% end %>

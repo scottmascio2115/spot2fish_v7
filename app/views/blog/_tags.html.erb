@@ -1,0 +1,6 @@
+<%# The tags of `post`, each linking to /blog filtered by it. %>
+<ul class="blog-tags" aria-label="Tags">
+  <% post.tags.each do |tag| %>
+    <li><%= link_to BlogPost::TAGS.fetch(tag), blog_path(tag:, anchor: 'posts'), class: 'm3-chip blog-tag' %></li>
+  <% end %>
+</ul>

@@ -1421,13 +1421,16 @@ features:
       the newest one. View counts (BlogPageView): one per visitor per day per
       page, posts and the index, shown under a post's title from 100 views and
       on /admin always. Readers can sort the index newest first (default),
-      oldest first or by most views (?sort=oldest, ?sort=views).
-    routes: [/blog, /blog/:slug, /blog/views, /blog/:slug/views]
+      oldest first or by most views (?sort=oldest, ?sort=views), filter it by
+      tag (?tag=) and search titles (?q=). Learning paths (/blog/paths/:slug)
+      list posts on one topic in reading order, and a post points at the next.
+    routes: [/blog, /blog/:slug, /blog/paths/:slug, /blog/views, /blog/:slug/views]
     code:
       - app/controllers/blog_controller.rb
       - app/controllers/concerns/counts_page_views.rb
       - app/helpers/blog_helper.rb
       - app/models/blog_post.rb
+      - app/models/blog_path.rb
       - app/models/blog_page_view.rb
       - app/javascript/controllers/blog_view_controller.js
       - db/migrate/20261221010000_create_blog_page_views.rb
@@ -1437,6 +1440,7 @@ features:
       - content/blog/**
     specs:
       - spec/models/blog_post_spec.rb
+      - spec/models/blog_path_spec.rb
       - spec/models/blog_page_view_spec.rb
       - spec/requests/blog_spec.rb
       - spec/javascript/controllers/blog_view_controller.test.js
@@ -1448,7 +1452,12 @@ features:
       when its PR merges (published: true); BlogPost#problems lists format
       problems and the spec fails on any. Markdown is rendered with HTML
       filtered and sanitized.
-      Its styles are a stylesheet of its own (blog.scss), linked by both views
+      Every post needs `tags` from BlogPost::TAGS (the spec fails otherwise).
+      Paths live in content/blog/paths.yml (BlogPath): unpublished posts in one
+      are never named, the page only says more is on the way, and a path shows
+      from two published posts. Tags, search and sort swap the blog_posts Turbo
+      frame; filtered pages keep /blog as their canonical URL.
+      Its styles are a stylesheet of its own (blog.scss), linked by every view
       and tracked "dynamic", so Turbo visits in and out stay Turbo visits.
       View counts: the page sends a beacon (blog_view_controller.js) to POST
       /blog/views or /blog/:slug/views (/agentic-flow/views on that page) after

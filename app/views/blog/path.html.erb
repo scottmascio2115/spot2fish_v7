@@ -1,0 +1,39 @@
+<% content_for :title, "#{@path.title}: a Learning Path" %>
+<% content_for :meta_description, "#{@path.summary} #{@path.posts.size} posts in reading order, from the Spot2Fish engineering blog." %>
+<% content_for :canonical, blog_learning_path_url(@path.slug) %>
+<%# Tracked "dynamic" for the reason given in index. %>
+<% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Engineering Blog', blog_url], [@path.title, blog_learning_path_url(@path.slug)]])) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <%= link_to 'Engineering Blog', blog_path %> ›
+  <span><%= @path.title %></span>
+</nav>
+
+<article class="blog-post">
+  <header class="blog-post__header">
+    <p class="blog-meta">Learning path · <%= pluralize(@path.posts.size, 'post') %> · <%= @path.minutes %> min read</p>
+    <h1><%= @path.title %></h1>
+    <p class="blog-post__summary"><%= @path.summary %></p>
+  </header>
+
+  <ol class="blog-steps">
+    <% @path.posts.each do |post| %>
+      <li>
+        <h2 class="blog-list__title"><%= link_to post.title, blog_post_path(post.slug) %></h2>
+        <p class="blog-list__summary"><%= post.summary %></p>
+        <p class="blog-meta"><%= post.minutes %> min read</p>
+      </li>
+    <% end %>
+  </ol>
+  <% if @path.more_coming? %>
+    <p class="blog-meta">More posts are on the way.</p>
+  <% end %>
+
+  <footer class="blog-post__footer">
+    <p><%= link_to '← All posts', blog_path %></p>
+  </footer>
+</article>
