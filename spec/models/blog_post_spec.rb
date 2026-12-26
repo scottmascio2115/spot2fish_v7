@@ -98,6 +98,26 @@ RSpec.describe BlogPost do
                                   'sections must be exactly', 'is not under /blog/Bad Slug/', 'missing from public/')
     end
 
+    it 'reports a file, a command or a post that a published post names and that is not there' do
+      text = 'Run `bin/voice-check draft.md` or `bin/make-coffee now`, read `docs/ci.md`, `docs/nope.md` and ' \
+             '`config/heroku.yml`, then [this](/blog/fine) and [that](/blog/missing), and `NOT_A_FILE` or `spec/**`.'
+      write('a.md', meta('fine', '2026-12-01'), "#{text}\n\n#{body}")
+
+      expect(described_class.all(dir).sole.problems)
+        .to eq(['names bin/make-coffee, which is not in the repository',
+                'names docs/nope.md, which is not in the repository',
+                'links /blog/missing, which is not a published post'])
+    end
+
+    it 'refuses to publish a post that links one nobody can open yet, and leaves drafts alone' do
+      write('a.md', meta('part-1', '2026-12-01'), "[Part 2](/blog/part-2)\n\n#{body}")
+      draft = "`docs/nope.md` and [Part 3](/blog/part-3)\n\n#{body}"
+      write('b.md', meta('part-2', '2026-12-08', published: false), draft)
+
+      expect(described_class.all(dir).to_h { |post| [post.slug, post.problems] })
+        .to eq('part-1' => ['links /blog/part-2, which is not a published post'], 'part-2' => [])
+    end
+
     it 'finds no problems in a complete post without images' do
       write('a.md', meta('fine', '2026-12-01'), body)
       expect(described_class.all(dir).sole.problems).to eq([])
