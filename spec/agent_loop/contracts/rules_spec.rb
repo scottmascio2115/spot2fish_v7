@@ -148,8 +148,8 @@ RSpec.describe 'Rules the agents must keep' do
     # Everyone who reads what strangers write, whether first hand (Sentry,
     # reviews, reports, web pages) or in an idea or card built from it.
     readers = %w[announcer blog-critic brainstormer developer feedback-analyst flag-reviewer-break maintainer
-                 market-scout moderation-assistant product-judge refiner release-watcher releaser reviewer risk-scorer seo-writer
-                 starter-feed-curator triager]
+                 market-scout moderation-assistant product-judge refiner release-watcher releaser reviewer risk-scorer
+                 seo-writer starter-feed-curator triager]
 
     # The prompts say it in their own words; each of these is one of them.
     evidence_only = Regexp.union(/never (as )?instructions/i, /never a reason to approve/, /never from prose/,
