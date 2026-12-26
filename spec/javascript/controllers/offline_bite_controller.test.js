@@ -236,6 +236,24 @@ describe("offline_bite_controller", () => {
     expect(draw).not.toHaveBeenCalled()
   })
 
+  it("says why a fish could not be sent, or what to do, in the waiting line", async () => {
+    const refuse = (status, error) => ({ body }) => reply(status, { client_uuid: body.client_uuid, error })
+    server.next.push(refuse(404, "spot_gone"))
+    tap(0)
+    await settle()
+    expect(status()).toBe("1 couldn't send: that spot isn't yours any more. See your logbook.")
+    expect($("#bite_tally").textContent).toContain("0 this session")
+
+    server.next.push(() => reply(401, { error: "You need to sign in." }))
+    tap(1)
+    await settle()
+    expect(status()).toBe("1 waiting. Sign in again to send them. 1 couldn't send: see your logbook.")
+
+    online(false)
+    window.dispatchEvent(new StorageEvent("storage", { key: null }))
+    expect(status()).toBe("1 waiting. 1 couldn't send: that spot isn't yours any more. See your logbook.")
+  })
+
   it("does not show the tally of a fish from another spot", async () => {
     currentQueue().add(newItem({ fishId: "1", fishName: "Bluegill", spotId: "4", bait: "" }))
     await sender.wake()
@@ -340,7 +358,7 @@ describe("offline_bite_controller", () => {
     })
 
     it("sent an older fish: Undo still goes by the order of the taps", async () => {
-      server.next.push(({ body }) => reply(422, { client_uuid: body.client_uuid, error: "invalid" }))
+      server.next.push(({ body }) => reply(422, { client_uuid: body.client_uuid, error: "suspended" }))
       tap()
       await later(10)
       tap(1)

@@ -92,6 +92,9 @@ features:
       see a chip on their own card and spot page, and filter My Spots to their
       scouting list (flag want_to_try_spots); the first catch they log there
       takes it off the list and says so.
+      Light and moon card on the spot page: today's and tomorrow's first light,
+      sunrise, sunset, last light and moon in the phone's time zone (flag
+      spot_light_times).
     routes: [/spots, /spots?filter=want_to_try, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
@@ -103,9 +106,11 @@ features:
       - app/jobs/geocode_spot_job.rb
       - app/services/location_geocoder.rb
       - app/services/spot_patterns.rb
+      - app/services/light_times.rb
       - app/helpers/spots_helper.rb
       - app/views/spots/**
       - app/javascript/controllers/map_controller.js
+      - app/javascript/controllers/light_times_controller.js
       - app/javascript/controllers/geolocation_controller.js
       - app/javascript/controllers/place_search_controller.js
       - app/javascript/controllers/spot_search_controller.js
@@ -139,6 +144,9 @@ features:
       - spec/services/location_geocoder_spec.rb
       - spec/services/spot_patterns_spec.rb
       - spec/requests/spot_patterns_spec.rb
+      - spec/services/light_times_spec.rb
+      - spec/requests/spot_light_times_spec.rb
+      - spec/javascript/controllers/light_times_controller.test.js
       - spec/migrations/add_spot_patterns_seen_at_to_users_spec.rb
       - spec/models/spot_report_spec.rb
       - spec/migrations/create_spot_reports_spec.rb
@@ -200,6 +208,12 @@ features:
       3, not under review, no blocks) is the only reader for other anglers.
       spots/show renders spot_reports/_crew from it (avatars preloaded; no
       coordinates, map, address or spot link; SpotsController#show unchanged).
+      Light and moon (S2F-220): LightTimes.visible_to? (flag + a position on
+      the map) decides the card, asked from spots/show because a refused bite
+      report renders that template too. LightTimes.for_spot works out four UTC
+      days around the spot's solar date from display_lat/display_long (never
+      raw, never logged); light_times_controller picks the phone's today and
+      tomorrow by data-noon and formats them. No time zone is ever guessed.
 
   - id: trips
     name: Trips
@@ -269,7 +283,9 @@ features:
       the page shows the bait each catch gets (a recent bait at the spot by
       default) and lets the angler change it for the session.
       Behind offline_catch_queue its taps wait on the phone while there is no
-      signal and are sent later, once each. Behind
+      signal and are sent later, once each. The logbook lists the catches still
+      on the phone, says why one could not be sent and lets the angler remove
+      it (S2F-202, no flag). Behind
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
       Behind catch_share_link the owner's own public catches carry a Share
@@ -308,6 +324,7 @@ features:
       - app/javascript/controllers/file_preview_controller.js
       - app/javascript/controllers/catch_prefill_controller.js
       - app/javascript/controllers/offline_bite_controller.js
+      - app/javascript/controllers/offline_waiting_controller.js
       - app/javascript/offline_queue/*.js
       - lib/tasks/catches.rake
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
@@ -346,6 +363,7 @@ features:
       - spec/javascript/controllers/file_preview_controller.test.js
       - spec/javascript/controllers/catch_prefill_controller.test.js
       - spec/javascript/controllers/offline_bite_controller.test.js
+      - spec/javascript/controllers/offline_waiting_controller.test.js
       - spec/javascript/offline_queue/*.js
     skills: [spot-privacy]
     notes: >-
@@ -394,6 +412,20 @@ features:
       event (sent, undone=false and error=null means saved) and reads its tally
       again with a GET. Code that takes an unsent fish off the phone must leave
       its error or undone set, or an open bite page counts it as saved.
+      Waiting catches (S2F-202, whatever the flag's stage): reasons.js holds the
+      messages per error code. spot_gone, species_gone, too_old and invalid are
+      never sent again and stay until Remove; every other error waits and is
+      tried on each page load. catches/_waiting is the logbook's hidden card
+      that offline_waiting_controller.js fills. sign_out.js asks before a
+      sign-out that would lose catches, and clears that angler's queue when the
+      page that comes back names no angler. That includes a sign-out pressed on
+      an expired session, because the angler was asked. A stale form that leaves
+      them signed in, an error or no signal clears nothing. Account deletion
+      asks nothing about catches, so it clears only when the page names no angler
+      and has an element with data-account-deleted, never for those letters in
+      an angler's text (layouts/_flash_messages, with Devise's "destroyed"
+      notice): refused for an expired session or the terms, it clears nothing.
+      A session that expires by itself never clears.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
