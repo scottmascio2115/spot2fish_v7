@@ -27,7 +27,11 @@ Coverage only tells you a line ran while the tests were running. It doesn't tell
 
 Test-driven development (TDD) is an old answer to this. You write the test first and watch it fail, and then you write the code that makes it pass. Without that first failure I'm back to not knowing if it can.
 
-For code, that's a rule for the developer agent now. It has to commit the failing tests on their own before it touches the app, so I can open the history and see the order. It's done that more than 50 times since December 12. For the files I worry about most, `bin/mutation-test` does that break-a-line check for every line, and complains if the tests stay green. That's called mutation testing, and most languages have a tool for it.
+For code, that's a rule for the developer agent now. It has to commit the failing tests on their own before it touches the app, so I can open the history and see the order. It's done that more than 50 times since December 12.
+
+Breaking a line to see if a test notices has a name, mutation testing, and a script can do it for you. It makes one small mistake in a copy of the code, called a mutant, and runs the tests. Say a limit is written as `if count >= 5`. One mutant changes that to `count > 5`, so people get one more than they should. Another deletes the check. If a test fails, the mutant is "killed", which is what you want. If everything still passes, it "survived", and you've found a bug your tests would let through.
+
+I run it on 23 parts of the app where a wrong line would leak a spot's location, let someone delete what isn't theirs or run up my AI bill. `config/mutation.yml` lists them, each with the tests that should notice, and `bin/mutation-test` does the breaking. The first run on the code that strips locations out of photos made 173 mutants, and 70 of them survived. Each survivor then needed a new test, or a written reason why that change can't matter. It runs every night and on any pull request that touches those files, and one survivor turns it red. It's too slow to run on everything. The Skipper chat code alone has 119 mutants and takes almost 3 minutes. If you want to try it, there's Stryker for JavaScript, mutmut for Python, PIT for Java and mutant for Ruby (check its license if your code isn't open source).
 
 Settings came next. `docs/env_vars.yml` lists every environment variable the app reads, and a test fails if the list and the code don't match. Other tests start the app with a value missing, blank or mistyped, which is how the `abc` one turned up.
 
