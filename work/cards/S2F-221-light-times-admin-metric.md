@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [migration, admin, spot-privacy, test]
-attempts: { review: 0, qa: 0, tests: 1, conflicts: 0, refine: 0 }
+attempts: { review: 0, qa: 0, tests: 1, conflicts: 1, refine: 0 }
 risk: auto_merge/high
 pr: 468
 ---
@@ -105,16 +105,16 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/468, head `32a70d1d` on
 
 ## Migrations
 Verdict: pass
-Head `32a70d1d0c2356322029c0a05e0789bad3c61522`, checked 2026-12-25 against `origin/main` cd18eecd. One migration: `db/migrate/20261225100000_add_light_times_seen_at_to_user_spots.rb`.
+Head `19ca9c6e7c86993dbe7260ea537608ce1bb459d4` (catch-up merge), checked 2026-12-26 against `origin/main` f1b168de. One migration: `db/migrate/20261225100000_add_light_times_seen_at_to_user_spots.rb`. The catch-up changed nothing under `db/`, and main brought no schema or migration change since cd18eecd.
 
 **Script:** `bin/migration-guard --base origin/main`: "Migration guard: pass (1 migration(s))", exit 0. No findings.
 
 **Own findings:** none.
 - Expand/contract: one nullable datetime on `user_spots`, no default, NOT NULL, backfill, index or constraint. Code on `main` ignores it, during the release and after a code rollback.
-- Lock: `add_column` (:23) runs under `with_lock_retries` (5s `lock_timeout`, 20 attempts) with `disable_ddl_transaction!`; `if_not_exists` / `if_exists` make re-runs no-ops.
+- Lock: `add_column` (:23) runs under `with_lock_retries` with `disable_ddl_transaction!`; `if_not_exists` / `if_exists` make re-runs no-ops.
 - `down` (:26-27) drops the recorded showings. It is for local use; a code rollback leaves the column in place.
 
-**Round trip** (scratch database `spot2fish_guard_s2f_221`, dropped afterwards):
+**Round trip** (scratch database `spot2fish_guard_s2f_221`, dropped afterwards; worktree removed):
 1. create, then load `origin/main` schema: ok
 2. `db:migrate`: ok
 3. `db/schema.rb` matches what migrate produces (`git diff --exit-code` and an explicit dump): ok
@@ -124,83 +124,103 @@ Head `32a70d1d0c2356322029c0a05e0789bad3c61522`, checked 2026-12-25 against `ori
 7. extra, re-run with the column present and the version row removed: ok, no schema diff
 8. extra, the migration spec, `rollback_roundtrip_spec.rb` and `verify_data_spec.rb`: 44 examples, 0 failures
 
-**CI on this head when checked:** "Old release on the new schema", "Deployed schema migrates to this commit" and "ERB lint + migration guard + test hygiene" succeeded. Playwright e2e and `CI gate` were still running.
+**CI on this head when checked:** "Old release on the new schema", "Deployed schema migrates to this commit" and "ERB lint + migration guard + test hygiene" succeeded. `CI gate` was still running (not part of this verdict).
+
+History: 2026-12-25 pass on 32a70d1d; 2026-12-26 pass on 19ca9c6e after catch-up 1.
 
 ## Review
 Verdict: approve
 
-Round 1 (2026-12-25), full diff `cd18eecd..32a70d1d`. `CI gate` on 32a70d1d: success (Playwright e2e, both RSpec legs, Upgrade path and Rollback safety included). Reviewed by reading and from CI; no spec was run locally by the reviewer.
+Round 2 (2026-12-26), after catch-up 1: head `19ca9c6e7c86993dbe7260ea537608ce1bb459d4` on main `f1b168de7b0fa050fae3fb29ec79cab7ff87c6b9`; before it, head `cd5c832841b4c7f0b6e73c9babe58cb4bcf297e5` on `cd18eecd19133f229dea059ca00bf9bb8c18cf22`. `CI gate` on 19ca9c6e: success (both RSpec legs, Playwright e2e, Upgrade path and Rollback safety included).
 
 Findings: none blocking.
 
-**The write on every GET of the spot page:** acceptable, and what the card asks for.
-- `LightTimes.mark_shown!` (`app/services/light_times.rb:41`) is one autocommit `UPDATE` through the unique index `(user_id, spot_id)`, so it looks at one row at most. When no row matches (reopen within 48 hours, or a non-owner) it writes no row version and takes no row lock, only the ordinary table lock that does not block reads or other writes.
-- A row is rewritten at most once per 48 hours per angler and spot. Two simultaneous first views are safe: the second waits, rechecks the `WHERE` and matches nothing.
-- With the flag off or no usable position there is no statement at all. The card keeps the flag no wider than admins until this is released (the live stage was not checked).
-- Side cost: any `UPDATE` empties Rails' per-request query cache, so an ownership check made before it can be asked once more. It runs before the view renders, so this is small and does not grow with data.
+**The card's own diff: unchanged.** `bin/catch-up-check` says "not clean" for one reason: main also changed `e2e/journeys.spec.ts` (`docs/app_map.yml` is an allowed registry). So this was reviewed by reading, not passed on identity. Of the 19 files, the 18 approved in round 1 have the same added and removed lines as at 32a70d1d. The other is `spec/requests/spots_spec.rb`, changed only by cd5c8328.
 
-**The changed expectation in `spec/requests/spot_patterns_spec.rb:397`:** not a loosening. The quiet view must now have exactly the light-times `UPDATE`, and the written view exactly the two in order; any other `UPDATE` still fails. The two checks on added statements are unchanged, and the separate example that greps for `spot_patterns_seen_at` still proves that the hourly throttle writes nothing.
+**The merge:** its tree is identical to a plain `git merge-tree` of the two parents, so nothing was hand-edited.
+- `e2e/journeys.spec.ts`: this card's 4 lines sit in the admin journey, between the trip forecast and smart catch form checks. S2F-202 changes only the "bite mode offline (S2F-201)" block, far below. No shared helper or assertion is affected and nothing is loosened.
+- `docs/app_map.yml`: S2F-202's lines are all under catches, this card's under spots and admin. Both are complete, no path is listed twice in a feature, and both descriptions still hold.
+- S2F-202 touches no controller, service or schema file, so the write in `show` and the panel behave as reviewed.
+
+**The two new examples (`spec/requests/spots_spec.rb:301`, `:313`):** sound. They check the stored rows after a real request, with nothing stubbed, and the second also checks that the card is on the page and the exact position is not. Run on 19ca9c6e: the file passes (68 examples, 0 failures). With the `LightTimes.mark_shown!` line removed, `:301` fails; with it recording every owner, both fail. `:313` passes with the line removed, as it must: it guards against recording too much.
 
 Optional:
-1. `spec/requests/spot_patterns_spec.rb:408`: "runs on every page view" is true only with `spot_light_times` on and a usable position. When the flag is retired or killed this example needs an edit; saying so in the comment would help.
-2. `app/services/light_times.rb:41`: if this page ever gets busy, skipping the statement for non-owners would save them a round trip. Not needed now, and the card fixes "no read first".
+1. `app/views/admin/dashboard/_light_times.html.erb:2-3`: "the counts are zero while it is off" is not true for up to 7 days after the flag is turned off, as Privacy and QA noted. Reword when the file is next touched.
+2. `spec/requests/spot_patterns_spec.rb:408`: "runs on every page view" is true only with `spot_light_times` on and a usable position (from round 1).
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form changed), 6 n/a, 7 ok, 8 n/a (no backfill; the migration fires nothing), 9 ok (failing specs committed first in efe2ecc4; "refuses the dashboard ... to a member" was green from the start, as Dev says, and guards an existing gate), 10 n/a (counts for admins only), 11 ok (existing admin grid, no new SCSS; the e2e assertion runs at desktop and mobile), 12 ok.
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form changed), 6 n/a, 7 ok, 8 n/a (no backfill; the migration fires nothing), 9 ok (new examples checked by breaking the code), 10 n/a (counts for admins only), 11 ok (existing admin grid; the e2e assertion runs at desktop and mobile), 12 ok.
+
+History: round 1 (2026-12-25) approve on 32a70d1d, 0 findings; it judged the one `UPDATE` per spot page view and the changed expectation in `spot_patterns_spec.rb` acceptable.
 
 ## Privacy
-Privacy auditor on 32a70d1d vs cd18eecd: 0 findings. The timestamp is written only for the viewer's own row, read only inside the admin SQL aggregate, and reaches no API, export, view, log or Sentry payload; the panel shows counts and a percentage only. Side note: the comment at app/views/admin/dashboard/_light_times.html.erb:2-3 says counts are zero while the flag is off, but showings from before it was turned off stay counted for up to 7 days.
+Privacy auditor on 19ca9c6e vs f1b168de (after the catch-up) and on 32a70d1d vs cd18eecd: 0 findings. The timestamp is written only for the viewer's own row, read only inside the admin SQL aggregate, and reaches no API, export, view, log or Sentry payload; the panel shows counts and a percentage only. Side note: the comment at app/views/admin/dashboard/_light_times.html.erb:2-3 says counts are zero while the flag is off, but showings from before it was turned off stay counted for up to 7 days.
 
 ## Visual
 Verdict: pass
-Head `32a70d1d` against `origin/main` cd18eecd, 2026-12-25. Same scratch database and port for both runs, `FEATURE_SPOT_LIGHT_TIMES=on`, comparison run twice with the same result. Screenshots: `/mnt/project-files/feature-loop-2026-12-25/S2F-221/`.
+Re-check after the catch-up: head `19ca9c6e` against `origin/main` f1b168de, 2026-12-26. One worktree, scratch database and port for both runs, `FEATURE_SPOT_LIGHT_TIMES=on`. Comparison run three times with the same result. Screenshots: `/mnt/project-files/feature-loop-2026-12-25/S2F-221/recheck-19ca9c6e/`.
 
-**Covered** (desktop 1280, phone Pixel 7): `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/spots/7` (own spot with the "Light and moon" card, the page that now records a showing), `/admin`. 20 of 22 captures match main, `/spots/7` included (criterion 1, "the page looks the same").
+**Covered** (desktop 1280, phone Pixel 7): `/admin`, `/spots/7` (own spot with the "Light and moon" card), `/catches` (logbook, with nothing waiting to send). The other pages were not repeated; they matched main on `32a70d1d`.
 
-**Differences** (`/admin` only, both viewports, both runs):
-- **intended**: the page is 246 px taller on desktop and 421 px on phone, from the new panel (criterion 3: "`/admin` has a "Light and moon" panel for the last 7 days"). With the panel removed from the page, `/admin` matches main with 0 pixels allowed to differ, on both viewports. `diff-admin-{desktop,mobile}-{expected,actual,diff}.png`
+- `/spots/7` and `/catches`: 0 pixels different from main, both viewports. `{spots-7,catches}-{desktop,mobile}.png`
+
+**Differences** (`/admin` only, both viewports):
+- **intended**: 246 px taller on desktop and 421 px on phone, the same as last round, from the new panel (criterion 3: "`/admin` has a "Light and moon" panel for the last 7 days"). With the panel removed from the page, `/admin` matches main with 0 pixels allowed to differ. `diff-admin-{desktop,mobile}-{expected,actual,diff}.png`
 - **breakage**: none.
 - **noise**: none.
 
-**The panel:** checked with zeros (0 / 0 / 0%) and with made-up data (21 / 9 / 43%), in light and dark, on desktop, phone and 320 px. It sits between "Trip forecast" and "Smart catch form" and matches their title, hint, tiles and spacing. Three tiles in a row on desktop, two plus one on phone, one per row at 320 px; labels wrap, nothing is clipped, no horizontal scroll at phone width. Text is readable in both themes. Seven-digit counts put into the page by hand still fit on phone. `panel-{zeros,data}-{desktop,phone,320}-{light,dark}.png`, `panel-large-numbers-phone-light.png`, `admin-full-*.png`
+**The panel** sits between "Trip forecast" and "Smart catch form", three tiles in a row on desktop, two plus one on phone; readable in light and dark, nothing clipped, no horizontal scroll. It read 1 / 0 / 0% after `/spots/7` was opened. `panel-{desktop,mobile}-{light,dark}.png`
 
-Not from this card: at 320 px `/admin` scrolls sideways by 12 px, and still does with the panel removed; an existing table reaches past the edge there.
+History: 2026-12-25 `32a70d1d` vs cd18eecd pass (11 pages; panel also checked with made-up data and at 320 px, where `/admin` already scrolls 12 px sideways without this card; screenshots one folder up); 2026-12-26 `19ca9c6e` pass.
+
+## Conflicts
+Verdict: resolved. Merge `19ca9c6e7c86993dbe7260ea537608ce1bb459d4` (parents cd5c8328 and main f1b168de, PRs 469 and 462 / S2F-202), pushed. No textual conflict, no hand edit.
+
+- `docs/app_map.yml`: main added S2F-202's waiting-catches files and notes under catches; this card added its migration, spec and notes under spots and admin. Git kept both.
+- `e2e/journeys.spec.ts`: main added the "waiting catches" journeys and changed some bite mode offline lines; this card added the "Light and moon" panel check to the admin journey. Different tests; Git kept both.
+- No rule contradicts another: S2F-202 changes no Ruby app code outside views and no schema. This card's migration is still the newest and `db:migrate` left `db/schema.rb` unchanged.
+- Checks on 19ca9c6e: this card's specs plus S2F-202's request spec 434 examples, 0 failures; `bin/verify --fast` passed (3333 examples, 0 failures, 64 pending); Vitest 483 passed; `bin/lint` and `bin/migration-guard` pass; `bin/e2e` admin dashboard, waiting catches and bite mode offline 50 passed, desktop and mobile (Chromium build 1243 standing in for 1259, which this sandbox lacks). `CI gate` on the new head not read here.
+
+Catch-up: not clean (`bin/catch-up-check` exit 1: "main changed e2e/journeys.spec.ts, which the card's diff touches"; "registry docs/app_map.yml changed on both sides: allowed"). Old base cd18eecd19133f229dea059ca00bf9bb8c18cf22, old head cd5c832841b4c7f0b6e73c9babe58cb4bcf297e5, new main f1b168de7b0fa050fae3fb29ec79cab7ff87c6b9, new head 19ca9c6e7c86993dbe7260ea537608ce1bb459d4.
+
+History: 2026-12-26 catch-up 1, resolved, not clean.
 
 ## QA
 Verdict: pass
 
-Round 1 (2026-12-25) on `32a70d1d`. No tests added and nothing pushed: no gap needed one. `CI gate`, `Tests accompany code`, `RSpec` (runs the changed-lines step) and `Playwright e2e` are green on this head. No mutation check ran and none is needed: the diff touches no file in `config/mutation.yml`.
+Round 2 (2026-12-26) on `19ca9c6e7c86993dbe7260ea537608ce1bb459d4` (main f1b168de, S2F-202 merged in). No tests added, nothing pushed. The card's added and removed lines are identical before and after the catch-up. `CI gate` is green on this head, including RSpec, Playwright e2e, "Tests accompany code", "Old release on the new schema" and "Deployed schema migrates to this commit". No mutation check applies: the diff touches no file in `config/mutation.yml`.
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
-| 1. Owner's showing recorded, not again within 48 hours, nothing else changes | pass | All named specs exist and pass. Live: opening spot 508 as QA Angler wrote one row; a reopen left it alone; a 49-hour-old one was replaced; the spot row and the link's `created_at`/`updated_at` were unchanged. Also recorded with a "Turbo Native iOS" user agent. A co-owner is covered by spec only. The spot page's views are not in the diff. |
-| 2. Nothing recorded with the flag off, no card, a non-owner, a refused bite report | pass | All named specs pass. Live: no row with the flag off, at longitude 181 (no card), or for QA Friend on a shared and a public spot (card visible, not recorded). The refused bite report is covered by spec only. |
-| 3. `/admin` panel | pass | All named specs pass, and the e2e journey on desktop and mobile. Live: 1 / 0 / 0%, then 1 / 1 / 100% after a next-day catch (showing back-dated one day in SQL). `/admin` still loads with a longitude of 1e300. Screenshots `/tmp/qa221/panel-desktop.png` and `panel-mobile.png`; no sideways overflow. See note 1 on the flag. |
-| 4. Member refused, counts only | pass | e2e "admin pages are refused to a member" and "light and moon panel shows counts only" pass. Live: a member is sent to `/`, a signed-out visitor to sign-in; the panel HTML had no spot name, email, coordinate or link. |
-| 5. Migration only adds an empty column | pass | `bin/migration-guard` pass; the migration and `verify_data` specs pass; "Old release on the new schema" and "Deployed schema migrates to this commit" are green in CI. |
+| 1. Owner's showing recorded, not again within 48 hours, nothing else changes | pass | Named specs pass. Live on a phone viewport: opening spot 508 as QA Angler set that one row; a reload left it alone; a 49-hour-old one was replaced; the spot row and the link's dates were unchanged. Opening the logbook records nothing. Also recorded with a "Turbo Native iOS" user agent. Co-owner by spec only. |
+| 2. Nothing recorded with the flag off, no card, a non-owner, a refused bite report | pass | Named specs pass. Live: nothing with the flag off, for QA Friend on a shared and a public spot (card visible), for a blocked viewer (sent to `/spots`) or signed out (sent to sign-in). No card and refused bite report by spec only. |
+| 3. `/admin` panel | pass | Named specs pass. Live: 0 / 0 / 0%, then 1 / 0 / 0% after a showing, then 1 / 1 / 100% after a next-day catch (showing back-dated one day in SQL); zeros with the flag off and nobody shown. Screenshots `/tmp/qa221r2/panel-desktop.png`, `panel-mobile.png`; no sideways overflow at 390 px. |
+| 4. Member refused, counts only | pass | Named request specs pass. Live: a member is sent to `/`, a signed-out visitor to sign-in; the panel HTML had no spot name, email, coordinate or link. |
+| 5. Migration only adds an empty column | pass | `bin/migration-guard` pass; migration and `verify_data` specs pass; both schema workflows green. |
 
-**Do the specs notice a fault?** 23 hand-made faults in the new Ruby code, in a scratch clone, each failed at least one named example: the 48-hour limit (47, 49, inclusive), user and spot filters, `updated_at`, the call in `show`, next day (+2, or later), `caught_at`, co-owner, another spot, UTC dates, the longitude guard, deleted spots, 8 days, house accounts, distinct counts, rounding.
+**With S2F-202:** a bite mode catch tapped without signal stayed on the phone while the spot page was opened, and that reopen changed no showing. The logbook said "1 catch waiting" and `/admin` did not count it. Once sent, it was logged once and the panel went to 1 / 1 / 100%. With nothing waiting, the logbook card is hidden. No script errors on any page, no 500s. Screenshot `/tmp/qa221r2/logbook-waiting-mobile.png`.
 
-**Ran:** the card's eight spec files at the real clock and `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day: 342 examples, 0 failures each. `bin/e2e` 7 passed. `bin/verify --fast` and `bin/spec-for --no-system` over the card's files: 3331 examples, 0 failures, 64 pending each. System specs were not run here (green in CI). A blocked viewer was not tried separately.
+**Ran:** the card's nine spec files plus `spec/requests/offline_catch_queue_spec.rb`, at the real clock and `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day: 434 examples, 0 failures each. Not repeated here, as asked: `bin/verify --fast`, `bin/spec-for` and `bin/e2e` (the resolver ran verify --fast and the journeys on this head). The 23 hand-made faults of round 1 were not repeated either; the app code and the specs that caught them are unchanged.
 
 **Notes, not blocking:**
-1. Criterion 3 says "zeros while the flag is off". That holds if nobody was shown the card in the last 7 days. Turned off after use, the panel keeps counting earlier showings until they are 7 days old (seen live: still 1). This follows from the card's own definition of shown, but the comment in `_light_times.html.erb:2-3` is wrong on it; Privacy noted the same.
-2. A spot at 0,0 shows the card and is recorded. Card and record agree; that position rule is S2F-220's.
+1. A waiting catch counts by the day it reaches the server, not the day it was caught. One caught on the day of the showing and sent the next day is a "yes"; one caught the next day and sent later is missed. The judge accepted the first in Design decisions; the offline queue makes both likelier once `offline_catch_queue` is on.
+2. From round 1, still true: after the flag is turned off, earlier showings stay counted for up to 7 days, so the comment in `_light_times.html.erb:2-3` is wrong on "zero while it is off".
 
-History: round 1 pass.
+History: round 1 (`32a70d1d`) pass; round 2 (`19ca9c6e`) pass.
 
 ## Risk
 Verdict: auto_merge
 
-Round 2 (2026-12-25), head `cd5c832841b4c7f0b6e73c9babe58cb4bcf297e5` against `origin/main` cd18eecd (still main's tip when scored). `bin/risk-score` exit 0.
+Round 3 (2026-12-26), head `19ca9c6e7c86993dbe7260ea537608ce1bb459d4` (catch-up merge) against `origin/main` f1b168de (still main's tip after CI finished). `bin/risk-score` exit 0.
 
 - **Tier:** high, 60 structural points: spot_privacy +20 (`app/controllers/spots_controller.rb`), schema +15 (migration, `db/schema.rb`), admin +5 (`admin_metrics.rb`, `_light_times.html.erb`, `dashboard/index.html.erb`), size +20. 19 files, 669 lines.
-- **Changed-line coverage:** 100% (13 of 13 executable lines, 4 of 4 branch arms); high needs 95%. No app JS changed, so no JS coverage was produced.
-- **Gaps:** none. Round 1 gap 1 is closed by the two request examples in `spec/requests/spots_spec.rb` (the only change since `32a70d1d`, tests only).
+- **Changed-line coverage:** 100% (13 of 13 executable lines); high needs 95%.
+- **Gaps:** none.
 - **Hard stops:** none.
-- **Specs here:** the non-system suite (all 401 spec files outside `spec/system/`), split into three groups run at once, each with its own test database: 1876 + 2078 + 2889 = 6843 examples, 0 failures, 64 pending. Merged whole-app coverage: lines 98.34%, branches 93.02%. System specs cannot start Chrome in this cloud session; they rest on CI ("RSpec (system)" green).
-- **CI on this head:** `CI gate` success, Playwright e2e included; no failed check run.
+- **Specs here:** every spec file outside `spec/system/` (401), in three groups run at once, each with its own test database: 1886 + 2346 + 2617 = 6849 examples, 0 failures, 64 pending. Merged whole-app coverage: lines 98.34%, branches 93.02%. System specs cannot start Chrome in this cloud session; they rest on CI ("RSpec (system)" green).
+- **CI on this head:** `CI gate` success; "RSpec", "Playwright e2e", "Deployed schema migrates to this commit" and "Old release on the new schema" included; no failed check run.
+- **Other sections when scored:** `## Migrations` and `## Visual` cover 19ca9c6e. `## Review` and `## QA` still show round 1 on `32a70d1d`; neither covers this head yet. This verdict is on the code, coverage and CI only and does not stand in for them (the catch-up was not clean, see `## Conflicts`).
 
-History: round 1 `32a70d1d` more_tests/high, coverage 100%, 1 gap; round 2 `cd5c8328` auto_merge/high, coverage 100%, 0 gaps.
+History: round 1 `32a70d1d` more_tests/high, coverage 100%, 1 gap; round 2 `cd5c8328` auto_merge/high, coverage 100%, 0 gaps; round 3 `19ca9c6e` auto_merge/high, coverage 100%, 0 gaps.
 
 ## Tests
 Round 1 (2026-12-25), QA in risk-gaps mode. New head `cd5c832841b4c7f0b6e73c9babe58cb4bcf297e5` (tests only, one commit on `32a70d1d`; risk must be scored again on it).
@@ -224,3 +244,8 @@ Round 1 (2026-12-25), QA in risk-gaps mode. New head `cd5c832841b4c7f0b6e73c9bab
 **`bin/risk-score`:** still `more_tests` (high, 60 points), exit 1. The request spec gap is gone. The one gap left is `uncovered_lines` in `app/services/admin_metrics.rb` (20%), because `coverage/` held only this one spec file's run; it was 100% after the wide suite on `32a70d1d`. Score again after `rm -rf coverage` and the wide suite. `CI gate` on the new head was not checked.
 
 History: round 1, 1 gap closed.
+
+## Release
+- Before merge (2026-12-25 ET, 2026-12-26 03:11Z): live is Heroku v311, commit f1b168de7b0fa050fae3fb29ec79cab7ff87c6b9 (rollback target). Release slot free; releaser re-checked head 19ca9c6e: CI gate success, "Old release on the new schema" success, hard_stops empty.
+- Not merged (2026-12-26 UTC): the merge call for PR 468 was denied by the Claude Code auto mode classifier ("[Destructive or Unwanted Actions]"). Not retried. Status stays ready_to_release.
+- Not merged (2026-12-26 UTC, the one permitted retry): denied again by the Claude Code auto mode classifier ("[Destructive or Unwanted Actions]"). Checks on 19ca9c6e passed just before. No other route tried. Status stays ready_to_release; needs Scott.

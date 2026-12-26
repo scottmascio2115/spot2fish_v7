@@ -1865,3 +1865,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: no app code is at fault: cd18eecd has the same tree (1f7c8832) as PR head 587f16e3, where XCUITest and CI gate passed. It needs a fresh green run on main: Scott re-runs the iOS UI run and then the CI gate run, or the next merge to main that leaves iOS UI not applicable deploys it (that release then needs its own watch). Do not build a fix card unless both fail. Any change to the CI workflows is gate_integrity, Scott's call.
 - Value: medium  ·  Effort: S
 - Risks: agents get 403 on re-running workflows.
+
+## I-206: The rollback check still boots a release from July, not the one we would roll back to
+- Kind: health
+- Source: releaser (S2F-221, 2026-12-26)
+- Status: new
+- Problem: `db/rollback_safety.yml` names `954fc19c` (schema 20260705222036) as the deployed release, but production has moved on many times since. The "Old release on the new schema" check proves the wrong pair, so a migration that breaks the release we would really roll back to could pass CI.
+- Evidence: `db/rollback_safety.yml` on f1b168de; production was v311 (f1b168de) on 2026-12-26. The file says to update both values after every deploy that stays.
+- Proposal: set both values to the live release and give one step of the loop (the release-watcher's records) the job of keeping them current.
+- Value: medium  ·  Effort: S
+- Risks: check whether the file counts as gate_integrity before carding; if so it is Scott's.

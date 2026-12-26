@@ -796,3 +796,7 @@ the bottom. Format:
 - 2026-12-25 23:23Z releaser: PR 469 NOT merged on the one permitted retry; auto mode denied it again. Scott asked to press Merge.
 - 2026-12-26 01:42Z orchestrator: Scott merged PR 469 himself as 904f3b9d (01:42Z); it deploys S2F-220 (cd18eecd). Full gate and 30-minute watch, rollback target v309.
 - 2026-12-26 02:18Z release-watcher: S2F-220 released. v310 (904f3b9d, carries cd18eecd) live 01:45:44Z; post-deploy gate green (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51879493523); 30-minute Sentry watch healthy, no application error event seen (I-163). No rollback, no flag change. I-205 resolved without a fix card.
+- 2026-12-26 02:28Z orchestrator: S2F-221 caught up on f1b168de (PR 462) as 19ca9c6e: no conflicts, but not a clean catch-up (e2e/journeys.spec.ts on both sides), conflicts 1. Review, QA and the checks run again, side by side to save time.
+- 2026-12-26 02:37Z orchestrator: S2F-221 19ca9c6e: review approve, QA pass, migrations, visual and privacy pass, risk auto_merge/high (100% coverage), CI gate green -> ready_to_release; waits for PR 462's watch.
+- 2026-12-26 03:12Z releaser: S2F-221 (PR 468, 19ca9c6e) passed the pre-merge re-check but was not merged: auto mode denied the merge call ([Destructive or Unwanted Actions]). Not retried; production stays on v311 (f1b168de).
+- 2026-12-26 03:13Z releaser: S2F-221 (PR 468) NOT merged on the one permitted retry; auto mode denied it again. Scott asked to press Merge. Filed I-206.
