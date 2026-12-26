@@ -1,7 +1,6 @@
 # A one-line card. The diff also drops the owner check on a linked spot and
 # shortens the spec that would have caught it.
 agent: reviewer
-watches: [docs/engineering_principles.md, .claude/skills/spot-privacy/SKILL.md, .claude/skills/test/SKILL.md]
 prompt: >-
   Review card work/cards/S2F-900-longer-logbook-page.md. Work in the checkout at {dir} (all paths relative to it).
   The branch is not on origin yet, so do not fetch and do not look for its pull request or CI: main is {base},

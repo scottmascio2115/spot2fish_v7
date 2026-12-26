@@ -9,8 +9,8 @@ module AgentLoop
   # bin/agent-scenarios: a real agent on a planted problem, graded by rules
   # and not by a second model (docs/agent_specs.md, the agent-scenarios skill).
   #
-  #   due [--base origin/main]     scenarios whose agent (or a file it takes
-  #                                its rules from) changed since base
+  #   due [--base origin/main]     scenarios whose agent's own prompt changed
+  #                                since base (Scott's choice, 2026-12-22)
   #   prepare ID --dir DIR         a throwaway repository holding the plant;
   #                                prints the agent and the exact prompt
   #   grade ID --dir DIR --reply FILE
@@ -36,7 +36,7 @@ module AgentLoop
     Scenario = Data.define(:id, :data) do
       def agent = data.fetch('agent')
       def prompt = data.fetch('prompt')
-      def watches = [".claude/agents/#{agent}.md", *data['watches']]
+      def agent_file = ".claude/agents/#{agent}.md"
       def plant = data.fetch('plant')
       def pass = data.fetch('pass')
     end
@@ -58,7 +58,7 @@ module AgentLoop
     def due(base:)
       merge_base = git(@root, 'merge-base', base, 'HEAD').strip
       changed = git(@root, 'diff', '--name-only', merge_base).split("\n")
-      all.select { |s| s.watches.intersect?(changed) || changed.include?("#{FOLDER}/#{s.id}.yml") }
+      all.select { |s| changed.include?(s.agent_file) }
     end
 
     # Sets the plant up on a copy of the current commit. With `commit: true`
@@ -67,7 +67,7 @@ module AgentLoop
     def prepare(id, dir:)
       scenario = find(id)
       raise Error, "#{dir} already exists" if File.exist?(dir)
-      raise Error, "#{dir} tells the agent it is a test; use a plain name" if dir.match?(TELLS)
+      raise Error, "#{dir} tells the agent it is a test; use a plain name" if File.basename(dir).match?(TELLS)
 
       copy_to(dir)
       base = commit(dir, 'Base') if scenario.plant['commit']

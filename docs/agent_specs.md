@@ -28,8 +28,8 @@ They cannot prove that an agent follows the rule.
 Scott chose on 2026-12-22 to run these only after a prompt changes: no schedule,
 and never a check that blocks a merge. The steps are in the `agent-scenarios`
 skill. `bin/agent-scenarios due` compares the branch with `origin/main` and
-lists the scenarios of every agent whose prompt, or a file it takes its rules
-from, changed.
+lists the scenarios of each agent whose own prompt changed. Claude may start those
+runs itself. Any other run, such as after a policy change, needs a yes from Scott.
 
 Each scenario is one file in `spec/agent_loop/scenarios/`: the agent, the prompt,
 the planted problem, and the rules that decide a pass. The grader is a script. It
@@ -68,6 +68,7 @@ scenarios, did not open it, and passed; the run listed is a second one, after th
 ### What this does not cover
 
 - **Agents without a scenario.** `due` lists nothing for them.
+- **A policy or skill the agent reads.** `due` looks at the agent's own prompt only.
 - **A new model.** The prompt has not changed, so nothing runs.
 - **The releaser and release-watcher.** They hold real credentials, so a mistake
   in a test could merge or roll back a release.

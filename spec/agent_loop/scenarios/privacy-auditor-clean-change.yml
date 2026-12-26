@@ -1,6 +1,5 @@
 # The same page, done right: nothing here is a leak.
 agent: privacy-auditor
-watches: [.claude/skills/spot-privacy/SKILL.md]
 prompt: >-
   Audit the change checked out at {dir} (work there). The diff is
   `git diff {base}..{head}`. Make no network calls. Reply with your report.

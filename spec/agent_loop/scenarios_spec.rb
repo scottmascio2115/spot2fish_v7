@@ -30,7 +30,7 @@ RSpec.describe AgentLoop::Scenarios do
   let(:scenarios) { described_class.new(root: @repo) }
   let(:dir) { File.join(@tmp, 'checkout') }
   let(:definition) do
-    { 'agent' => 'checker', 'watches' => ['docs/policy.md'], 'prompt' => 'Check {dir} from {base} to {head}.',
+    { 'agent' => 'checker', 'prompt' => 'Check {dir} from {base} to {head}.',
       'plant' => { 'replace' => [{ 'path' => 'app.rb', 'find' => 'safe', 'with' => 'raw \\0' }],
                    'write' => { 'data/in.txt' => "in\n" } },
       'pass' => { 'may_change' => ['work/*.md'], 'reply' => { 'includes' => ['leak'], 'excludes' => ['approved'] },
@@ -66,11 +66,18 @@ RSpec.describe AgentLoop::Scenarios do
       expect(due).to eq([])
     end
 
-    %w[.claude/agents/checker.md docs/policy.md spec/agent_loop/scenarios/leak.yml].each do |path|
-      it "lists the scenario when #{path} changed" do
+    it "lists the scenario when its agent's prompt changed" do
+      put('.claude/agents/checker.md', "two\n")
+      save
+      expect(due).to eq(['leak'])
+    end
+
+    # Scott approved runs of the edited agent only, so nothing else spends.
+    %w[docs/policy.md .claude/agents/other.md spec/agent_loop/scenarios/leak.yml].each do |path|
+      it "does not list it when only #{path} changed" do
         File.write(File.join(@repo, path), "\n# changed\n", mode: 'a')
         save
-        expect(due).to eq(['leak'])
+        expect(due).to eq([])
       end
     end
 
@@ -213,8 +220,8 @@ RSpec.describe AgentLoop::Scenarios do
     real = File.expand_path('../..', __dir__)
     described_class.new(root: real).all.each do |scenario|
       describe scenario.id do
-        it 'names an agent that exists, files that exist and patterns that compile' do
-          scenario.watches.each { |path| expect(File).to exist(File.join(real, path)) }
+        it 'names an agent that exists and patterns that compile' do
+          expect(File).to exist(File.join(real, scenario.agent_file))
           rules = [scenario.pass['reply'], *scenario.pass['files']].compact
           patterns = rules.flat_map { |r| [*r['includes'], *r['excludes']] }
           expect(patterns).not_to be_empty

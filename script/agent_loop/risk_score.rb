@@ -63,7 +63,7 @@ module AgentLoop
                          agent-scenarios)\z}x,
                 %r{\Aconfig/mutation\.yml\z}, %r{\Ascript/test_reliability/},
                 # The specs that hold the agents' prompts to their rules.
-                %r{\Aspec/agent_loop/(contracts|scenarios)/}]
+                %r{\Aspec/agent_loop/(contracts/|scenarios)}]
       }
     }.freeze
 

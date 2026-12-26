@@ -97,6 +97,15 @@ RSpec.describe 'Agent and skill definitions' do
                                       mod-queue release-notes seo-refresh triage])
     end
 
+    # Claude starts this one itself after a prompt edit: Scott chose that on
+    # 2026-12-22, for the edited agent only.
+    it 'keeps the agent-scenarios runs to what Scott approved' do
+      skill = skills.find { |s| s.name == 'agent-scenarios' }
+      expect(skill.prose).to include('Scott chose this on 2026-12-22', 'only the agent whose own prompt was edited',
+                                     '`none` means stop', 'needs a yes from Scott')
+      expect(skill.description).to include('Never on a schedule')
+    end
+
     it 'mentions every skill in CLAUDE.md, where agents look for them' do
       guide = AgentDocs.read('CLAUDE.md')
       missing = named(skills).reject { |name| guide.match?(%r{[`/]#{name}\b}) }
