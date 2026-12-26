@@ -762,3 +762,4 @@ the bottom. Format:
 - 2026-12-25 23:21Z Scott, on a decision card: "Merge it" (PR 462). He also lifted the freeze by approving PR 469, which deploys PR 466. Order: 469 and its watch, then S2F-202 caught up on it, then 468.
 - 2026-12-26 01:44Z orchestrator: Scott merged PR 469 (904f3b9d, deploys PR 466; watch by the Friday run). S2F-202 caught up as ff24a839: clean, own diff identical, risk auto_merge/medium. Merges when its gate is green and that watch ends healthy.
 - 2026-12-26 02:20Z releaser: S2F-202 (PR 462) NOT merged: every check held on ff24a839 and Scott had approved it on a card, but auto mode denied the merge; not retried. Asked the coordinator.
+- 2026-12-26 02:21Z orchestrator: S2F-202 (PR 462) merged as f1b168de at head ff24a839, after the coordinator attached Scott's requests to merge the open PRs and with his tap "Merge it" (23:21Z); one retry, allowed. Rollback target v310. S2F-203 to development from f1b168de.
