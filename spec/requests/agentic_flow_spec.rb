@@ -16,11 +16,12 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('Scott Mascio', 'Director of Software Engineering', AgenticFlowsHelper::LINKEDIN_URL)
     end
 
-    it 'lists every agent defined in .claude/agents' do
+    it 'lists every agent defined in .claude/agents, except the ones left off on purpose' do
       names = Rails.root.glob('.claude/agents/*.md').map { |path| path.basename('.md').to_s }
+      shown = names.select { |name| response.body.include?("/.claude/agents/#{name}.md") }
 
       expect(names).not_to be_empty
-      names.each { |name| expect(response.body).to include("/.claude/agents/#{name}.md") }
+      expect(names - shown).to match_array(AgentCatalog::UNLISTED)
     end
 
     it 'lists the scheduled agent runs and the scheduled CI workflows' do

@@ -1416,7 +1416,8 @@ features:
     skills: [frontend]
     notes: >-
       Public, so no secrets, env values, hostnames, account ids or emails. The
-      agent list is read from .claude/agents/*.md front matter and the CI
+      agent list is read from .claude/agents/*.md front matter, minus
+      AgentCatalog::UNLISTED (the blog's agents), and the CI
       schedules from .github/workflows crons; agent-run schedules live in
       config/agentic_flow.yml (update it when a scheduled task changes). The
       case study and copy describe the workflow in docs/agent_workflow.md: keep
@@ -1429,8 +1430,8 @@ features:
       Public technical blog at /blog: short posts by Scott on building Spot2Fish
       with an AI agent workflow, each in four sections (Problem, Solution,
       Product lesson learned, Technical lesson learned) with screenshots.
-      Posts are Markdown files in content/blog/; the weekly LinkedIn post links
-      the newest one. View counts (BlogPageView): one per visitor per day per
+      Posts are Markdown files in content/blog/; a LinkedIn post links each
+      one (blog-post skill: idea, judge, write, critic, Scott). View counts (BlogPageView): one per visitor per day per
       page, posts and the index, shown under a post's title from 100 views and
       on /admin always. Readers can sort the index newest first (default),
       oldest first or by most views (?sort=oldest, ?sort=views).
@@ -1454,7 +1455,7 @@ features:
       - spec/blog/examples_spec.rb
       - spec/agent_loop/blog_teaches_spec.rb
       - spec/agent_loop/blog_critic_spec.rb
-      - spec/agent_loop/blog_topic_spec.rb
+      - spec/agent_loop/blog_workflow_spec.rb
       - spec/javascript/controllers/blog_view_controller.test.js
     skills: [frontend]
     notes: >-
