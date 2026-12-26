@@ -10,7 +10,7 @@ tags: [tdd, testing, load-testing, heroku]
 published: false
 ---
 
-[Part 1](/blog/tdd-everything-code-agents-blog-post) was about writing the test first for things in my repo: the code, the settings, the agents, even the post. The server was the first thing that isn't, so I tried the same steps on Heroku. Two things came out of it. I can't add a second server without running out of database connections, and with 5,000 anglers in the database, some pages took 3.4 seconds.
+[Part 1](/blog/tdd-everything-code-agents-blog-post) was about writing the test first for things in my repo: the code, the settings, the agents, even the post. The server was the first thing that isn't, so I tried the same steps on Heroku. Two things came out of it. If I add a second server, the two of them could run out of database connections. And with 5,000 anglers in the database, some pages took 3.4 seconds.
 
 ## Problem
 
@@ -22,7 +22,7 @@ I needed to know if Heroku was set up the way I thought it was, and if the app w
 
 The setup is a lot like testing environment variables. `config/heroku.yml` says what production has to look like: how many dynos, the command they run, which settings have to be there, how many database connections the plan allows. `bin/heroku-check` asks Heroku's API and compares the two. It only reads, so it can't change anything.
 
-It passed the first time, so I still hadn't seen it fail. I asked it something I expected to go red: could I run two dynos? `bin/heroku-check --dynos 2` failed for two reasons. The Basic plan only allows one. And two dynos need 25 database connections, counting a few kept spare, on a database plan that stops at 20. I'd have found that out on the day I needed the second dyno.
+It passed the first time, so I still hadn't seen it fail. I asked it something I expected to go red: could I run two dynos? `bin/heroku-check --dynos 2` failed for two reasons. The Basic plan only allows one. And two busy dynos can need 25 database connections, counting a few kept spare, on a database plan that stops at 20. I'd have found that out on the day I needed the second dyno.
 
 You can do that math for your own app without any script. Every web thread can hold a database connection, and so can every background job thread. My app can open 11 on each dyno: 3 for web threads, 3 for background job threads and 5 the job queue uses to run itself. Two dynos is 22, plus 3 I keep free for migrations and a console, and that's 25. `heroku pg:info` shows how many your plan allows.
 
@@ -62,7 +62,7 @@ p95 = times[(times.size * 0.95).ceil - 1]
 puts "95 of 100 pages came back within #{p95} ms, #{pages.count { |_, ok| !ok }} failed"
 ```
 
-Give it a page that loads without signing in, because a redirect to the login page counts as failed here. Rails is a lot slower in development mode, so for numbers you can believe, run `bin/rails assets:precompile` and start the server with `RAILS_ENV=production` and a `DATABASE_URL` that points at a test database. A lot of apps redirect to https in production, and the `X-Forwarded-Proto` header is there so yours doesn't.
+Give it a page that loads without signing in, because a redirect to the login page counts as failed here. Rails is a lot slower in development mode, so for numbers you can believe, run `bin/rails assets:precompile` and start the server with `RAILS_ENV=production` and a `DATABASE_URL` that points at a test database. It'll also want your secret key, and for a test `SECRET_KEY_BASE_DUMMY=1` makes one up. A lot of apps redirect to https in production, and the `X-Forwarded-Proto` header is there so yours doesn't.
 
 The line to notice is `due`. The clock starts when the page should've been asked for, even if the test is running behind. If the test waited for each page before asking for the next, a slow app would get fewer requests and look better than it is. Fill the database first, too. Mine would've passed with 50 spots in it.
 

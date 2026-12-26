@@ -49,7 +49,7 @@ They didn't. The slowest 5 in 100 pages took 39 seconds or more, and three never
 
 The app runs 3 threads, so it can work on 3 requests at once. Asking Skipper a question held one of them until Azure answered or 20 seconds went by, whichever came first. After three questions there were no threads left to serve a page, and the line kept growing.
 
-I wrote the failing specs and then the fix, which is a short file called `lib/skipper_slots.rb`. Only two questions can be waiting on Azure at a time, so there's always a thread for everyone else. If you ask while both are taken, Skipper tells you right away that it's busy with another angler and to try again in a moment. That one doesn't count against your questions for the day.
+I wrote the failing specs and then the fix, which is a short file called `lib/skipper_slots.rb`. Only two questions can be waiting on Azure at a time, so Skipper can't take the last thread. If you ask while both are taken, Skipper tells you right away that it's busy with another angler and to try again in a moment. That one doesn't count against your questions for the day.
 
 This is called a bulkhead, after the walls inside a ship that keep one leak from flooding the whole thing. Here's a small one, with its test:
 
@@ -94,7 +94,7 @@ RSpec.describe Slots do
 end
 ```
 
-The `ensure` is what gives the slot back when a call fails. Change it so the slot only comes back after a call that worked, and the second test goes red. Without it, two failed calls would use up both slots and nobody could ask Skipper anything until the app restarted.
+The `ensure` is what gives the slot back when a call fails. To see that, replace everything from `yield` down to `@free << slot if slot` with `yield.tap { @free << slot }`, which only gives it back after a call that worked. The second test goes red. Without it, two failed calls would use up both slots and nobody could ask Skipper anything until the app restarted.
 
 And this is where the call goes, with your own code in place of `ask_azure`:
 
@@ -108,7 +108,7 @@ rescue Slots::Busy
 end
 ```
 
-Make it one smaller than the web threads in one process, since each process gets its own `AZURE`. If you call two slow services, count them together, or between them they can still take every thread.
+Make it one smaller than the web threads in one process, since each process gets its own `AZURE`. If you call two slow services, count them together, or between them they can still take every thread. I haven't done that yet. My trip pages ask a weather service for the forecast, and that isn't counted. It gives up after a few seconds, so I started with Azure.
 
 I could've lowered the 20 second timeout instead. That helps, but a long answer from an AI can take a while on a normal day, and three people asking at once would still have stopped the site for as long as the timeout is.
 
@@ -126,7 +126,7 @@ Photos are the other thing I keep on Azure. For those I didn't have to write a f
 
 The fix has a cost. Four of the six anglers were turned away without waiting. Even on a good day, the third person to ask at the same moment gets turned away.
 
-I'm fine with that for now. Being told to try again in a moment is a little annoying, but it's a lot better than the whole app stopping. If I see it happen a lot, the questions should move to a background job so they don't hold a thread at all.
+I'm fine with that for now. Being told to try again in a moment is a little annoying, but it's a lot better than the whole app stopping. If I see it happen a lot, the questions should move to a background job so they don't hold a thread at all. They also hold a database connection while they wait, and Part 2 was about how few of those I have.
 
 ## Technical lesson learned
 

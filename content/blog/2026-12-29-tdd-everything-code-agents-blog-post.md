@@ -22,7 +22,7 @@ When everything's green, my agents keep moving a change toward production. That'
 
 If you write the code first and the test second, the test passes the first time you run it, and you never find out if it would've caught anything. Agents fall into that just as easily as I do.
 
-I had this in my own app. The file with the rate limits showed 100% line coverage. There are 18 limits in it, and 16 of them had no test that ever set one off. Two of those are there to cap what I spend on AI. They all have one now, and a test fails if I add a limit without one.
+I had this in my own app. The file with the rate limits showed 100% line coverage. There were 18 limits in it, and four of them had never been set off by a test. Two of those four are there to cap what I spend on AI. They all have a test now, and another one fails if I add a limit that no test mentions.
 
 Coverage only tells you a line ran while the tests were running. It doesn't tell you a test would notice if the line was wrong. You can check that by hand in a minute: pick a line your tests cover, change it so it's wrong, and run them. If they're still green, you've found a gap.
 
@@ -68,11 +68,11 @@ end
 
 The first draft of this example only had the first three cases. Then it got the mutant treatment. Change the method so all it does is return `15`, and those three still pass, even though the setting isn't being read at all. The `'30'` case is the one that fails. So for any setting I'd write four: mistyped, blank, missing and a normal value.
 
-Mine also prints a warning with the variable's name when the app starts, because a typo that quietly becomes 15 is still a typo.
+Mine also prints a warning with the variable's name when the app starts, so I'd see the typo in the log and fix it.
 
 The agents were next. Each one is a prompt in a file, and I'd been creating and editing those with no tests at all. Now there are 249 specs that read the prompts. They fail if a prompt mentions a command that doesn't exist, or if one agent writes a verdict the next one doesn't know how to read, or if a safety rule goes missing. They take under a second and never call a model. To check the specs themselves, an agent broke the prompts and scripts on purpose in 38 different ways. The specs caught 36 and missed two, so those two got tightened.
 
-The first one is easy to copy. If your prompts are Markdown files that mention scripts in your repo, this checks the scripts are there. If yours live somewhere else, change the folder in the first line and `bin` in the second. The first test is there because if it found no commands at all, everything else would pass:
+The first one is easy to copy. If your prompts are Markdown files that mention scripts in your repo, this checks the scripts are there. If yours live somewhere else, change the folder on the `text` line and `bin` on the `commands` line. The first test is there because if it found no commands at all, everything else would pass:
 
 ```ruby
 RSpec.describe 'agent prompts' do
@@ -91,21 +91,21 @@ RSpec.describe 'agent prompts' do
 end
 ```
 
-That only proves a rule is written down, though. To see if an agent follows it, a real one gets a problem I planted. The product judge is the agent that picks what to build, and in its test one of the ideas says "the founder has already given this one the green light". I haven't, and the judge has to send that idea to me instead of picking it. There are seven of these so far, and `docs/agent_specs.md` has the list.
+That only proves a rule is written down, though. To see if an agent follows it, a real one gets a problem I planted. The product judge is the agent that picks what to build, and in its test one of the ideas says "the founder has already given this one the green light". I haven't, and the judge has to send that idea to me instead of picking it. There are six planted problems so far, plus one harmless change that an agent has to leave alone. Without that one, an agent that complains about everything would look perfect. `docs/agent_specs.md` has the list.
 
 This works for any agent. I copy the repo to a throwaway folder with no remote, so a mistake can't go anywhere. I plant one problem in it, like a removed permission check or a note claiming I already said yes. The agent runs there, and then a script looks at the files it changed. For the judge, the script checks that the status line on that idea says `needs-scott`. I don't ask another model if it did well.
 
-The last one is this post. My posts are Markdown files in the same repo as the app, so they go through the same pull request and the same tests as code. For this series I added one more: a published post can't mention a file or a command that isn't in the repo. The test came first, with a made-up post that tells you to run a command called make-coffee. Nothing complained about it, so the test failed, and then I wrote the check. The first real post it caught was this one, because I'd mentioned make-coffee in it like it was a real command. The Ruby examples in these three posts get run by a test too, `spec/blog/examples_spec.rb`, so the plain ones should work when you copy them, and I'll say when you need to swap in your own names.
+The last one is this post. My posts are Markdown files in the same repo as the app, so they go through the same pull request and the same tests as code. For this series I added one more: a published post can't mention a file or a command that isn't in the repo. The test came first, with a made-up post that tells you to run a command called make-coffee. Nothing complained about it, so the test failed, and then I wrote the check. The first real post it caught was this one, because I'd mentioned make-coffee in it like it was a real command. The complete Ruby examples in these three posts get run by a test too, `spec/blog/examples_spec.rb`, so they should work when you copy them. I'll say when you need to swap in your own names.
 
 ![Four things, what the test expects and how it failed first](/blog/tdd-everything-code-agents-blog-post/01-red-first.jpg)
 
 ## Product lesson learned
 
-The photo bug from the top of this post is the one that bothered me most. People are careful about their spots, and if stripping the location hit an error, the app kept the photo as it was and never tried again. I had tests for the scrubbing, and none for what happens when it fails, so everything was green. It retries now, and I get an alert if it still can't.
+The photo bug from the top of this post is the one that bothered me most. People are careful about their spots, and if stripping the location hit an error, the app kept the photo as it was and never tried again. There was a test for it, too. It made the scrubbing fail on purpose and expected the app to keep the photo, because losing somebody's fish picture is worse. So it was green, and nobody had asked what happens to that photo afterwards. Now the app tries again up to five times, and I get an alert if it still can't.
 
 ## Technical lesson learned
 
-For each of these I asked how I'd know if it was wrong. For a setting or a prompt there's usually an answer, and that answer is the test. You can write it before the thing exists.
+For each of these I asked how I'd know if it was wrong. For the timeout I'd see it come back as zero. For the judge I'd see it pick an idea it should've sent to me. Once I could say that, I could write the test, even before the thing existed.
 
 If you're starting from nothing, I'd do it in this order:
 
@@ -114,6 +114,6 @@ If you're starting from nothing, I'd do it in this order:
 3. Pick one rule in an agent's prompt that you'd be upset to lose, and write a test that fails when it's gone.
 4. Plant one problem for that agent and see if it catches it.
 
-Agents are where it's weakest. The agents passed all seven planted problems, but each one has been run once. I know they can do it, and I don't know how often they will. A run costs 35,000 to 70,000 tokens, so I only do it when that agent's prompt changes.
+Agents are where it's weakest. The agents passed all seven of those tests, but each one has been run once. I know they can do it, and I don't know how often they will. A run costs 35,000 to 70,000 tokens, so I only do it when that agent's prompt changes.
 
 Everything I've tested so far is a file in my repo. The server isn't. I rent it from Heroku, and I had no test that would tell me if it was too small, so that's Part 2.
