@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 470
 ---
 
 ## Why
@@ -86,3 +86,50 @@ Anglers who log with the full form lose the catch the same way when Save fails (
 - 2026-12-24 orchestrator, from the S2F-205 privacy audit: send `client_uuid` in the request body, never in a query string (router logs).
 - 2026-12-24 orchestrator, from S2F-205 QA: when a page form repeats a deleted catch and the logbook is otherwise empty, the notice leaves an empty white card until the next load. This card is the first to send a UUID from that form, so handle it here.
 - 2026-12-24 orchestrator: after PR 440 and S2F-201, `application.css` is 20,925 of 21,000 B and `application.js` 164,097 of 165,000 B. The ceilings for `application.js` stand; CSS has 75 B left, so reuse existing classes.
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/470, head 879d438e on main f1b168de (nothing newer on main at hand-off).
+- `CI gate`: **not read**; it had just started when this was written.
+- Checks, 2026-12-26: `bin/verify --fast` (3537 examples, 0 failures, 64 pending), Vitest 529, `bin/lint`, `bin/tests-accompany-code`, changed JS lines 64 of 64 and arms 47 of 47: green. The two changed request spec files also pass under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (112 each). `bin/e2e`, desktop and mobile: 125 passed, 1 skipped, covering "catch form offline" (7 journeys), "bite mode offline", "waiting catches", logbook, smart catch form, account deletion and sign-out.
+- Budgets: `application.js` 166,647 B (+857), limit 165,800 to 166,700 (ceiling 166,738, 91 B left). `application.css` 20,922, unchanged.
+
+Built:
+1. `offline_catch_form_controller.js`, only on a new catch's form with the flag. It fills in `client_uuid`, runs the 20-second timer, and on a lost request queues the catch or says "Not saved yet".
+2. `offline_queue/`: `fromForm` (has a share choice) and `timeOf` (reads "When?" as UTC). The sender posts form catches to `/catches`. Bite mode counts them as waiting, and Undo last skips them.
+3. `clear()` on the combobox and on `catch-prefill`, called through Stimulus outlets limited to this form.
+4. The empty white card: a repeated deleted catch puts "No catches logged yet" back when the logbook is empty.
+
+Different from the card, or to look at:
+- **How a failure is heard.** The controller listens to `turbo:submit-end` and reads its `error`, not `turbo:fetch-request-error`. Turbo sets both for the same failure, and submit-end also comes for a request the timer stopped, so there is one handler.
+- **One more case counts as lost:** the answer started but was cut off before its text arrived. Taking that for a save would have changed the uuid and allowed a duplicate.
+- **The page's spinner** is hidden after a loss, because Turbo leaves it turning. Edit and flag-off forms still have that old fault.
+- **The stored species name** comes from the list, not from the text box, which may hold anything typed since.
+- **Undo skip:** `queue.test.js` covers how a form catch is told apart; the skip itself is in `offline_bite_controller.test.js`.
+- **Old fault, not touched:** in the app's pages, Chromium's Back puts back the typed species text but not the species picked, so Save answers "Please fix the highlighted fields".
+- One existing S2F-205 assertion was replaced: it expected an empty form slot on an empty logbook, which is the white card. The empty slot is still checked when another catch exists.
+
+Red first (test commit before the code; Vitest ran against an empty stub controller, which was not committed):
+- `bin/e2e e2e/journeys.spec.ts -g 'catch form offline'`, 14 of 14 failed:
+  - "a simple catch...": expected substring "No signal? A catch without a photo...", not there
+  - "a photo or notes...", "a catch deleted since...": `Expected: "Not saved yet..."`, element(s) not found
+  - "a lost reply...", "the edit form never queues...": `Expected: "Saved on this phone..."`, element(s) not found
+  - "Save stops waiting...": status element(s) not found
+  - "the next fish...": timed out waiting for `[name="client_uuid"]`
+- `npx vitest run spec/javascript/controllers spec/javascript/offline_queue`, 42 failed (3 of them only because the stub was not in the manifest). Among them:
+  - "stores only the allowed fields": `expected Storage{ …(1) } to have a length of 1 but got +0`
+  - "does not queue" (11 cases): `expected '' to be 'Not saved yet. Keep this page open an…'`
+  - "queues the untouched default time on a phone in Los Angeles": `expected [] to match object [ { caught_at: '2026-06-01T06:00' } ]`
+  - "without a photo, stops after 20 seconds...": `expected '' to be 'Saved on this phone. It will be sent …'`
+  - sender "sends a waiting form catch to POST /catches...": `expected [ '/catches/bite', …] to deeply equal [ '/catches', …]`
+  - bite mode "skips a form catch...": `expected false to be true`
+  - queue "tells a form catch...": `fromForm is not a function`; prefill and combobox: `clear is not a function`
+- `bin/rspec` on the two request spec files, 4 failures: no hint, no controller on the form (2), and `undefined method 'text' for nil` for the empty logbook.
+- Green before the code (guards): "flag off renders today's catch form", "the edit form never queues", the two "late form catch" examples.
+- Written after the code: the Back part of the "next fish" journey was reworked to fit what browsers restore, and two unit examples ("an answer after a save that was stopped...", "the 20 seconds of a save tapped earlier...") were added.
+
+Deliberate breaks: 48 single changes to the controller, queue, sender and bite mode, run against the unit tests. 42 were caught at once. Five more are caught after tests were added or tightened. The last was a line with no effect, now removed.
+
+Not checked: the iOS app itself, Safari, a real phone, a screen reader, and a real page restored from the browser's back-forward cache (unit test only).
+
+Files: `app/views/catches/_form.html.erb`, `app/controllers/concerns/catch_form_from_phone.rb`, `app/javascript/controllers/{offline_catch_form,offline_bite,combobox,catch_prefill}_controller.js`, `controllers/index.js`, `app/javascript/offline_queue/{queue,reasons,sender}.js`, `script/bundle_budget.mjs`, `docs/app_map.yml`, and the specs.
+Screenshots: `/mnt/project-files/feature-loop-2026-12-23/S2F-203-form-{hint,saved-on-phone,not-saved-yet}-{phone,desktop}.png`.

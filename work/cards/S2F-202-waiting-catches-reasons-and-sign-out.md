@@ -1,7 +1,7 @@
 ---
 id: S2F-202
 title: See which catches are waiting, why one couldn't send, and get a warning before signing out
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-202-waiting-catches-reasons-and-sign-out
 depends_on: [S2F-201]
@@ -292,3 +292,14 @@ Already on main, not from this card: at 768 px the top navigation makes the logb
 Not checked: the native iOS app and Safari (Chromium only), its own confirm dialog, map tiles (blocked here), a phone's own text-size setting (imitated by scaling every font size). Bite mode with enlarged text was left out (I-160).
 
 Screenshots: `tmp/visual/S2F-202/` in the orchestrator's checkout (not in git): `own/` (branch), `own-main/` (main), `sheet-*.png` (overviews), `sheet-btn.png` (the two buttons, now and with the other styles).
+
+## Release
+- Merge: f1b168de7b0fa050fae3fb29ec79cab7ff87c6b9 (PR 462, head ff24a839), about 2026-12-26 02:20Z. Previous release (rollback target): v310 (904f3b9d).
+- `CI gate` on main: success at 02:36:10Z (started 02:19:47Z), before Heroku released. XCUITest ran and passed; Playwright, RSpec, Vitest and most other jobs were skipped there as already passed on the PR.
+- Heroku: v311, this commit, live 02:38:00Z.
+- Post-deploy gate: passed, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51885126407 (26 curl checks, revision matched, /up/ready ok; 76 browser tests; finished 02:40:30Z).
+- Sentry watch: healthy from 02:38:00Z to 03:09:23Z, four foreground windows (02:46:57Z healthy, 5 checks; 02:55:07Z healthy, 5; 03:03:17Z healthy, 5; 03:09:23Z healthy, 4). A read at 03:09Z found no issue seen in the last 35 minutes.
+- `monitor.yml`: no run since the release (latest 2026-12-25 17:55Z, green).
+- Undone: nothing. No rollback, no flag change. `offline_catch_queue` stays off.
+- Not checked: JavaScript errors in anglers' browsers (the app sends none to Sentry and the post-deploy specs do not fail on a script error); the "Delete Account" button in production; a sign-out with catches waiting; the iOS app against production.
+- Status: released

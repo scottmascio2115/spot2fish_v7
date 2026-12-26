@@ -1885,3 +1885,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: a small style change for buttons on that card style.
 - Value: medium  ·  Effort: S
 - Risks: application.css has 78 bytes left; outlined and text buttons fall under 4.5:1 contrast there.
+
+## I-188: Script errors in anglers' browsers are invisible in production
+- Kind: health
+- Source: release-watcher (S2F-202, PR 462)
+- Status: new
+- Problem: Sentry only hears about server errors, and the post-deploy browser tests do not fail on a script error unless it breaks something they check. A release that breaks a script on one page can look healthy.
+- Evidence: no browser Sentry in the app as of 2026-12-26 (v311).
+- Proposal: first, make the post-deploy browser tests fail on any page error. Browser Sentry would be a separate choice for Scott (script size, privacy, event cost).
+- Value: medium  ·  Effort: S
+- Risks: third-party map and video scripts may raise errors that are not ours.
