@@ -778,3 +778,15 @@ the bottom. Format:
 - 2026-12-25 08:00Z orchestrator: S2F-220 review approve, privacy 0 high (1 low: a missing request spec, QA adds it). QA and visual run together.
 - 2026-12-25 09:04Z orchestrator: S2F-220 QA pass and visual pass; test-only commit 3c56da6c closes the privacy LOW. Review, privacy and visual carry over (only spec/ changed). To the risk scorer.
 - 2026-12-25 09:22Z orchestrator: S2F-220 on 3c56da6c: risk script auto_merge/medium (40 points, 100% coverage, no hard stops), verdict red only because XCUITest got no Mac runner on both attempts (no step ran). The manual re-run docs/ci.md allows was refused (403). No empty commit: the records PR goes in first, and S2F-220's catch-up on it brings the fresh run.
+- 2026-12-25 09:33Z orchestrator: records PR 467 merged (32adf9ac), live v308, gate 51763219628 passed. S2F-220 caught up as 587f16e3 (catch-up-check clean); waits for a green CI gate, diff identity and a fresh risk score.
+- 2026-12-25 10:20Z orchestrator: S2F-220 587f16e3: CI gate green with XCUITest, diff identity same, risk auto_merge/medium (100% coverage) -> ready_to_release.
+- 2026-12-25 10:34Z releaser: merged S2F-220 (PR 466) as cd18eecd; rollback target Heroku v309 (32adf9ac). To the release-watcher.
+- 2026-12-25 10:33Z orchestrator: S2F-220 merged (cd18eecd), watch starts; S2F-221 to development from cd18eecd.
+- 2026-12-25 11:15Z release-watcher: S2F-220 (cd18eecd) not released: CI gate red only because XCUITest got no Mac runner twice; production stays v309, nothing rolled back, needs_scott, I-205. The next merge that goes green deploys it and needs a watch.
+- 2026-12-25 11:14Z orchestrator: S2F-220 (cd18eecd) not deployed: XCUITest on main got no Mac runner twice; its tree passed the same tests as PR head 587f16e3. Asked Scott to re-run. No records merge meanwhile: PR 462 is green on cd18eecd and waits for Scott. S2F-221 (PR 468, 32a70d1d) to review.
+- 2026-12-25 11:16Z orchestrator: S2F-221 32a70d1d: review approve, migrations pass, privacy 0 findings, CI gate green. QA and visual run together.
+- 2026-12-25 11:40Z orchestrator: S2F-221 QA pass, visual pass on 32a70d1d. To the risk scorer.
+- 2026-12-25 11:55Z orchestrator: S2F-221 risk more_tests/high (60 points, 100% coverage): spots_spec.rb needs two request examples (tests 1). To QA.
+- 2026-12-25 11:58Z orchestrator: S2F-221 gap closed by test-only commit cd5c8328; wide suite and re-score. Migrations, visual and privacy carry over.
+- 2026-12-25 12:10Z orchestrator: S2F-221 cd5c8328 risk auto_merge/high (100% coverage, no hard stops), CI gate green -> ready_to_release. Held: S2F-220 is not deployed yet and PR 462 keeps its place until 14:30Z (agreed with its thread). Then the records merge deploys S2F-220 for its own watch, and S2F-221 follows.
+- 2026-12-25 14:33Z orchestrator: Scott has not answered and PR 462 is unmerged, so the records PR goes in now, as agreed. It touches no app code; its merge also deploys S2F-220, whose tree passed every check with XCUITest as PR head 587f16e3. S2F-220 then gets its full gate and 30-minute watch, rollback target v309.

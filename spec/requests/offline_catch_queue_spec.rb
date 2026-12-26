@@ -188,6 +188,101 @@ RSpec.describe 'Offline catch queue', type: :request do
     end
   end
 
+  # S2F-202: what offline_waiting_controller.js fills, the same whatever the
+  # flag's stage. spec/javascript/offline_queue/support.js holds a copy.
+  describe "the logbook's card for waiting catches" do
+    def card = page.at_css('[data-controller~="offline-waiting"]')
+
+    before { sign_in user }
+
+    it 'is hidden and holds no catch, on the web and in the iOS app, with the flag on or off' do
+      get catches_path
+      flag_on = card.to_html
+      expect(card['hidden']).not_to be_nil
+      expect(card.at_css('ul').children).to be_empty
+      expect(response.body.index('id="next_step"')).to be < response.body.index('offline-waiting')
+      expect(response.body.index('offline-waiting')).to be < response.body.index('id="catches"')
+
+      flag_off!
+      [{}, native].each do |headers|
+        get(catches_path, headers:)
+        expect(card.to_html).to eq(flag_on)
+      end
+    end
+
+    it 'has every part the controller fills' do
+      get catches_path
+
+      expect(card.to_h).to include('data-action' => 'offline-waiting:empty->dismissible#close',
+                                   'data-dismissible-focus-target-value' => '#catches')
+      targets = %w[title advice list row].map { |name| card.at_css("[data-offline-waiting-target=#{name}]") }
+      expect(targets).to all(be_present)
+      row = Nokogiri::HTML5.fragment(targets.last.inner_html)
+      expect(row.css('[data-slot]').pluck('data-slot')).to eq(%w[species time reason actions form remove])
+      expect(row.at_css('[data-slot=form]')['href']).to eq(new_catch_path)
+      expect(row.at_css('[data-slot=remove]')['data-action']).to eq('offline-waiting#remove')
+      expect(card.at_css("a[href='#{catches_path}']").text).to eq('Refresh')
+    end
+  end
+
+  # offline_queue/sign_out.js finds these forms by address and method.
+  it 'the forms that sign out or delete the account are the ones the phone listens to' do
+    sign_in user
+    leaving = lambda do |path|
+      get path
+      page.css('form:has(input[name=_method][value=delete])').pluck('action')
+    end
+
+    expect(leaving.call(menu_path)).to eq(['/users/sign_out'])
+    expect(leaving.call(edit_user_registration_path)).to eq(['/users/sign_out', '/users'])
+  end
+
+  # The phone clears its queue only for a page that says the account is gone,
+  # and that says nothing else.
+  describe 'the page after "Delete Account"' do
+    def marks = page.css('[data-account-deleted]')
+
+    def delete_account(headers)
+      delete(user_registration_path, headers:)
+      follow_redirect!(headers:)
+    end
+
+    it 'says the account is gone, on the web and in the iOS app' do
+      [{}, native].each do |headers|
+        angler = create(:user)
+        sign_in angler
+        delete_account(headers)
+        expect(User.exists?(angler.id)).to be(false)
+        expect(marks.map { |mark| [mark['data-account-deleted'], mark.text.squish] })
+          .to eq([['', I18n.t('devise.registrations.destroyed')]])
+      end
+    end
+
+    it 'does not when nobody was signed in or the terms are not agreed, and nothing is deleted' do
+      user.update_columns(agreed_to_terms: false)
+      [{}, native].each do |headers|
+        delete_account(headers)
+        expect(response).to have_http_status(:ok)
+        expect(marks).to be_empty
+
+        sign_in user
+        delete_account(headers)
+        expect(response).to have_http_status(:ok)
+        expect(page.text).to include('Please agree to terms and conditions.')
+        expect(marks).to be_empty
+        expect(User.exists?(user.id)).to be(true)
+      end
+    end
+
+    it 'is not on the page after a sign-out' do
+      sign_in user
+      delete destroy_user_session_path
+      follow_redirect!
+      expect(page.text).to include('Signed out successfully.')
+      expect(marks).to be_empty
+    end
+  end
+
   describe 'whose queue it is' do
     it 'signed-in pages carry the angler id whatever the flag' do
       sign_in user

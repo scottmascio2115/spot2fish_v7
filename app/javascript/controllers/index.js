@@ -64,6 +64,9 @@ application.register("nav-drawer", NavDrawerController)
 import OfflineBiteController from "./offline_bite_controller"
 application.register("offline-bite", OfflineBiteController)
 
+import OfflineWaitingController from "./offline_waiting_controller"
+application.register("offline-waiting", OfflineWaitingController)
+
 import PlaceSearchController from "./place_search_controller"
 application.register("place-search", PlaceSearchController)
 
