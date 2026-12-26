@@ -394,7 +394,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-036: Keep logging when the signal drops: catches wait on the phone and send themselves later
 - Kind: feature
 - Source: brainstormer
-- Status: carded (S2F-200 to S2F-204; judge 2026-12-23, feature 1 of 1, score 4.0)
+- Status: released (S2F-200 to S2F-206; flag offline_catch_queue at admins)
 - Problem: plenty of good water has one bar or none. Today, if an angler taps Save on the catch form or a species button in bite mode while the signal is gone, the request fails, the catch is lost, and nothing tells them. On a weak-signal day the logbook misses exactly the fish they cared about, and a failed save teaches them not to bother at the water.
 - Why anglers would use it: you opened the spot at the truck where you had signal, walked down the bank, and the bite turned on. Each tap still says "Saved on this phone, will send when you have signal (2 waiting)". Back at the truck the badge clears and the catches are in your logbook with the times you caught them, not the time they uploaded.
 - Evidence: creative bet, backed by the strategy and the market. Strategy theme 2 (fit 5) names "works ... on weak signal" and gives "offline queue" as an example. work/market/2026-12-16.md section 2: Fishing Knots Pro stays installed because it works with no signal, and "Spot2fish has no offline mode (known since 2026-12-15)". The bite-mode card left it out on purpose (work/cards/S2F-039-bite-mode-screen.md, out of scope: "Offline logging"). No app/javascript controller stores anything locally today (only the theme toggle uses localStorage).
@@ -1875,3 +1875,83 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: set both values to the live release and give one step of the loop (the release-watcher's records) the job of keeping them current.
 - Value: medium  ·  Effort: S
 - Risks: check whether the file counts as gate_integrity before carding; if so it is Scott's.
+
+## I-186: Back shows the logbook without a catch that was just sent
+- Kind: health
+- Source: qa (S2F-202, PR 462)
+- Status: new
+- Problem: if waiting catches are sent while another page is open, pressing Back shows the logbook as the browser remembered it. The waiting card is gone, the sent catch is not listed yet, and nothing says to refresh.
+- Evidence: seen in Chromium on 2026-12-25 (head d4ccc24c). Opening the logbook again shows the catch; nothing is lost.
+- Proposal: reload a remembered logbook page when catches were sent since it was shown.
+- Value: low  ·  Effort: S
+- Risks: must not add a reload when nothing was sent.
+
+## I-187: Buttons on the logbook's waiting card don't look like buttons
+- Kind: feature
+- Source: visual-reviewer and qa (S2F-202, PR 462)
+- Status: new
+- Problem: "Remove" and "Log it by hand" are tonal buttons on a card of the same colour, so only bold text shows. "Dismiss" on the older note card has the same problem.
+- Evidence: screenshots on 2026-12-25 (head eb667975), light and dark, phone and desktop. They work and are readable.
+- Proposal: a small style change for buttons on that card style.
+- Value: medium  ·  Effort: S
+- Risks: application.css has 78 bytes left; outlined and text buttons fall under 4.5:1 contrast there.
+
+## I-188: Script errors in anglers' browsers are invisible in production
+- Kind: health
+- Source: release-watcher (S2F-202, PR 462)
+- Status: new
+- Problem: Sentry only hears about server errors, and the post-deploy browser tests do not fail on a script error unless it breaks something they check. A release that breaks a script on one page can look healthy.
+- Evidence: no browser Sentry in the app as of 2026-12-26 (v311).
+- Proposal: first, make the post-deploy browser tests fail on any page error. Browser Sentry would be a separate choice for Scott (script size, privacy, event cost).
+- Value: medium  ·  Effort: S
+- Risks: third-party map and video scripts may raise errors that are not ours.
+
+## I-189: Leftover lines on the catch form after a catch was kept on the phone
+- Kind: health
+- Source: reviewer, qa and visual-reviewer (S2F-203, PR 470)
+- Status: new
+- Problem: "Please fix the highlighted fields below." stays above the form after the corrected catch was stored on the phone. On a prefilled form that was kept, Back shows an empty bait box while the note still names the last bait.
+- Evidence: seen in Chromium and read in the code on 2026-12-26 (head 51b4bdbf). Nothing wrong is saved.
+- Proposal: remove the error line and the prefill note when a catch is queued.
+- Value: low  ·  Effort: S
+- Risks: application.js is within 50 bytes of its limit.
+
+## I-215: Leaving the catch form while Save waits loses the catch
+- Kind: health
+- Source: qa (S2F-203, PR 470)
+- Status: new
+- Problem: if the angler leaves the page while Save waits on a weak signal and the request never arrived, the catch is gone. Back then shows Save stuck on "Saving..." until a reload. It is the same without the offline queue.
+- Evidence: reproduced on 2026-12-26 (head 51b4bdbf), flag on and off.
+- Proposal: with the queue on, store the catch when the page is left during a save; make Save usable again after Back.
+- Value: medium  ·  Effort: M
+- Risks: must not log a catch twice if the request did arrive (the UUID covers it).
+
+## I-216: Waiting catches show two kinds of time
+- Kind: feature
+- Source: qa (S2F-203, PR 470)
+- Status: new
+- Problem: in the waiting card a catch from the form shows the time as typed, which opens in UTC, and a bite mode tap shows phone time. Two fish caught together can look hours apart.
+- Evidence: 4:14 AM next to 8:14 PM for a phone in Los Angeles, 2026-12-26. The catch form's "When?" opens in UTC for everyone, queue or not.
+- Proposal: open "When?" in the angler's own time zone and store it with its zone, everywhere the form is used.
+- Value: high  ·  Effort: M
+- Risks: touches how every catch time is read and shown; old catches need no change. Decide before `offline_catch_queue` goes past admins.
+
+## I-217: A catch saved from the full "Log a Catch" page leaves an empty page
+- Kind: feature
+- Source: reviewer (S2F-203, PR 470)
+- Status: new
+- Problem: an angler who opens /catches/new directly, or taps "Log a Catch" before the page's scripts run, is left after saving on a page with only the title and "Back to catches" once the notice goes. The catch is logged but can look lost.
+- Evidence: seen while reproducing the "personal bests" journey failure, 2026-12-26; also on main.
+- Proposal: after a save from the full page, go to the logbook, where the new card is.
+- Value: medium  ·  Effort: S
+- Risks: keep the in-logbook form and the app's modal as they are.
+
+## I-218: Small slips around a fast second tap on the catch form
+- Kind: feature
+- Source: qa (S2F-203, PR 470)
+- Status: new
+- Problem: with signal, a second tap on Save between the answer and the new page can log two catches (1 in about 110 double taps, 1 in 92 with the flag off). And typing the next fish within half a second of "Saved on this phone" scrolls the field out of view; the text still arrives.
+- Evidence: QA round 2 of S2F-203, 2026-12-26. The double log is on main too.
+- Proposal: ignore a second submit until the answer has been shown, and skip the scroll when a field has the focus.
+- Value: low  ·  Effort: S
+- Risks: application.js is near its size limit.
