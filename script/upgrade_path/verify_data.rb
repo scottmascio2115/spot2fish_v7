@@ -39,6 +39,7 @@ module UpgradePath
                      'sent_late' => false },
       'spots' => { 'want_to_try' => false },
       'trips' => { 'creator_id' => nil },
+      'user_spots' => { 'light_times_seen_at' => nil },
       'users' => { 'failed_attempts' => 0, 'locked_at' => nil, 'email_opt_outs' => [],
                    'winback_email_sent_at' => nil, 'welcome_back_seen_at' => nil,
                    'trophy_beaten_notified_at' => nil, 'spot_patterns_seen_at' => nil,

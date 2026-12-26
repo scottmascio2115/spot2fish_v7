@@ -1,4 +1,4 @@
-import { currentQueue, parse } from "./queue"
+import { currentQueue, fromForm, parse } from "./queue"
 import { couldNotSend } from "./reasons"
 
 // Sends the catches waiting on this phone (queue.js), on every signed-in page
@@ -71,7 +71,7 @@ export class Sender {
     const timer = setTimeout(() => patience.abort(), GIVE_UP_AFTER)
     let status, text
     try {
-      const response = await fetch(item.undone ? "/catches/bite/last" : "/catches/bite", {
+      const response = await fetch(item.undone ? "/catches/bite/last" : fromForm(item) ? "/catches" : "/catches/bite", {
         method: item.undone ? "DELETE" : "POST",
         body: JSON.stringify(this.#body(item, angler)),
         headers: {
@@ -92,12 +92,18 @@ export class Sender {
     return understand(item, status, text)
   }
 
+  // As BiteModeController reads it, or CatchesController for a form catch, which
+  // the form tried to save before.
   #body(item, angler) {
-    const body = { client_uuid: item.uuid, angler_id: angler, spot_id: item.spot_id }
+    const { fish_id, spot_id, bait, caught_at } = item
+    const body = { client_uuid: item.uuid, angler_id: angler }
+    if (fromForm(item)) return { ...body, late: 1, catch: { fish_id, spot_id, bait_used: bait, ...item.size, caught_at, public: item.share } }
+
+    body.spot_id = spot_id
     if (item.spot_id === this.page?.spotId) body.since = this.page.since
     if (item.undone) return body
 
-    Object.assign(body, { fish_id: item.fish_id, bait: item.bait, caught_at: item.caught_at })
+    Object.assign(body, { fish_id, bait, caught_at })
     if (this.#late(item)) body.late = 1
     return body
   }

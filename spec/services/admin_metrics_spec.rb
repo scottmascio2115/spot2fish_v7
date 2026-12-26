@@ -856,6 +856,146 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  # Light and moon (S2F-221): anglers shown the card on their own spot page, and
+  # those who logged a catch there the next day by the spot's solar date.
+  describe '#light_times_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.utc(2026, 12, 9, 12) }
+    let(:minnesota) { -94.42 }
+    # Noon on the 5th by the sun in Minnesota.
+    let(:showing) { Time.utc(2026, 12, 5, 18) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def shown(at = showing, long: minnesota, angler: create(:user))
+      create(:spot, users: [angler], lat: 46.87, long: long).tap { |spot| mark(angler, spot, at) }
+    end
+
+    def mark(angler, spot, at)
+      UserSpot.where(user: angler, spot: spot).update_all(light_times_seen_at: at)
+    end
+
+    def log_catch(spot, at:, angler: spot.users.first)
+      create(:catch, user: angler, spot: spot, created_at: at)
+    end
+
+    def stats = metrics.light_times_stats
+
+    it 'light_times_stats counts a catch at the shown spot on the next day only' do
+      log_catch(shown, at: showing + 1.day)
+
+      log_catch(shown, at: showing + 1.hour) # the same day
+      log_catch(shown, at: showing + 2.days)
+      log_catch(shown, at: showing - 1.day)
+      elsewhere = shown
+      log_catch(create(:spot, users: elsewhere.users, long: minnesota), at: showing + 1.day)
+      shared = shown
+      partner = create(:user)
+      shared.users << partner
+      log_catch(shared, at: showing + 1.day, angler: partner)
+
+      expect(stats).to eq(shown_anglers: 6, next_day_anglers: 1, next_day_pct: 17) # 16.6...
+      expect(stats[:next_day_pct]).to be_an(Integer)
+    end
+
+    it 'reads when the catch was logged, not the date the angler gave it' do
+      create(:catch, user: (spot = shown).users.first, spot: spot,
+                     created_at: showing + 2.days, caught_at: showing + 1.day)
+
+      expect(stats).to include(shown_anglers: 1, next_day_anglers: 0)
+    end
+
+    it "judges the next day by the spot's longitude, not UTC" do
+      # 02:00 UTC is still the evening before in Minnesota.
+      evening = Time.utc(2026, 12, 6, 2)
+      log_catch(shown(evening), at: Time.utc(2026, 12, 6, 14)) # the same UTC date, the next day there
+      log_catch(shown(Time.utc(2026, 12, 5, 14)), at: evening) # the next UTC date, the same day there
+      # 20:00 UTC is already the next morning in Tokyo.
+      log_catch(shown(Time.utc(2026, 12, 5, 10), long: 139.69), at: Time.utc(2026, 12, 5, 20))
+
+      expect(stats).to include(shown_anglers: 3, next_day_anglers: 2)
+    end
+
+    it 'the next day starts and ends at the solar midnight of the spot' do
+      # At longitude -90 the sun is six hours behind UTC.
+      midnight = Time.utc(2026, 12, 6, 6)
+      log_catch(shown(long: -90), at: midnight - 1.second)
+      expect(stats).to include(next_day_anglers: 0)
+
+      log_catch(shown(long: -90), at: midnight)
+      log_catch(shown(long: -90), at: midnight + 1.day - 1.second)
+      log_catch(shown(long: -90), at: midnight + 1.day)
+      expect(stats).to include(shown_anglers: 4, next_day_anglers: 2)
+    end
+
+    it 'counts an angler once across spots' do
+      angler = create(:user)
+      2.times { log_catch(shown(angler: angler), at: showing + 1.day) }
+      shown(angler: angler)
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 1, next_day_pct: 100)
+    end
+
+    it 'counts showings from the last 7 days, and not spots never shown' do
+      shown(now - 7.days)
+      log_catch(shown(now - 7.days - 1.second), at: now - 6.days)
+      log_catch(shown(nil), at: now - 1.day)
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 0, next_day_pct: 0)
+    end
+
+    it 'excludes test and house accounts' do
+      shown
+      %i[smoke_test official founder].each do |trait|
+        log_catch(shown(angler: create(:user, trait)), at: showing + 1.day)
+      end
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 0, next_day_pct: 0)
+    end
+
+    it 'leaves out deleted spots' do
+      shown
+      deleted = shown
+      log_catch(deleted, at: showing + 1.day)
+      deleted.update_column(:deleted_at, now)
+
+      expect(stats).to eq(shown_anglers: 1, next_day_anglers: 0, next_day_pct: 0)
+    end
+
+    it 'a spot moved out of range does not break the panel' do
+      # NaN cannot be stored: the ll_to_earth index on spots refuses it.
+      [1e300, -1e300, 1e9, 180.01, -180.01].each do |long|
+        moved = shown
+        log_catch(moved, at: showing + 1.day)
+        moved.update_column(:long, long)
+      end
+      # The very edges of the map still count.
+      [180, -180].each { |long| log_catch(shown(long: long), at: showing + 1.day) }
+
+      expect(stats).to eq(shown_anglers: 7, next_day_anglers: 2, next_day_pct: 29)
+    end
+
+    it 'with nobody shown reports 0%' do
+      log_catch(create(:spot, users: [create(:user)]), at: now - 1.day)
+
+      expect(stats).to eq(shown_anglers: 0, next_day_anglers: 0, next_day_pct: 0)
+      expect(stats[:next_day_pct]).to be_an(Integer)
+    end
+
+    it 'uses at most 2 queries' do
+      3.times { log_catch(shown, at: showing + 1.day) }
+      queries = 0
+      counter = lambda do |*, payload|
+        queries += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name])
+      end
+
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') { stats }
+
+      expect(queries).to be_between(1, 2)
+    end
+  end
+
   # Smart catch form (S2F-101): form catches saved with the prefill kept or changed.
   describe '#smart_catch_form_stats' do
     include ActiveSupport::Testing::TimeHelpers
