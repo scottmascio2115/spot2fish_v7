@@ -20,7 +20,7 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 
 ## 2. Confirm it is worth a post
 
-- Spawn the `blog-judge` with the new and still-open ideas, or with Scott's topic. Record its verdict and reason on each idea.
+- Spawn the `blog-judge` with the new and still-open ideas, or with Scott's topic. Record its verdict and reason on each idea (`chosen`, `passed`, or still `new`).
 - `not worth it` for all of them: nothing gets written. Tell Scott in one or two lines which idea came closest and what it lacked, and ask if he has a topic.
 - **Never write about something we don't have.** If the post needs a test or a tool that isn't there, build it first when it's small, failing test first, in its own PR, reviewed by the `reviewer` and tested by `qa`. Scott merges it, never you, because a merge deploys. If it's big, costs money or is a hard stop in `docs/agent_workflow.md`, ask Scott once and pick another idea meanwhile.
 
