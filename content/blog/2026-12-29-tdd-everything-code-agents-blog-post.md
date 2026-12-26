@@ -1,8 +1,8 @@
 ---
 slug: tdd-everything-code-agents-blog-post
-title: "TDD Everything Part 1: Code, Agent Creation, Even This Blog Post"
+title: "TDD Everything Part 1: Mutation Testing, AI Agents and Even This Blog Post"
 date: 2026-12-29
-summary: My agents ship whatever turns green, so I want to see a test fail before I trust it. I started with the code, then the environment variables, then the agents themselves, and then the post you're reading.
+summary: My agents ship whatever turns green, so I want to see a test fail before I trust it. That took me through mutation testing, environment variables, the agents themselves and the post you're reading.
 cover: /blog/tdd-everything-code-agents-blog-post/01-red-first.jpg
 cover_alt: Table of four things tested red first, with what the test expects and how it failed
 position: 6

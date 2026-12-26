@@ -1,6 +1,6 @@
 ---
 slug: tdd-everything-azure-load-testing
-title: "TDD Everything Part 3: Azure Environment and Load Testing"
+title: "TDD Everything Part 3: I Built a Fake Azure to See What Breaks When It's Slow"
 date: 2027-01-12
 summary: In my load test, six anglers asking the AI guide a question while Azure was slow left other people waiting 39 seconds for a page. I can't make the real Azure slow, so I built a stand-in that is.
 cover: /blog/tdd-everything-azure-load-testing/01-three-threads.jpg

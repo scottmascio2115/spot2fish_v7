@@ -1,6 +1,6 @@
 ---
 slug: tdd-everything-heroku-load-testing
-title: "TDD Everything Part 2: Heroku Environment and Load Testing"
+title: "TDD Everything Part 2: Load Testing Heroku for 5,000 Users I Don't Have Yet"
 date: 2027-01-05
 summary: I wrote down what my Heroku setup has to look like and how fast the app has to be with 200 anglers online, then ran both as tests. The load test failed by a lot, and a bigger server wouldn't have fixed it.
 cover: /blog/tdd-everything-heroku-load-testing/01-before-after.jpg
