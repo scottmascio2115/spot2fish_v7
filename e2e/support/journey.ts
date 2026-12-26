@@ -216,6 +216,7 @@ export async function submitSignIn(page: Page, email: string, password: string):
 export async function signIn(page: Page, email: string, password: string = PASSWORD): Promise<void> {
   await submitSignIn(page, email, password);
   await expect(page).toHaveURL(/\/feed$/);
+  await scriptsRunning(page);
 }
 
 export async function signedInPage(browser: Browser, angler: Angler, options: VisitorOptions = {}): Promise<Page> {
@@ -242,23 +243,40 @@ export async function fontsReady(page: Page): Promise<void> {
   await page.waitForFunction(() => document.fonts.status === 'loaded' && document.fonts.check('24px "Material Symbols Outlined"'));
 }
 
+// Until the deferred application.js has run, a page shows its links but Turbo
+// does not follow them: a click loads the link's whole page, also when the link
+// belongs in a frame ("Log a Catch" then opens /catches/new instead of the form
+// in the logbook, where the saved catch's card would appear). page.goto and
+// page.reload wait for the load event, which comes after the script; a page
+// reached by a click or a form does not, so wait for Turbo's session there.
+export async function scriptsRunning(page: Page): Promise<void> {
+  await page.waitForFunction(() => (window as unknown as { Turbo?: { session?: { started?: boolean } } })
+    .Turbo?.session?.started === true);
+}
+
 // Follows a primary-navigation link the way each layout offers it: the app bar
 // on desktop; on a phone the bottom bar, or its "More" page for the rest.
 // On a phone it waits for the bottom bar before counting its links: right
 // after sign-in the bar may not be parsed yet, a count of 0 would send a
 // bottom-bar link to "More", and /menu never lists those (I-041).
+// Every page on the way, and the one it arrives on, has its scripts running
+// before anything there is clicked.
 export async function navigate(page: Page, testInfo: TestInfo, href: string): Promise<void> {
   await fontsReady(page);
+  await scriptsRunning(page);
   if (!isMobile(testInfo)) {
     await page.locator(`.m3-app-bar__nav a[href="${href}"]`).click();
   } else if (await bottomNavHas(page, href)) {
     await page.locator(`.m3-bottom-nav a[href="${href}"]`).click();
   } else {
     await page.locator('.m3-bottom-nav a[href="/menu"]').click();
+    await expect(page).toHaveURL(/\/menu$/);
     await fontsReady(page);
+    await scriptsRunning(page);
     await page.locator(`.app-menu a[href="${href}"]`).click();
   }
   await expect(page).toHaveURL(new RegExp(`${href.replace(/[/?]/g, '\\$&')}$`));
+  await scriptsRunning(page);
 }
 
 async function bottomNavHas(page: Page, href: string): Promise<boolean> {

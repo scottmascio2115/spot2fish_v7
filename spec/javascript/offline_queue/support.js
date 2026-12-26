@@ -1,4 +1,5 @@
 import { vi } from "vitest"
+import { newItem } from "../../../app/javascript/offline_queue/queue.js"
 
 // What the offline queue specs share: a signed-in page and a fake server.
 export const ANGLER = "7"
@@ -54,6 +55,13 @@ export function fakeServer() {
   vi.stubGlobal("fetch", server.fetch)
   return server
 }
+
+// A catch the form kept (S2F-203): "When?" as typed, and a share choice, which
+// is how it is told from a bite-mode tap.
+export const formCatch = (changes = {}) => ({
+  ...newItem({ fishId: "2", fishName: "Walleye", spotId: "3", bait: "Senko" }),
+  size: { length: "18", weight: "" }, caught_at: new Date().toISOString().slice(0, 16), share: false, attempted: true, ...changes,
+})
 
 export const noSignal = () => { throw new TypeError("Failed to fetch") }
 

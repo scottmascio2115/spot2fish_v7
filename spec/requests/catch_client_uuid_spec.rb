@@ -447,6 +447,8 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
     describe 'a page form that repeats a deleted uuid shows the deleted notice and no card' do
       before { undo }
 
+      def form_slot = Nokogiri::HTML5.fragment(response.body).at_css('turbo-stream[target="new_catch"] template')
+
       it 'as HTML' do
         expect { form(headers: {}) }.not_to change(Catch, :count)
 
@@ -462,8 +464,18 @@ RSpec.describe 'Catches named by the phone (client_uuid)', type: :request do
         streams = Nokogiri::HTML5.fragment(response.body).css('turbo-stream')
         expect(streams.map { |stream| [stream['action'], stream['target']] })
           .to eq([%w[update new_catch], %w[prepend flash]])
-        expect(streams.first.at_css('template').inner_html.strip).to eq('')
         expect(response.body).to include(deleted_notice)
+      end
+
+      # S2F-203: the page's form is gone, so an empty logbook says it is empty.
+      it 'as a Turbo Stream, puts "No catches logged yet" back only when the logbook is empty' do
+        form(headers: turbo)
+        expect(form_slot.at_css('.m3-empty-state').text).to include('No catches logged yet')
+        expect(form_slot.at_css("a[href='#{new_catch_path}']")).to be_present
+
+        create(:catch, user: user, spot: spot, fish: bass)
+        form(headers: turbo)
+        expect(form_slot.inner_html.strip).to eq('')
       end
 
       it 'in the iOS app' do

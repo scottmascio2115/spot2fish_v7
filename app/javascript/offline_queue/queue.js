@@ -8,7 +8,8 @@
 // here: it stores nothing, and lists nothing.
 const PREFIX = "s2f:catch-queue"
 
-// `size` and `share` are the catch form's (S2F-203); a bite-mode tap has none.
+// `size` and `share` are the catch form's (S2F-203,
+// offline_catch_form_controller.js); a bite-mode tap has none.
 export function newItem({ fishId, fishName, spotId, bait }) {
   return {
     uuid: uuid(), fish_id: fishId, fish_name: fishName, spot_id: spotId, bait, size: null,
@@ -16,8 +17,13 @@ export function newItem({ fishId, fishName, spotId, bait }) {
   }
 }
 
+export const fromForm = ({ share }) => typeof share === "boolean"
+
+// A tap's time says Z. "When?" on the catch form has no zone, and is UTC.
+export const timeOf = ({ caught_at: time }) => Date.parse(time.endsWith("Z") ? time : `${time}Z`)
+
 // crypto.randomUUID is missing on iOS before 15.4.
-function uuid() {
+export function uuid() {
   return "00000000-0000-4000-8000-000000000000".replace(/0/g, () =>
     (crypto.getRandomValues(new Uint8Array(1))[0] & 15).toString(16))
 }
@@ -96,7 +102,7 @@ export class Queue {
   }
 }
 
-export const oldestFirst = (a, b) => Date.parse(a.caught_at) - Date.parse(b.caught_at)
+export const oldestFirst = (a, b) => timeOf(a) - timeOf(b)
 
 export const parse = (text) => readable(() => JSON.parse(text))
 const read = (key) => parse(readable(() => localStorage.getItem(key)))

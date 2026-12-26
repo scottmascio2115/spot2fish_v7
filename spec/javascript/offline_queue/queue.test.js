@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
-import { Queue, currentQueue, newItem } from "../../../app/javascript/offline_queue/queue.js"
+import { Queue, currentQueue, fromForm, newItem } from "../../../app/javascript/offline_queue/queue.js"
 import { Sender } from "../../../app/javascript/offline_queue/sender.js"
-import { ANGLER, KEY, fakeServer, noSignal, online, signedIn } from "./support.js"
+import { ANGLER, KEY, fakeServer, formCatch, noSignal, online, signedIn } from "./support.js"
 
 const START = new Date("2026-06-01T06:00:00.000Z")
 const tap = (fishId, name = `Fish ${fishId}`) => newItem({ fishId, fishName: name, spotId: "3", bait: "Worm" })
@@ -80,6 +80,29 @@ describe("offline queue", () => {
     localStorage.setItem("theme", "dark")
 
     expect(queue.list()).toEqual([mine])
+  })
+
+  it("tells a form catch, which bite mode's Undo last skips, from a tap by its share choice", () => {
+    const [mine, shared] = [formCatch(), formCatch({ share: true })]
+    const tapped = tap("1")
+    for (const item of [mine, shared, tapped]) queue.add(item)
+    expect(queue.waiting().filter((item) => !fromForm(item))).toEqual([tapped])
+  })
+
+  it("orders a time typed in the form as UTC, on a phone in Los Angeles too", () => {
+    const zone = process.env.TZ
+    process.env.TZ = "America/Los_Angeles"
+    try {
+      expect(new Date().getTimezoneOffset()).not.toBe(0)
+      const typed = formCatch({ caught_at: "2026-06-01T05:59" })
+      const tapped = tap("1")
+      const later = formCatch({ caught_at: "2026-06-01T06:01" })
+      for (const item of [later, tapped, typed]) queue.add(item)
+      expect(queue.list()).toEqual([typed, tapped, later])
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
   })
 
   it("changes and removes one fish, and never brings back one that is gone", () => {

@@ -288,7 +288,9 @@ features:
       the page shows the bait each catch gets (a recent bait at the spot by
       default) and lets the angler change it for the session.
       Behind offline_catch_queue its taps wait on the phone while there is no
-      signal and are sent later, once each. The logbook lists the catches still
+      signal and are sent later, once each, and so does a simple catch from the
+      "Log a catch" form (S2F-203); one with a photo, notes or conditions stays
+      in the form, which says it isn't saved. The logbook lists the catches still
       on the phone, says why one could not be sent and lets the angler remove
       it (S2F-202, no flag). Behind
       personal_bests the owner's logbook opens with a closed "Your species"
@@ -329,6 +331,7 @@ features:
       - app/javascript/controllers/file_preview_controller.js
       - app/javascript/controllers/catch_prefill_controller.js
       - app/javascript/controllers/offline_bite_controller.js
+      - app/javascript/controllers/offline_catch_form_controller.js
       - app/javascript/controllers/offline_waiting_controller.js
       - app/javascript/offline_queue/*.js
       - lib/tasks/catches.rake
@@ -368,6 +371,7 @@ features:
       - spec/javascript/controllers/file_preview_controller.test.js
       - spec/javascript/controllers/catch_prefill_controller.test.js
       - spec/javascript/controllers/offline_bite_controller.test.js
+      - spec/javascript/controllers/offline_catch_form_controller.test.js
       - spec/javascript/controllers/offline_waiting_controller.test.js
       - spec/javascript/offline_queue/*.js
     skills: [spot-privacy]
@@ -431,6 +435,23 @@ features:
       an angler's text (layouts/_flash_messages, with Devise's "destroyed"
       notice): refused for an expired session or the terms, it clears nothing.
       A session that expires by itself never clears.
+      The catch form (S2F-203): with the flag, a new catch's form carries a
+      client_uuid that offline_catch_form_controller.js fills in, new on connect,
+      on a pageshow from the browser's own cache and after a save, and kept
+      after a failure so that a second tap on Save logs one catch. Only a lost
+      request (Turbo's error, a cut-off answer, or 20 seconds without one when
+      there is no photo) is kept on the phone or answered with "Not saved yet";
+      an answer from the server is shown as without the flag. What is queued is
+      what the lost request sent; anything the angler changed since stays in the
+      form and is said to be, but never a share tick meant for the queued catch. The
+      text is scrolled to the centre once the logbook's waiting card is drawn
+      above it, half a second later so that a double tap stays on Save. Right
+      after a catch is stored, Save on the emptied form sends nothing until
+      something is filled in. Queuing also resets
+      the fields' attributes, which Turbo's Back copies. "When?" has no zone
+      and is UTC: compare it with timeOf (queue.js), never Date.parse. A form
+      catch in the queue is the one with a share choice (fromForm): it goes to
+      POST /catches as JSON with late=1, and bite mode's Undo last skips it.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
