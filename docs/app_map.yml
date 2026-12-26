@@ -868,6 +868,7 @@ features:
       - app/javascript/controllers/suggestion_controller.js
       - lib/azure_service.rb
       - lib/azure_healthcheck.rb
+      - lib/skipper_slots.rb
       - lib/tasks/azure.rake
       - lib/tasks/send_email.rake
       - lib/tasks/throttle_logs.rake
@@ -885,6 +886,8 @@ features:
       - spec/requests/landing_and_chat_query_count_spec.rb
       - spec/lib/azure_service_spec.rb
       - spec/lib/azure_healthcheck_spec.rb
+      - spec/lib/skipper_slots_spec.rb
+      - spec/requests/skipper_slots_spec.rb
       - spec/tasks/send_email_spec.rb
       - spec/system/ai_chat_spec.rb
       - spec/javascript/controllers/suggestion_controller.test.js
@@ -892,6 +895,8 @@ features:
     notes: >-
       Preserve the prompt caps (constants in AiController) and Azure spend caps
       (docs/azure_cost_controls.md). Raising AI spend is a hard stop for the loop.
+      Every call goes through SkipperSlots, which keeps one web thread free while
+      Azure is slow (script/load_test.rb azure_slow proves it).
       Evals: work/evals/skipper/.
 
   - id: moderation
