@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+require 'yaml'
+
+# Scott, 2026-12-26: readers should walk away from a blog post impressed, so an
+# adversarial agent reads each one and says if it was, and what it learned.
+RSpec.describe 'The blog critic' do
+  root = File.expand_path('../..', __dir__)
+  let(:text) { File.read(File.join(root, '.claude/agents/blog-critic.md')) }
+  let(:meta) { YAML.safe_load(text[/\A---\n(.*?)\n---/m, 1]) }
+  let(:weekly) { File.read(File.join(root, '.claude/skills/linkedin-weekly/SKILL.md')) }
+
+  it 'can read and run things, and cannot write, browse or spawn' do
+    expect(meta['tools'].split(', ')).to contain_exactly('Read', 'Grep', 'Glob', 'Bash')
+    expect(text).to include('You change nothing')
+  end
+
+  it 'reads as three different people and answers for each' do
+    expect(text).to include('The skeptic', 'The learner', 'The hiring manager')
+    expect(text).to include('IMPRESSED:', 'LEARNED:', 'STOPPED READING AT:')
+  end
+
+  it 'has to name what impressed it, so a polite yes does not count' do
+    expect(text).to include('If you cannot quote it, the answer is no')
+  end
+
+  it 'checks claims against the repository and runs the examples' do
+    expect(text).to include('CLAIMS:', 'spec/blog/examples_spec.rb')
+  end
+
+  it 'never asks for hype or a fact that is not true' do
+    expect(text).to include('Never ask for hype', 'work/announcements/voice.md')
+  end
+
+  it 'reads every weekly post before Scott does, without the writer\'s reasons, at most twice' do
+    step = weekly[/^.*`blog-critic`.*$/]
+
+    expect(step).to include('only the path', 'two rounds', 'Scott')
+    expect(weekly.index('`blog-critic`')).to be < weekly.index('Show Scott the PR link')
+  end
+end
