@@ -535,9 +535,9 @@ describe("offline_bite_controller", () => {
         expect(new Date().getTimezoneOffset()).not.toBe(0)
         const kept = formCatch()
         currentQueue().add(kept)
-        online(false)
         await open(0)
         expect(status()).toBe(waitingFor(1)) // it waits, whatever its time
+        online(false)
         expect(undoButton().disabled).toBe(true)
 
         tap()
@@ -546,8 +546,9 @@ describe("offline_bite_controller", () => {
         expect(undoButton().disabled).toBe(true)
 
         online(true)
+        server.next.push(({ url, body }) => reply(url === "/catches" ? 200 : 404, { client_uuid: body.client_uuid, result: "saved" }))
         await sender.wake()
-        expect(server.logbook.has(kept.uuid)).toBe(true)
+        expect(waiting()).toEqual([])
         expect(undoButton().disabled).toBe(true)
       } finally {
         if (zone === undefined) delete process.env.TZ

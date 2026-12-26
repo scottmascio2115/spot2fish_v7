@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { currentQueue, newItem, oldestFirst } from "../offline_queue/queue"
+import { currentQueue, fromForm, newItem, oldestFirst } from "../offline_queue/queue"
 import { biteLine, sortOut } from "../offline_queue/reasons"
 import { sender, WAITING_AFTER } from "../offline_queue/sender"
 
@@ -223,7 +223,7 @@ export default class extends Controller {
 
   // Not a fish whose first attempt is still on its way.
   countsAsWaiting(item) {
-    return sender.offline || item.error !== null
+    return sender.offline || item.error !== null || fromForm(item)
       || Date.now() - Date.parse(item.caught_at) >= WAITING_AFTER
   }
 
@@ -231,10 +231,11 @@ export default class extends Controller {
     return queue.waiting().filter((item) => this.inSession(item))
   }
 
-  // Tapped here, or on this session's page before it was reloaded.
+  // Tapped here, or on this session's page before it was reloaded. Never a form
+  // catch: Undo by UUID removes only what bite mode logged.
   inSession(item) {
     return this.mine.has(item.uuid)
-      || (item.spot_id === this.spotValue && Date.parse(item.caught_at) >= Number(this.sinceValue) * 1000)
+      || (!fromForm(item) && item.spot_id === this.spotValue && Date.parse(item.caught_at) >= Number(this.sinceValue) * 1000)
   }
 }
 

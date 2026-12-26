@@ -9,12 +9,24 @@
                                  catch_prefill_baits_value: @prefill_baits.to_json,
                                  catch_prefill_bait_value: catch.bait_used.to_s) %>
 <% end %>
+<%# Without signal a simple catch waits on the phone (S2F-203). Its uuid field is
+    filled in by the phone; the outlets are this form's own parts. Never on edit. %>
+<% queue = catch.new_record? && FeatureFlag.enabled?(:offline_catch_queue, current_user) %>
+<% if queue %>
+  <% this_form = '[data-controller~=offline-catch-form]' %>
+  <% form_data = form_data.merge(controller: "#{form_data[:controller]} offline-catch-form",
+                                 action: "#{form_data[:action]} turbo:submit-start->offline-catch-form#start " \
+                                         'turbo:submit-end->offline-catch-form#end pageshow@window->offline-catch-form#shown',
+                                 offline_catch_form_combobox_outlet: "#{this_form} .m3-combobox",
+                                 offline_catch_form_catch_prefill_outlet: this_form) %>
+<% end %>
 <div class="card mb-2 mt-3">
   <div class="card-header"><%= m3_icon('phishing') %> Log a Catch</div>
   <div class="card-body">
     <%= form_with model: catch, builder: MaterialFormBuilder,
                   html: { class: 'm3-form m3-form--catch', data: form_data } do |f| %>
       <%= render 'shared/form_errors', record: catch %>
+      <%= hidden_field_tag :client_uuid, nil, id: nil, data: { offline_catch_form_target: 'uuid' } if queue %>
       <%# From the spot page's "Log a catch here" link (S2F-062): top-level, so
           it survives a failed save's re-render. %>
       <%= hidden_field_tag :from, @from, id: nil if @from.present? %>
@@ -101,6 +113,10 @@
         only catches with a photo that are shared can hold a length or weight record for their species.
       </p>
 
+      <% if queue %>
+        <p class="text-muted small mb-2">No signal? A catch without a photo, notes or conditions is saved on this phone and sent later. You need signal to open this page.</p>
+        <p class="mb-2" role="status" data-offline-catch-form-target="status"></p>
+      <% end %>
       <div class="m3-form-actions">
         <%= f.md_submit 'Save catch', data: { file_preview_target: 'submit' } %>
         <%= link_to 'Cancel', catches_path, class: 'm3-btn m3-btn--text' %>

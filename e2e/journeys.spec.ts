@@ -4368,14 +4368,14 @@ test.describe('catch form offline (S2F-203)', () => {
   const uuid = (page: Page) => form(page).locator('[name="client_uuid"]').inputValue();
   const stored = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('s2f:catch-queue:')).length);
 
-  async function atTheWater(browser: Browser, testInfo: TestInfo, options: { timezoneId?: string; userAgent?: string } = {}) {
+  async function atTheWater(browser: Browser, testInfo: TestInfo, options: { timezoneId?: string } = {}) {
     const run = runId(testInfo);
     const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
     const spotName = `No Bars Point ${run}`;
     const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
       visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
     const page = await signedInPage(browser, anglers.angler, options);
-    return { page, name: (fish as { name: string }).name, spotName, spotId: spot.id };
+    return { page, name: (fish as { name: string }).name, spotName, spotId: spot.id, email: anglers.angler.email };
   }
 
   async function fill(page: Page, name: string, values: Record<string, string> = {}): Promise<void> {
@@ -4531,39 +4531,55 @@ test.describe('catch form offline (S2F-203)', () => {
   });
 
   test('catch form offline: the next fish is a new catch, also after Back', async ({ browser }, testInfo) => {
-    // The iOS app's pages: there the form is a page of its own, which Back shows
-    // again as it was filled in.
-    const { page, name } = await atTheWater(browser, testInfo, { userAgent: NATIVE_USER_AGENT });
-    await page.goto('/catches');
-    await page.getByRole('link', { name: /log your first catch/i }).click();
-    await expect(page).toHaveURL(/\/catches\/new$/);
-    await fill(page, name, { weight: '2.5' });
-    const first = await uuid(page);
-    await submitForm(page, save(page));
-    await expect(page).not.toHaveURL(/\/catches\/new$/);
+    const { page, name, email } = await atTheWater(browser, testInfo);
+    // The same person in the iOS app, where saving leaves the form's page.
+    const context = await newVisitor(browser, { userAgent: NATIVE_USER_AGENT });
+    const app = await context.newPage();
+    await signIn(app, email);
 
-    await page.goBack();
-    await expect(form(page)).toBeVisible();
-    await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', name);
-    const second = await uuid(page);
-    expect(second).not.toBe(first);
-    await typeInto(page, '#catch_weight', '2.5', { clear: true });
-    await submitForm(page, save(page));
-    await expect(page).not.toHaveURL(/\/catches\/new$/);
-    await logged(page, name, 2);
+    let count = 0;
+    for (const phone of [page, app]) {
+      await phone.goto('/catches/new');
+      await fill(phone, name, { weight: '2.5' });
+      const first = await uuid(phone);
+      await submitForm(phone, save(phone));
+      if (phone === page) await expectFlash(phone, 'Catch was successfully logged.');
+      else await expect(phone).not.toHaveURL(/\/catches\/new$/);
+      await logged(phone, name, count += 1);
+
+      while (!new URL(phone.url()).pathname.endsWith('/catches/new')) await phone.goBack();
+      await expect(form(phone)).toBeVisible();
+      await expect.poll(() => uuid(phone)).toMatch(/^[0-9a-f-]{36}$/);
+      expect(await uuid(phone)).not.toBe(first);
+      if (phone === page) await fill(phone, name, { weight: '2.5' });
+      else {
+        // The browser puts back what was typed, but not the species picked.
+        await expect.poll(() => value(phone, 'weight')).toBe('2.5');
+        await expect(species(phone).locator('md-outlined-text-field')).toHaveJSProperty('value', name);
+        await species(phone).locator('md-outlined-text-field').click();
+        await phone.keyboard.press('ControlOrMeta+a');
+        await phone.keyboard.press('Delete');
+        await expect(species(phone).locator('md-outlined-text-field')).toHaveJSProperty('value', '');
+        await fill(phone, name);
+      }
+      await submitForm(phone, save(phone));
+      if (phone === page) await expectFlash(phone, 'Catch was successfully logged.');
+      else await expect(phone).not.toHaveURL(/\/catches\/new$/);
+      await logged(phone, name, count += 1);
+    }
 
     // Two the same without signal, one after the other.
     await page.goto('/catches/new');
     await page.context().setOffline(true);
-    for (const count of [1, 2]) {
+    for (const waiting of [1, 2]) {
       await fill(page, name, { weight: '2.5' });
       await submitForm(page, save(page));
       await expect(status(page)).toHaveText(SAVED);
-      expect(await stored(page)).toBe(count);
+      expect(await stored(page)).toBe(waiting);
     }
     await page.context().setOffline(false);
     await expect.poll(() => stored(page)).toBe(0);
-    await logged(page, name, 4);
+    await logged(page, name, count + 2);
   });
 
   test('catch form offline: Save stops waiting after 20 seconds, but not for a photo', async ({ browser }, testInfo) => {

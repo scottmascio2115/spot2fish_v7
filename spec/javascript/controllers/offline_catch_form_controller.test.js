@@ -63,7 +63,7 @@ describe("offline_catch_form_controller", () => {
   const save = () => $("button[type=submit]")
   const waiting = () => currentQueue().waiting()
   const later = (ms) => vi.advanceTimersByTimeAsync(ms)
-  const settle = () => later(1)
+  const settle = () => later(20) // Turbo draws an answer in the next frame
 
   async function open(options) {
     const { app } = await mount("offline-catch-form", OfflineCatchFormController, page(options))
@@ -101,6 +101,7 @@ describe("offline_catch_form_controller", () => {
   const stream = (html, status = 200) => () => new Response(html, { status, headers: { "Content-Type": "text/vnd.turbo-stream.html" } })
   const logged = stream('<turbo-stream action="update" target="new_catch"><template></template></turbo-stream>')
   const kept = stream('<turbo-stream action="update" target="flash"><template>Logged.</template></turbo-stream>') // the form stays
+  const refused = stream('<turbo-stream action="update" target="flash"><template>No.</template></turbo-stream>', 500)
   const hangs = ({ signal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)))
   // The answer arrives, and then the signal goes before its text does.
   const cutOff = () => new Response(new ReadableStream({ pull: (body) => body.error(new TypeError("network error")) }),
@@ -400,7 +401,7 @@ describe("offline_catch_form_controller", () => {
     it("not after an answer that refused the catch", async () => {
       fill()
       const sent = uuid()
-      await tapSave(stream('<turbo-stream action="update" target="flash"><template>No.</template></turbo-stream>', 500))
+      await tapSave(refused)
       expect(uuid()).toBe(sent)
       expect(status()).toBe("")
       expect(localStorage).toHaveLength(0)
@@ -431,7 +432,7 @@ describe("offline_catch_form_controller", () => {
     noAnswer()
     await tapSave(hangs)
     expect(save().disabled).toBe(true)
-    await later(19_990)
+    await later(19_970)
     expect([status(), waiting(), save().disabled]).toEqual(["", [], true])
     await later(20)
     expect(status()).toBe(SAVED)
@@ -459,12 +460,40 @@ describe("offline_catch_form_controller", () => {
     expect(status()).toBe(NOT_SAVED)
   })
 
+  it("an answer after a save that was stopped is the server's, not a lost signal", async () => {
+    fill()
+    field("notes").value = "By the dock"
+    await tapSave(hangs)
+    await later(20_000)
+    expect(status()).toBe(NOT_SAVED)
+    field("notes").value = ""
+    await tapSave(refused)
+    await later(60_000)
+    expect(status()).toBe("")
+    expect(waiting()).toEqual([])
+  })
+
+  it("the 20 seconds of a save tapped earlier do not count for the one after it", async () => {
+    fill()
+    let answer
+    await tapSave(hangs)
+    await later(15_000)
+    next.push(() => new Promise((resolve) => { answer = resolve }))
+    form().requestSubmit()
+    await later(10_000)
+    answer(refused())
+    await settle()
+    expect(status()).toBe("")
+    expect(waiting()).toEqual([])
+  })
+
   it("a form with a photo is never stopped by the timer", async () => {
     fill()
     withPhoto()
-    let answer
-    await tapSave(() => new Promise((resolve) => { answer = resolve }))
+    let answer, signal
+    await tapSave((options) => new Promise((resolve) => { answer = resolve; signal = options.signal }))
     await later(600_000)
+    expect(signal.aborted).toBe(false)
     expect(save().disabled).toBe(true)
     expect(status()).toBe("")
 
@@ -507,7 +536,8 @@ describe("offline_catch_form_controller", () => {
     await tapSave(noSignal)
     expect(send).toHaveBeenCalledTimes(1)
     expect(server.calls).toEqual([])
-    expect(waiting()).toMatchObject([{ error: null }])
+    // The first try may have arrived.
+    expect(waiting()).toMatchObject([{ attempted: true, error: null }])
 
     server.next.push(({ body }) => reply(200, { client_uuid: body.client_uuid, result: "already_saved" }))
     online(true)

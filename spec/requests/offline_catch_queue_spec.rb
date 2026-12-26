@@ -225,7 +225,7 @@ RSpec.describe 'Offline catch queue', type: :request do
           .to include('type' => 'hidden', 'data-offline-catch-form-target' => 'uuid', 'autocomplete' => 'off')
         expect(form.at_css('[name=client_uuid]')['value']).to be_blank
         expect(page.css(form['data-offline-catch-form-combobox-outlet']).pluck('data-controller')).to eq(['combobox'])
-        expect(page.css(form['data-offline-catch-form-catch-prefill-outlet'])).to eq([form])
+        expect(page.css(form['data-offline-catch-form-catch-prefill-outlet']).to_a).to eq([form])
         expect(form.at_css(%([data-value="#{bass.id}"]))['data-label']).to eq('Largemouth Bass')
       end
     end

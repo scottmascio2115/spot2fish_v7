@@ -27,6 +27,13 @@ export default class extends Controller {
     this.showBaitNote()
   }
 
+  // The form was emptied for the next fish (S2F-203): from here the bait follows
+  // the spot again.
+  clear() {
+    this.baitTarget.value = this.remembered = ""
+    this.showBaitNote()
+  }
+
   get fieldValue() {
     return this.baitTarget.value
   }
