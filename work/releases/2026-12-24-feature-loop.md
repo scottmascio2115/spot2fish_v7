@@ -22,3 +22,11 @@
 - Card: work/cards/S2F-206-simplecov-advisories.md; PR https://github.com/scottmascio2115/spot2fish_v7/pull/464; merged by Scott at 2026-12-25T03:37:45Z, merge sha 69c802528a3ac25b5f44283187342caa30dc6e3e.
 - Release: released. Heroku v305 at 03:52:23Z (previous v304, 13624c0a); post-deploy gate passed (26 curl checks, 76 browser tests; https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51720171362); Sentry watch healthy to 04:24:57Z. No rollback. `CI gate` on main was still in progress (XCUITest) at 04:29Z.
 - Also in v305: PR 463 (view counts on the agentic workflow page, 311fea36), no release of its own; same gate and watch, no Sentry issues seen.
+
+## S2F-202: waiting catches on the logbook, why one could not be sent, and a warning before sign-out (released, flag offline_catch_queue, off)
+- Card: work/cards/S2F-202-waiting-catches-reasons-and-sign-out.md; PR https://github.com/scottmascio2115/spot2fish_v7/pull/462; merge sha f1b168de7b0fa050fae3fb29ec79cab7ff87c6b9 (about 2026-12-26 02:20Z).
+- Previous release (rollback target): v310 (904f3b9d).
+- Flag: offline_catch_queue, off (unchanged).
+- What changes for anglers: the logbook lists catches still waiting on the phone and says why one could not be sent, and sign-out warns before they are lost. None of this shows unless a phone has catches waiting, which should not happen while the flag is off. The new JavaScript loads on every signed-in page.
+- Release: released. Heroku v311 at 02:38:00Z; post-deploy gate passed (26 curl checks, 76 browser tests; https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51885126407); Sentry watch healthy to 03:09:23Z, no issues seen. `CI gate` on main passed at 02:36:10Z. No rollback.
+- Not checked: browser JavaScript errors (not reported to Sentry), account deletion and a sign-out with waiting catches in production, the iOS app.
