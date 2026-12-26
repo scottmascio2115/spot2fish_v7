@@ -1856,7 +1856,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-205: S2F-220 not released: main's CI gate went red because the iPhone tests got no Mac runner
 - Kind: health
 - Source: release
-- Status: picked
+- Status: done (resolved without a fix card, 2026-12-26: PR 469's merge 904f3b9d deployed cd18eecd as v310; post-deploy gate and Sentry watch passed)
 - Fixes: S2F-220
 - Release attempt: 1
 - Problem: cd18eecd (PR 466) merged but Heroku never released it. Production stays on v309 (32adf9ac). The flag is off, so anglers see no difference.
