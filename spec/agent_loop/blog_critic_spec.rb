@@ -8,7 +8,7 @@ RSpec.describe 'The blog critic' do
   root = File.expand_path('../..', __dir__)
   let(:text) { File.read(File.join(root, '.claude/agents/blog-critic.md')) }
   let(:meta) { YAML.safe_load(text[/\A---\n(.*?)\n---/m, 1]) }
-  let(:weekly) { File.read(File.join(root, '.claude/skills/linkedin-weekly/SKILL.md')) }
+  let(:skill) { File.read(File.join(root, '.claude/skills/blog-post/SKILL.md')) }
 
   it 'can read and run things, and cannot write, browse or spawn' do
     expect(meta['tools'].split(', ')).to contain_exactly('Read', 'Grep', 'Glob', 'Bash')
@@ -37,10 +37,10 @@ RSpec.describe 'The blog critic' do
     expect(text).to include('Never ask for hype', 'work/announcements/voice.md')
   end
 
-  it 'reads every weekly post before Scott does, without the writer\'s reasons, at most twice' do
-    step = weekly[/^.*`blog-critic`.*$/]
+  it 'reads every post before Scott does, without the writer\'s reasons, at most twice' do
+    step = skill[/^## 4\. Adversarial review\n(.*?)^## /m, 1]
 
-    expect(step).to include('only the path', 'two rounds', 'Scott')
-    expect(weekly.index('`blog-critic`')).to be < weekly.index('Show Scott the PR link')
+    expect(step).to include('`blog-critic`', 'only the path', 'two rounds', 'Scott')
+    expect(skill.index('## 4. Adversarial review')).to be < skill.index('## 6. Give Scott both drafts')
   end
 end

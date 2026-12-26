@@ -184,6 +184,12 @@ RSpec.describe AgentLoop::LinkedIn do
       expect(poster.publish(draft, scott_approved: true)['verdict']).to eq('wait')
     end
 
+    # Tuesday 8 AM to the next Tuesday 8 AM is seven days, give or take a minute.
+    it 'counts calendar days, so last Tuesday is out of the way this Tuesday' do
+      log({ 'source' => 'other', 'posted_at' => (now - (7 * 86_400) + 120).iso8601 })
+      expect(poster.publish(draft, scott_approved: true)['verdict']).not_to eq('wait')
+    end
+
     it 'dry-runs without uploading or posting' do
       result = poster.publish(draft, scott_approved: true, dry_run: true)
       expect(result['verdict']).to eq('dry_run')
