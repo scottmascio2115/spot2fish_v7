@@ -17,8 +17,7 @@
   <% form_data = form_data.merge(controller: "#{form_data[:controller]} offline-catch-form",
                                  action: "#{form_data[:action]} turbo:submit-start->offline-catch-form#start " \
                                          'turbo:submit-end->offline-catch-form#end pageshow@window->offline-catch-form#shown ' \
-                                         'submit->offline-catch-form#submit input->offline-catch-form#edit ' \
-                                         'change->offline-catch-form#edit',
+                                         'submit->offline-catch-form#submit',
                                  offline_catch_form_combobox_outlet: "#{this_form} .m3-combobox",
                                  offline_catch_form_catch_prefill_outlet: this_form) %>
 <% end %>

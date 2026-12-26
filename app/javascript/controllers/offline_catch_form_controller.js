@@ -22,7 +22,6 @@ export default class extends Controller {
 
   // Also for the copy of the page that Turbo shows after Back.
   connect() {
-    this.cleared = false
     this.renew()
     this.say("")
   }
@@ -38,18 +37,14 @@ export default class extends Controller {
 
   // The second tap of a double tap: that catch is stored and this form empty.
   submit(event) {
-    if (this.cleared) event.preventDefault()
-  }
-
-  edit() {
-    this.edited = true
-    this.cleared = false
+    if (this.content === this.cleared) event.preventDefault()
   }
 
   // A photo may take longer than that and still arrive.
   start({ detail: { formSubmission } }) {
     this.submission = formSubmission
-    this.gaveUp = this.edited = false
+    this.gaveUp = false
+    this.tapped = this.content
     this.say("")
     clearTimeout(this.timer)
     if (read(formSubmission.body).photo) return
@@ -76,16 +71,34 @@ export default class extends Controller {
 
   // private
 
-  // Keeps what was sent. What the angler changed since stays in the form.
+  // Keeps what was sent, and readies the form for the next fish: empty, at the
+  // same spot and now, or as the angler changed it meanwhile. The share tick
+  // stays only when it was set since: it was for the last fish. The attributes go
+  // either way: Turbo's Back shows a copy made from them, and after a refused
+  // save they hold all that was sent.
   lost(sent) {
     document.getElementById("spinner")?.classList.remove("show")
     const item = this.simpleCatch(sent)
     if (!item || !currentQueue()?.add(item)) return this.say("notSaved")
 
-    this.element.querySelectorAll("[name=from], [name^=prefill]").forEach((field) => field.remove())
+    const edited = this.content !== this.tapped
+    for (const field of this.element.querySelectorAll("[name=from], [name^=prefill]")) field.remove()
+    if (!edited) for (const outlet of [this.comboboxOutlet, ...this.catchPrefillOutlets]) outlet.clear()
+    // Each text field, the species box included.
+    for (const field of this.element.querySelectorAll("[label]:not([name*=spot])")) {
+      const { value, type } = field
+      const blank = type === "datetime-local" ? new Date().toISOString().slice(0, 16) : ""
+      field.setAttribute("value", blank) // changes a field nobody typed in
+      field.value = edited ? value : blank
+    }
+    const share = this.element.querySelector("[name*=public][value='1']")
+    const ticked = share.checked && !item.share
+    share.removeAttribute("checked")
+    share.checked = ticked
+
     this.renew()
-    this.say(this.edited ? "edited" : "saved")
-    if (!this.edited) this.clear()
+    this.say(edited ? "edited" : "saved")
+    this.cleared = edited || this.content
     sender.send()
   }
 
@@ -104,25 +117,9 @@ export default class extends Controller {
     }
   }
 
-  // Ready for the next fish: at the same spot, not shared, now. The attributes
-  // too: Turbo's Back shows a copy made from them, and after a refused save they
-  // hold all that was sent.
-  clear() {
-    for (const name of ["length", "weight", "bait_used", "weather_conditions", "notes", "caught_at"]) {
-      const field = this.field(name)
-      field.value = name === "caught_at" ? new Date().toISOString().slice(0, 16) : ""
-      field.setAttribute("value", field.value)
-    }
-    const share = this.field("public")
-    share.checked = false
-    share.removeAttribute("checked")
-    for (const outlet of [...this.comboboxOutlets, ...this.catchPrefillOutlets]) outlet.clear()
-    this.cleared = true
-  }
-
-  // Not the hidden 0 before the share box.
-  field(name) {
-    return this.element.querySelector(`[name="catch[${name}]"]:not([type=hidden])`)
+  // All that is in the form, a species typed but not picked included.
+  get content() {
+    return JSON.stringify([read(new FormData(this.element)), this.comboboxOutlet.inputTarget.value])
   }
 
   renew() {

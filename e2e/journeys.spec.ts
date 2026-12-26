@@ -4730,6 +4730,7 @@ test.describe('catch form offline (S2F-203)', () => {
         // Still on the screen, but for the tick.
         expect([await value(page, 'weight'), await value(page, 'bait_used')]).toEqual(['3.5', 'Wacky Senko']);
         await expect(share(page)).toHaveJSProperty('checked', false);
+        await page.clock.fastForward(15_500); // the phone gives up its own first try
         await page.context().unroute('**/catches');
         await page.evaluate(() => window.dispatchEvent(new Event('online')));
       } else {
@@ -4745,7 +4746,7 @@ test.describe('catch form offline (S2F-203)', () => {
       while (!new URL(page.url()).pathname.endsWith('/catches/new')) await page.goBack();
       await expect(form(page)).toBeVisible();
       await expect.poll(() => uuid(page)).toMatch(/^[0-9a-f-]{36}$/);
-      for (const field of ['weight', 'bait_used', 'notes']) expect(await value(page, field), field).toBe('');
+      for (const field of ['weight', 'length', 'bait_used', 'notes']) expect(await value(page, field), field).toBe('');
       // A species still picked when the angler left stays picked, by its own name.
       await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', changed ? name : '');
       if (!changed) expect(await value(page, 'fish_id')).toBe('');

@@ -239,6 +239,11 @@ RSpec.describe 'Offline catch queue', type: :request do
         expect(page.css(form['data-offline-catch-form-combobox-outlet']).pluck('data-controller')).to eq(['combobox'])
         expect(page.css(form['data-offline-catch-form-catch-prefill-outlet']).to_a).to eq([form])
         expect(form.at_css(%([data-value="#{bass.id}"]))['data-label']).to eq('Largemouth Bass')
+        # The fields it empties, and the one that has the share tick.
+        expect(form.css('[label]:not([name*=spot])').map { |field| field['name'] || field['role'] })
+          .to eq(%w[combobox catch[caught_at] catch[weight] catch[length] catch[bait_used] catch[weather_conditions]
+                    catch[notes]])
+        expect(form.css("[name*=public][value='1']").map(&:name)).to eq(['md-checkbox'])
       end
     end
 

@@ -34,20 +34,20 @@ const page = ({ prefill = true } = {}) => `
       data-catch-prefill-baits-value='{"3":"Worm","4":"Frog"}' data-catch-prefill-bait-value="${prefill ? "Worm" : ""}">
     <input type="hidden" name="client_uuid" data-offline-catch-form-target="uuid">
     ${prefill ? '<input type="hidden" name="from" value="spot_patterns"><input type="hidden" name="prefill[spot_id]" value="3"><input type="hidden" name="prefill[bait]" value="Worm">' : ""}
-    <select name="catch[spot_id]" data-action="change->catch-prefill#spotChanged">
+    <select label="x" name="catch[spot_id]" data-action="change->catch-prefill#spotChanged">
       <option value="">No spot</option><option value="3" selected>Secret Cove</option><option value="4">Dry Creek</option></select>
     <div class="m3-combobox" data-controller="combobox">
       <input type="hidden" name="catch[fish_id]" data-combobox-target="value">
-      <input id="species" data-combobox-target="input" data-action="input->combobox#filter">
+      <input label="x" id="species" data-combobox-target="input" data-action="input->combobox#filter">
       <ul data-combobox-target="list" hidden>
         <li role="option" data-value="1" data-label="Bluegill" data-action="click->combobox#select">Bluegill</li>
         <li role="option" data-value="2" data-label="Walleye" data-action="click->combobox#select">Walleye</li></ul></div>
     ${prefill ? `<p data-catch-prefill-target="note"><span data-catch-prefill-target="spotNote">Spot from your last catch: Secret Cove.</span>
       <span data-catch-prefill-target="baitNote">Bait from your last catch there: Worm.</span></p>` : ""}
-    <input type="datetime-local" name="catch[caught_at]" value="${OPENED}">
-    <input name="catch[weight]"><input name="catch[length]">
-    <input name="catch[bait_used]" ${prefill ? 'value="Worm" data-catch-prefill-target="bait"' : ""}>
-    <input name="catch[weather_conditions]"><textarea name="catch[notes]"></textarea>
+    <input label="x" type="datetime-local" name="catch[caught_at]" value="${OPENED}">
+    <input label="x" name="catch[weight]"><input label="x" name="catch[length]">
+    <input label="x" name="catch[bait_used]" ${prefill ? 'value="Worm" data-catch-prefill-target="bait"' : ""}>
+    <input label="x" name="catch[weather_conditions]"><textarea label="x" name="catch[notes]"></textarea>
     <input type="file" name="catch[photo]" data-file-preview-target="input">
     <input type="hidden" name="catch[public]" value="0"><input type="checkbox" name="catch[public]" value="1">
     <p role="status" data-offline-catch-form-target="status" data-saved="${SAVED}" data-not-saved="${NOT_SAVED}" data-edited="${EDITED}"></p>
@@ -366,7 +366,7 @@ describe("offline_catch_form_controller", () => {
       field("public").setAttribute("checked", "")
       field("public").checked = true
       const untouched = field("length") // shown from its attribute, never typed in
-      untouched.replaceWith(Object.assign(document.createElement("input"), { name: "catch[length]" }))
+      untouched.replaceWith(untouched.cloneNode()) // which nobody typed in
       field("length").setAttribute("value", "18")
       field("weight").value = "2"
 
