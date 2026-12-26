@@ -76,6 +76,15 @@ export class Queue {
     readable(() => localStorage.removeItem(this.#key(uuid)))
   }
 
+  // The angler left this phone. Each fish goes with an error set, or an open
+  // bite page would count it as saved.
+  clear() {
+    for (const { uuid, error } of this.list()) {
+      this.update(uuid, { error: error ?? "cleared" })
+      this.remove(uuid)
+    }
+  }
+
   // A fish that may have reached the server is taken back there too.
   undo(uuid) {
     if (this.find(uuid)?.attempted) this.update(uuid, { undone: true })

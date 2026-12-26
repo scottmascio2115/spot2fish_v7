@@ -3563,7 +3563,7 @@ test.describe('bite mode offline (S2F-201)', () => {
       long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
     const names = await backdoor<string[]>('bite_history', { run, user_id: anglers.angler.id, spot_id: spot.id, count: 3, names: species });
     const page = await signedInPage(browser, anglers.angler);
-    return { page, names, path: `/catches/bite?spot_id=${spot.id}` };
+    return { page, names, path: `/catches/bite?spot_id=${spot.id}`, spotId: spot.id, anglerId: anglers.angler.id, email: anglers.angler.email };
   }
 
   async function openBite(page: Page, path: string): Promise<void> {
@@ -3773,8 +3773,10 @@ test.describe('bite mode offline (S2F-201)', () => {
       }
     });
 
+    // One of the answers is a redirect to sign-in, which the line may say (S2F-202).
+    const eitherLine = (count: number) => new RegExp(`^(Saved on this phone\\. ${count} waiting for signal|${count} waiting\\. Sign in again to send them)\\.$`);
     for (const index of [0, 1, 2]) await buttons(page).nth(index).click();
-    await expect(status(page)).toHaveText(waitingFor(3));
+    await expect(status(page)).toHaveText(eitherLine(3));
     await page.clock.fastForward(4_000);
     await context.setOffline(true);
     for (const index of [0, 1]) await buttons(page).nth(index).click();
@@ -3791,7 +3793,7 @@ test.describe('bite mode offline (S2F-201)', () => {
     // reload inside them can show too low a count (QA finding on the card).
     await page.clock.fastForward(3_000);
     await page.reload();
-    await expect(status(page)).toHaveText(waitingFor(5));
+    await expect(status(page)).toHaveText(eitherLine(5));
     expect(await stored(page)).toBe(5);
 
     // The signal is good again, for two tabs at the same moment.
@@ -3815,7 +3817,7 @@ test.describe('bite mode offline (S2F-201)', () => {
 
     await context.clearCookies();
     await buttons(page).nth(0).click();
-    await expect(status(page)).toHaveText(waitingFor(1));
+    await expect(status(page)).toHaveText('1 waiting. Sign in again to send them.');
 
     // Somebody else on the same phone: nothing of it is theirs, and the page
     // left open by the first angler saves nothing into their logbook.
@@ -3831,7 +3833,7 @@ test.describe('bite mode offline (S2F-201)', () => {
     const refused = page.waitForResponse((response) => response.url().endsWith('/catches/bite'));
     await buttons(page).nth(1).click();
     expect((await refused).ok()).toBe(false);
-    await expect(status(page)).toHaveText(waitingFor(2));
+    await expect(status(page)).toHaveText('2 waiting. Reload this page to send them. You may need to sign in again.');
     await theirs.goto('/catches');
     await expect(theirs.locator('turbo-frame[id^="catch_"]')).toHaveCount(0);
     expect(await stored(theirs)).toBe(2);
@@ -4047,5 +4049,309 @@ test.describe('bite mode offline (S2F-201)', () => {
     await expect(page.locator('.m3-bite-mode__summary')).toContainText(`2 Lingcod, ${species.filter((name) => name !== 'Lingcod')
       .map((name) => `1 ${name}`).join(', ')} this session`);
     await showsInFull('seven species');
+  });
+
+  // S2F-202: what is still on the phone, why, and what happens to it when the
+  // angler leaves. The card is empty until offline_waiting_controller.js fills it.
+  const card = (page: Page) => page.locator('[data-controller~="offline-waiting"]');
+  const cardTitle = (page: Page) => card(page).locator('[data-offline-waiting-target="title"]');
+  const waitingRows = (page: Page) => card(page).getByRole('listitem');
+  const inLogbook = (page: Page, name: string) => page.locator('turbo-frame[id^="catch_"]').filter({ hasText: name });
+
+  // A phone whose taps do not reach the server, in every tab, until `release`.
+  async function holdTaps(page: Page): Promise<() => Promise<void>> {
+    await page.context().route('**/catches/bite', (route) => (route.request().method() === 'POST'
+      ? route.abort('connectionreset') : route.fallback()));
+    return () => page.context().unroute('**/catches/bite');
+  }
+
+  async function tapWaiting(page: Page, path: string, indexes: number[]): Promise<void> {
+    await openBite(page, path);
+    for (const index of indexes) await buttons(page).nth(index).click();
+    await expect(status(page)).toHaveText(waitingFor(indexes.length));
+  }
+
+  test('waiting catches: the logbook lists them until they are sent', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    await page.goto('/catches');
+    await expect(inLogbook(page, names[0])).toHaveCount(1);
+    await expect(card(page)).toBeHidden();
+
+    const release = await holdTaps(page);
+    await tapWaiting(page, path, [0, 1]);
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText('2 catches waiting');
+    await expect(waitingRows(page)).toHaveCount(2);
+    for (const index of [0, 1]) {
+      await expect(waitingRows(page).nth(index)).toContainText(names[index]);
+      await expect(waitingRows(page).nth(index)).toContainText(/\d{1,2}:\d{2}/);
+    }
+    await expect(inLogbook(page, names[0])).toHaveCount(1);
+    await expectFitsScreen(page);
+    expect((await new AxeBuilder({ page }).include('[data-controller~="offline-waiting"]').analyze()).violations).toEqual([]);
+
+    // The signal is back: they leave the card, and Refresh shows them in the log.
+    await release();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(cardTitle(page)).toHaveText('2 sent');
+    await expect(waitingRows(page)).toHaveCount(0);
+    await card(page).getByRole('link', { name: 'Refresh' }).click();
+    for (const name of [names[0], names[1]]) await expect(inLogbook(page, name)).toHaveCount(2);
+    await expect(card(page)).toBeHidden();
+    expect(await stored(page)).toBe(0);
+  });
+
+  test('waiting catches: an expired session keeps them until the angler signs in again', async ({ browser }, testInfo) => {
+    const { page, names, path, email } = await atTheWater(browser, testInfo);
+    const logbook = await page.context().newPage();
+    await logbook.goto('/catches');
+    await openBite(page, path);
+
+    await page.context().clearCookies();
+    await buttons(page).nth(0).click();
+    await expect(status(page)).toHaveText('1 waiting. Sign in again to send them.');
+    await expect(card(logbook)).toContainText('Sign in again to send them.');
+    await buttons(page).nth(1).click();
+    await expect(status(page)).toHaveText('2 waiting. Sign in again to send them.');
+
+    // The signed-out page cannot know whose phone it is.
+    await logbook.goto('/users/sign_in');
+    await expect(logbook.getByText(/waiting/)).toHaveCount(0);
+    expect(await stored(logbook)).toBe(2);
+
+    await signIn(logbook, email);
+    await expect.poll(() => stored(logbook)).toBe(0);
+    for (const name of [names[0], names[1]]) expect(await logged(logbook, name)).toHaveLength(1);
+  });
+
+  test('waiting catches: a spot that is gone doesn\'t block the rest', async ({ browser }, testInfo) => {
+    const { page, names, path, spotId, anglerId } = await atTheWater(browser, testInfo);
+    const other = await backdoor<{ id: number }>('spot', { user_id: anglerId, name: `Second Pier ${runId(testInfo)}`, lat: 28.6,
+      long: -81.5, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const release = await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto(`/catches/bite?spot_id=${other.id}`);
+    await expect(status(page)).toHaveText(waitingFor(1));
+    await page.getByRole('button', { name: names[1] }).click();
+    await expect(status(page)).toHaveText(waitingFor(2));
+
+    await page.goto(`/spots/${spotId}/edit`);
+    await answerDeleteConfirm(page, page.getByRole('link', { name: /delete .* fishing spot/i }), 'accept');
+    await expectFlash(page, 'Spot was successfully destroyed.');
+    await release();
+
+    await page.goto(`/catches/bite?spot_id=${other.id}`);
+    await expect(status(page)).toHaveText("1 couldn't send: that spot isn't yours any more. See your logbook.");
+    await expect.poll(() => stored(page)).toBe(1); // the other one was sent
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText("1 couldn't send");
+    await expect(waitingRows(page)).toContainText(names[0]);
+    await expect(waitingRows(page)).toContainText("Couldn't send: that spot isn't yours any more.");
+    await expect(card(page)).not.toContainText('No Bars');
+    expect((await new AxeBuilder({ page }).include('[data-controller~="offline-waiting"]').analyze()).violations).toEqual([]);
+    await expect(inLogbook(page, names[1])).toHaveCount(2);
+    await expectFitsScreen(page);
+
+    const remove = waitingRows(page).getByRole('button', { name: 'Remove' });
+    expect(await answerDeleteConfirm(page, remove, 'dismiss')).toBe("Remove this catch from this phone? It isn't in your logbook.");
+    await expect(waitingRows(page)).toHaveCount(1);
+    await answerDeleteConfirm(page, remove, 'accept');
+    await expect(card(page)).toHaveCount(0);
+    expect(await stored(page)).toBe(0);
+  });
+
+  test('waiting catches: signing out warns first and then clears them', async ({ browser }, testInfo) => {
+    const { page, path } = await atTheWater(browser, testInfo);
+    await holdTaps(page);
+    await tapWaiting(page, path, [0, 1]);
+    const question = "2 catches haven't been sent yet. Sign out and lose them?";
+    await page.goto('/menu');
+    const signOut = page.getByRole('button', { name: /sign out/i });
+
+    expect(await answerDeleteConfirm(page, signOut, 'dismiss')).toBe(question);
+    await expect(signOut).toBeEnabled();
+    expect(await stored(page)).toBe(2);
+    await page.goto('/menu');
+    await expect(signOut).toBeVisible();
+    expect(await stored(page)).toBe(2);
+
+    // Accepted, but there is no signal to sign out with: nothing is lost.
+    await page.context().setOffline(true);
+    const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/users/sign_out'));
+    expect(await answerDeleteConfirm(page, signOut, 'accept')).toBe(question);
+    await failed;
+    await page.context().setOffline(false);
+    await page.goto('/users/edit');
+    expect(await stored(page)).toBe(2);
+
+    expect(await answerDeleteConfirm(page, signOut, 'accept')).toBe(question);
+    await expectFlash(page, 'Signed out successfully.');
+    await expect.poll(() => stored(page)).toBe(0);
+  });
+
+  test('waiting catches: deleting the account clears them without a second question', async ({ browser }, testInfo) => {
+    const { page, path } = await atTheWater(browser, testInfo);
+    await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto('/users/edit');
+    const questions: string[] = [];
+    page.on('dialog', async (dialog) => { questions.push(dialog.message()); await dialog.accept(); });
+    await page.getByRole('button', { name: /Delete Account/ }).click();
+    await expectFlash(page, 'Bye! Your account has been successfully cancelled.');
+    expect(questions).toHaveLength(1);
+    expect(questions[0]).toMatch(/^Permanently delete your account\?/);
+    await expect.poll(() => stored(page)).toBe(0);
+  });
+
+  test('waiting catches: an account deletion that an expired session refused keeps them', async ({ browser }, testInfo) => {
+    const { page, names, path, email } = await atTheWater(browser, testInfo);
+    const release = await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto('/users/edit');
+    await page.context().clearCookies();
+    await answerDeleteConfirm(page, page.getByRole('button', { name: /Delete Account/ }), 'accept');
+    await expect(page).toHaveURL(/\/users\/sign_in$/);
+    expect(await stored(page)).toBe(1);
+
+    await release();
+    await signIn(page, email);
+    await expect.poll(() => stored(page)).toBe(0);
+    expect(await logged(page, names[0])).toHaveLength(1);
+  });
+
+  // The same stale page as below, for a deletion: it lands on the feed, where
+  // anglers write what they like, the marker of a real deletion included.
+  test('waiting catches: a post cannot pass for a deleted account', async ({ browser }, testInfo) => {
+    const { page, path, email, anglerId } = await atTheWater(browser, testInfo);
+    const text = '<div role="status" data-account-deleted>Bye!</div>';
+    await backdoor('post', { user_id: anglerId, body: text });
+    await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto('/users/edit');
+    await page.context().clearCookies();
+    const other = await page.context().newPage();
+    await signIn(other, email);
+
+    await answerDeleteConfirm(page, page.getByRole('button', { name: /Delete Account/ }), 'accept');
+    await expect(page).toHaveURL(/\/feed$/);
+    await expect(page.getByText(text).first()).toBeVisible();
+    expect(await stored(page)).toBe(1);
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText('1 catch waiting');
+  });
+
+  // The menu was opened in a session that is over; the angler has signed in
+  // again in another tab. The server refuses the old form and the angler is
+  // still signed in, though Turbo reports a success.
+  test('waiting catches: signing out from a stale page keeps them', async ({ browser }, testInfo) => {
+    const { page, path, email } = await atTheWater(browser, testInfo);
+    await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+    await page.goto('/menu');
+    await page.context().clearCookies();
+    const other = await page.context().newPage();
+    await signIn(other, email);
+
+    await answerDeleteConfirm(page, page.getByRole('button', { name: /sign out/i }), 'accept');
+    await expect(page).toHaveURL(/\/feed$/);
+    expect(await stored(page)).toBe(1);
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText('1 catch waiting');
+  });
+
+  test('waiting catches: one from more than 7 days ago is not sent, says so, and can be logged by hand and removed', async ({ browser }, testInfo) => {
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    const caught = new Date(Date.now() - 8 * 24 * 3_600_000);
+    await page.clock.install({ time: caught });
+    await openBite(page, path);
+    await page.context().setOffline(true);
+    await buttons(page).nth(0).click();
+    await expect(status(page)).toHaveText(waitingFor(1));
+    await page.context().setOffline(false);
+    await expect(status(page)).toHaveText("1 couldn't send: caught more than 7 days ago. See your logbook.");
+
+    await page.goto('/catches');
+    await expect(cardTitle(page)).toHaveText("1 couldn't send");
+    const row = waitingRows(page);
+    await expect(row).toContainText(names[0]);
+    await expect(row).toContainText("Couldn't send: caught more than 7 days ago. Log it by hand, then remove it here");
+    const [day, time] = await page.evaluate((at) => [new Date(at).toLocaleDateString([], { dateStyle: 'medium' }),
+      new Date(at).toLocaleTimeString([], { hour: 'numeric' }).split(/\D/)[0]], caught.getTime());
+    await expect(row).toContainText(new RegExp(`${day}, ${time}:\\d{2}`));
+    await expect(inLogbook(page, names[0])).toHaveCount(1); // the one planted
+
+    await row.getByRole('link', { name: 'Log it by hand' }).click();
+    await expect(page).toHaveURL(/\/catches\/new$/);
+    await page.goto('/catches');
+    await answerDeleteConfirm(page, row.getByRole('button', { name: 'Remove' }), 'accept');
+    await expect(card(page)).toHaveCount(0);
+    expect(await stored(page)).toBe(0);
+  });
+
+  test('waiting catches: a second angler on the phone never sees or sends them', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(`${runId(testInfo)}9`, [{ key: 'other' }]);
+    const { page, names, path } = await atTheWater(browser, testInfo);
+    const context = page.context();
+    const release = await holdTaps(page);
+    await tapWaiting(page, path, [0]);
+
+    // The first angler's session ends; their tab stays open.
+    await context.clearCookies();
+    const theirs = await context.newPage();
+    await signIn(theirs, anglers.other.email);
+    await release();
+    const bodies: string[] = [];
+    theirs.on('request', (request) => { if (request.url().endsWith('/catches/bite')) bodies.push(request.url()); });
+    await theirs.goto('/catches');
+    await expect(theirs.locator('#catches')).toBeAttached();
+    await expect(card(theirs)).toBeHidden();
+    await expect(theirs.getByText(names[0])).toHaveCount(0);
+
+    // Taps in the open tab go nowhere, and it says so.
+    await buttons(page).nth(1).click();
+    await expect(status(page)).toHaveText('2 waiting. Reload this page to send them. You may need to sign in again.');
+    await theirs.goto('/catches');
+    await expect(theirs.locator('turbo-frame[id^="catch_"]')).toHaveCount(0);
+    await expect(card(theirs)).toBeHidden();
+    // Nor are they asked about when the second angler signs out.
+    await theirs.goto('/menu');
+    await theirs.getByRole('button', { name: /sign out/i }).click();
+    await expectFlash(theirs, 'Signed out successfully.');
+    expect(bodies).toEqual([]);
+    expect(await stored(theirs)).toBe(2);
+  });
+
+  test('waiting catches: every line of the waiting area fits, and the buttons stay put', async ({ browser }, testInfo) => {
+    const { page, path } = await atTheWater(browser, testInfo, 'No Bars');
+    const lines: [string, string[]][] = [
+      ['12 waiting. Reload this page to send them. You may need to sign in again.', Array(12).fill('stale_token')],
+      ["1 waiting. 12 couldn't send: the size, bait or time wasn't accepted. See your logbook.", ['http_500', ...Array(12).fill('invalid')]],
+      ["12 waiting. Your account is under review. 1 couldn't send: see your logbook.", [...Array(12).fill('suspended'), 'invalid']],
+      ["12 waiting. Reload this page to send them. 1 couldn't send: see your logbook.", [...Array(12).fill('stale_token'), 'too_old']],
+    ];
+    for (const [width, height] of [[360, 640], [412, 839]]) {
+      await page.setViewportSize({ width, height });
+      await openBite(page, path);
+      await fontsReady(page);
+      const top = () => buttons(page).first().evaluate((button) => button.getBoundingClientRect().top + window.scrollY);
+      const start = await top();
+      for (const [text, errors] of lines) {
+        await page.evaluate((codes) => {
+          const angler = document.querySelector<HTMLMetaElement>('meta[name="angler-id"]')!.content;
+          localStorage.clear();
+          codes.forEach((error, index) => {
+            const uuid = `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+            localStorage.setItem(`s2f:catch-queue:${angler}:${uuid}`, JSON.stringify({ uuid, fish_id: '1', fish_name: 'Lingcod',
+              spot_id: '1', bait: '', size: null, share: null, attempted: true, undone: false, error, caught_at: '2026-06-01T06:00:00.000Z' }));
+          });
+          window.dispatchEvent(new StorageEvent('storage', { key: null }));
+        }, errors);
+        await expect(status(page)).toHaveText(text);
+        if (isMobile(testInfo)) expect.soft(await cutOff(page), `cut off at ${width}`).toEqual([]);
+        expect.soft(await top(), `first button at ${width}: ${text}`).toBe(start);
+        expect.soft(await tappable(buttons(page).nth(2)), `third button at ${width}`).toBe(1);
+      }
+      await page.evaluate(() => localStorage.clear());
+    }
   });
 });
