@@ -52,7 +52,7 @@ What they have in common, with lines to listen to:
 - They start in the middle of what happened. "The release was tiny: a new chart on an admin-only page."
 - He nearly always contracts. "I didn't want to buy a bigger computer for a side project."
 - A short sentence lands after a longer one. "The coding part had gotten fast. Everything around it hadn't."
-- Numbers are exact and ordinary. "The fixed test passed 40 runs in a row."
+- Numbers are exact and ordinary. "The fix shipped about an hour and a half after the bad release."
 - He says what he got wrong, without a speech. "The same symptom was sitting in my notes as a flaky test from an earlier run, and I'd written it down instead of fixing it."
 - He says what isn't solved. "That's a gap I know about." "The one I haven't fixed is Redis."
 - Advice comes from what happened to him. Since 2026-12-26 he wants every blog post to teach something too, so show the reader how to do it next to the story, and don't preach.

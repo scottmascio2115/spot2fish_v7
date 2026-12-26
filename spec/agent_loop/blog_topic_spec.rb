@@ -19,7 +19,10 @@ RSpec.describe 'A blog post from a topic' do
 
   it 'writes the blog post, has the critic read it, then writes the LinkedIn post, then shows Scott' do
     steps = ['`announcer` with `topic:', '`blog-critic`', '`announcer` with `linkedin', 'Send Scott both']
-    expect(steps.map { |step| skill.index(step) }).to all(be_an(Integer)).and eq(steps.map { |step| skill.index(step) }.sort)
+    places = steps.map { |step| skill.index(step) }
+
+    expect(places).to all(be_an(Integer))
+    expect(places).to eq(places.sort)
   end
 
   it 'has the critic read the LinkedIn post too' do

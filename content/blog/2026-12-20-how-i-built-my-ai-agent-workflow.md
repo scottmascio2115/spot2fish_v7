@@ -2,7 +2,7 @@
 slug: how-i-built-my-ai-agent-workflow
 title: Why and how I built a team of AI agents for my side project
 date: 2026-12-20
-summary: In ten days Spot2Fish went from me approving every AI-written change to a loop of 25 agents that picks, builds, ships and watches its own features. Why I did it, how it grew, and what I learned along the way.
+summary: In ten days Spot2Fish went from me approving every AI-written change to a team of 25 agents that picks, builds, ships and watches its own features. Why I did it, how it grew, and what I learned along the way.
 cover: /blog/how-i-built-my-ai-agent-workflow/01-how-it-grew.jpg
 cover_alt: Timeline of the agent workflow growing from December 10 to December 15
 position: 1
@@ -45,10 +45,10 @@ The upside is that a clear rule gets applied every time. My list of things we'll
 
 ## Technical lesson learned
 
-Anything that has to be true every single time can't live only in a prompt. The agents mostly follow their instructions, but mostly isn't good enough for things like test coverage on changed lines, the hard stops, or which script is allowed to write to Sentry. Each of those ended up as a script that fails CI. The prompt describes the job, and the script decides whether it got done.
+Anything that has to be true every single time can't live only in a prompt. The agents mostly follow their instructions, but mostly isn't good enough for things like test coverage on changed lines, the hard stops, or which script is allowed to write to Sentry. So each of those got a script. CI fails if the changed lines aren't tested, another script looks for hard stops before anything merges, and `bin/sentry-sync` is the only thing in the repo that writes to Sentry. The prompt describes the job, and the script decides whether it got done.
 
 I also got more out of making the repo easy to find your way around than out of tuning prompts. There's a feature map that lists every feature's files and specs, so an agent can open the handful of files that matter instead of searching the whole app.
 
 ![Hard stops: the six places where the agents must stop and ask me](/blog/how-i-built-my-ai-agent-workflow/03-hard-stops.jpg)
 
-The full workflow, with every agent and diagram, is on the [agentic flow page](/agentic-flow), and the playbook is in the repo.
+The full workflow, with every agent and diagram, is on the [agentic flow page](/agentic-flow), and the [playbook](https://github.com/scottmascio2115/spot2fish_v7/blob/main/docs/agent_workflow.md) is in the repo if you want to copy any of it.

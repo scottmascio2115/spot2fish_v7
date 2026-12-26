@@ -9,7 +9,7 @@ position: 4
 published: true
 ---
 
-In my last post I moved my agents off my laptop and into the cloud. That fixed the compute problem, and pretty quickly a different one showed up. The agents weren't short of CPU anymore. They kept getting in each other's way on the few things there's only one of.
+In [an earlier post](/blog/less-local-compute-for-ai-agents) I moved my agents off my laptop and into the cloud. That fixed the compute problem, and pretty quickly a different one showed up. The agents weren't short of CPU anymore. They kept getting in each other's way on the few things there's only one of.
 
 ## Problem
 
@@ -19,7 +19,7 @@ The first was the test database. Its name was hard coded in `config/database.yml
 
 The bigger one is `main`. In Spot2Fish a merge to `main` is a deploy. Production picks it up automatically. So every agent that finishes a feature is really asking to change production. Two branches that are each green can still break when they're combined, and if two changes go out ten minutes apart and something breaks, you can't tell which one did it.
 
-Then there are shared files. Nearly every change adds lines to `docs/app_map.yml`, the map of features the agents read before they touch any code. When `main` moves under an approved branch, the branch has to catch up and get checked again. On December 16 every catch-up in the loop came back "not clean", and each time the only reason was that both sides had added lines to that one file. So every catch-up meant another round of review and QA for code that was exactly the same as before.
+Then there are shared files. Nearly every change adds lines to `docs/app_map.yml`, the map of features the agents read before they touch any code. When `main` moves under an approved branch, the branch has to catch up and get checked again. On December 16 most of the catch-ups in the loop came back "not clean", usually because both sides had added lines to that one file. Each of those meant another round of review and QA for code that was exactly the same as before.
 
 ![The shared things my agents collided on, what went wrong and what I did about each](/blog/agents-out-of-each-others-way/01-only-one-of.jpg)
 
@@ -37,9 +37,11 @@ For catch-ups I wrote `bin/catch-up-check`. It looks at the branch before and af
 
 ## Product lesson learned
 
-Six releases a day felt like plenty when I picked the number. On Monday all six were out by 5:14 AM, and 11 more pull requests from the test-writing loop sat approved and green for the rest of the day. Adding more agents wouldn't have changed that day at all, because the lane was full by breakfast.
+Six releases a day felt like plenty when I picked the number. On Monday my agents had used all six by 5:14 AM, and 11 more pull requests from the test-writing loop sat approved and green for the rest of the day. Adding more agents wouldn't have changed that day at all, because the lane was full by breakfast.
 
 I'm keeping the cap for now. Spot2Fish is small, and with only a handful of people using it at once, a bad change might not show up in Sentry for a while. Spacing releases out is how I find out which one caused it. A queue of green pull requests is annoying, but it's a lot cheaper than guessing.
+
+Update, December 26: I lifted the cap the next day to clear that queue. Twelve cards that only changed tests went out together as one release.
 
 ## Technical lesson learned
 

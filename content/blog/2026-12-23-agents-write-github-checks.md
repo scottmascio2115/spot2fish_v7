@@ -23,13 +23,13 @@ I was doing the same thing. Until December 14 my developer agents were told to r
 
 ## Solution
 
-I split the work by one question: does this step need judgment? Picking a feature, writing the code, reviewing it and working out why a test failed all do, so Claude Code gets those. Running 25 checks gives the same answer no matter who runs them, so GitHub Actions gets that.
+I split the work by one question: does this step need judgment? Picking a feature, writing the code, reviewing it and working out why a test failed all do, so Claude Code gets those. Running 25 checks should give the same answer no matter who runs them, so GitHub Actions gets that. When one doesn't, that's a bug in the check.
 
 ![Which steps go to Claude Code and which go to GitHub Actions](/blog/agents-write-github-checks/02-judgment-or-not.jpg)
 
 None of this happens on my laptop. The code is written in the cloud, in Claude Code on the web, where every session gets its own container with the repo, Postgres and Redis in it. Even the quick checks run there. The full set runs on GitHub's machines. My laptop can be closed the whole time.
 
-What kicks it all off is a cron job, which in Claude Code is called a scheduled task. It's really just a schedule and a prompt. Mine is set to `53 1 * * 1,3,5` in Eastern time, so 1:53 AM every Monday, Wednesday and Friday. The prompt tells Claude to get the latest `main`, finish any work that's still open, and if there isn't any, build one new feature. When it fires it opens a brand new cloud session, and that session starts all the other agents. I get a short summary when it's done.
+What kicks it all off is a cron job, which in Claude Code is called a scheduled task. It's really just a schedule and a prompt. Mine is set to `CRON_TZ=America/New_York 53 1 * * 1,3,5`, so 1:53 AM Eastern every Monday, Wednesday and Friday. Without the time zone in front, the hours are read as UTC. The prompt tells Claude to get the latest `main`, finish any work that's still open, and if there isn't any, build one new feature. When it fires it opens a brand new cloud session, and that session starts all the other agents. I get a short summary when it's done.
 
 If you've never used Claude in the cloud, it's easier to try than it sounds. You need a paid Claude plan and a GitHub account. Go to [claude.ai/code](https://claude.ai/code), connect GitHub, pick a repository and describe a small task, like fixing one failing test. Claude copies the repo onto a machine in the cloud, makes the change and pushes a branch for you to look at. It keeps going if you close the tab. Once you're comfortable with that, type `/schedule` in Claude Code to run a prompt on a timer. Anthropic's [quickstart](https://code.claude.com/docs/en/web-quickstart) walks you through the setup, and their [scheduled tasks page](https://code.claude.com/docs/en/routines) covers the cron part.
 
@@ -61,6 +61,32 @@ Free also doesn't mean unlimited. I like to say GitHub can run the checks on 40 
 
 Give the agents one result to look at. Mine is a check called the CI gate, which waits for all the others and goes green or red. Since I added it on December 11, 206 branches have been through it. Of those, 61 went red at least once, and 54 of them went green later. Those 61 are where I want the tokens to go.
 
-If you want to try this, start small. Move your full test suite into GitHub Actions, tell your agent to run only the tests for what it changed, and have it come back when something's red. The moral for me is to be deliberate and efficient with your tools and not throw it all at AI. Linters and test runners were already good at their jobs before any of this, so I let them do those jobs.
+If you want to try this, start small. Move your full test suite into GitHub Actions, tell your agent to run only the tests for what it changed, and have it come back when something's red. For a Ruby project the workflow can be this short, saved as `.github/workflows/tests.yml`:
+
+```yaml
+name: Tests
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - run: bundle exec rspec
+```
+
+If your tests need a database, you'll have to add that as a service. Then put something like this in the instructions your agent reads:
+
+```
+Before you push, run only the tests for the files you changed.
+Don't run the full suite. GitHub Actions does that on the pull request.
+If a check fails, read the log for that check, fix it and push again.
+```
+
+The moral for me is to be deliberate and efficient with your tools and not throw it all at AI. Linters and test runners were already good at their jobs before any of this, so I let them do those jobs.
 
 All of this depends on the checks being good, though. When everything's green the change keeps moving toward production, so a weak test can let a real bug through. That's why the next thing I pointed the agents at was the test suite itself.
