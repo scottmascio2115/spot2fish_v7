@@ -1,7 +1,7 @@
 ---
 id: S2F-203
 title: The catch form keeps a simple catch when the signal drops
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-036             # the work/ideas.md entry this came from
 branch: card/S2F-203-catch-form-offline-queue
 depends_on: [S2F-201, S2F-202]
@@ -88,7 +88,29 @@ Anglers who log with the full form lose the catch the same way when Save fails (
 - 2026-12-24 orchestrator: after PR 440 and S2F-201, `application.css` is 20,925 of 21,000 B and `application.js` 164,097 of 165,000 B. The ceilings for `application.js` stand; CSS has 75 B left, so reuse existing classes.
 
 ## Dev
-Round 2, 2026-12-26, answers to `## Review` round 1 and `## Privacy` LOW 1 and 2. Head e6e8a878 on main f1b168de (nothing newer on main).
+Round 3, 2026-12-26, answers to the privacy re-read of e6e8a878 and the reviewer's optional point. Head 51b4bdbf on main f1b168de (nothing newer on main).
+- `CI gate`: **not read** on this head; it had just started.
+- Checks: `bin/verify --fast` (3537 examples, 0 failures, 64 pending), Vitest 544, `bin/lint`, `bin/tests-accompany-code`, changed JS lines 70 of 70 and arms 65 of 65: green. The two request spec files pass under the four `SPEC_CLOCK` values. `bin/e2e`, desktop and mobile, the same set as before: 131 passed, 1 skipped (the budget gate, desktop only).
+- Budgets: `application.js` 166,694 B (+904 over main), limit unchanged at 166,700, 6 B left. `application.css` 20,922, unchanged.
+
+1. **Share tick: fixed.** Whenever a catch is queued, the tick goes, unless the box is ticked now and was not when Save was tapped.
+   Tests: unit "the tick untouched and the weight changed...", "the box ticked and the weight changed: both stay", and the two share box cases from round 2; journey "what changes while Save waits is neither sent nor lost" has a third fish: tick untouched, weight changed.
+2. **Old values after Back: fixed for this path too.** Whenever a catch is queued, the attributes of every text field (the species box included) and the tick are dropped, and the screen keeps what it shows. "When?" gets the current time as its attribute.
+   One value stays by design: a species still picked in the kept form is picked after Back as well, because a hidden field has no value apart from its attribute.
+   Tests: unit "a copy of the page has none of the refused values, and the screen all it had"; journey "Back after a refused save ..., also when something changed while Save waited".
+3. **Leaving a field: settled.** The form is compared with what it held at the tap, instead of listening for `input` and `change`. The same comparison replaces the flag behind the second tap. A change that is undone before the save is given up counts as no change.
+   Test: unit "nothing but the focus: the form is cleared as always".
+
+The "changed since" message stays true: the tick that goes was not a change.
+
+Red first, round 3 (test commit before the fix):
+- Vitest with the old event wiring in the fixture, 3 failed: tick untouched `- false, + true`; focus `- "Saved on this phone. It will be sent...", + "Saved on this phone as it was when you tapped Save..."`; copy of the page `expected '3.5' to be ''`. "the box ticked and the weight changed" passed already (guard). The committed fixture has the new wiring, so 11 fail at that commit.
+- `bin/e2e`, 4 failed (the two journeys above, both viewports): share box `Expected: false Received: true`.
+- One step of the new Back journey was corrected after the fix: the test had left the phone's own first try hanging.
+
+Deliberate breaks in the changed code: 20, all caught by the unit tests.
+
+Round 2, 2026-12-26 (its head, CI result and budgets are replaced by the above), answers to `## Review` round 1 and `## Privacy` LOW 1 and 2. Head e6e8a878 on main f1b168de (nothing newer on main).
 - `CI gate`: **not read** on this head; it had just started. It was green on 879d438e.
 - Checks: `bin/verify --fast` (3537 examples, 0 failures, 64 pending), Vitest 540, `bin/lint`, `bin/tests-accompany-code`, changed JS lines 71 of 71 and arms 59 of 59: green. The two request spec files pass under the four `SPEC_CLOCK` values. `bin/e2e`, desktop and mobile, the same set as round 1: 131 passed (two are a temporary screenshot script, not committed), 1 skipped (the budget gate, desktop only).
 - Budgets: `application.js` 166,692 B, limit unchanged at 166,700 (8 B left; ceiling 166,738). The three texts moved to the page's HTML to make room. `application.css` 20,922, unchanged.

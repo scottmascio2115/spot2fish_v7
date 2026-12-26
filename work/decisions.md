@@ -809,3 +809,4 @@ the bottom. Format:
 - 2026-12-26 03:24Z orchestrator: S2F-203 review round 1: changes (review 1): a second tap on Save says "Not saved yet" about a stored catch. Fixed together with the optional snapshot finding and both privacy LOWs.
 - 2026-12-26 04:20Z orchestrator: S2F-203 fixes pushed as e6e8a878; review round 2 and a privacy re-read run together.
 - 2026-12-26 03:50Z orchestrator: S2F-203 review round 2 approves e6e8a878, but the privacy re-read finds the share tick can carry over when something changes during the wait. That breaks a Judge line on the card, so it is fixed before QA.
+- 2026-12-26 04:15Z orchestrator: S2F-203 at 51b4bdbf (form compared with what was sent; share tick no longer carries over). Review of the delta, privacy re-read, QA and visual run together.
