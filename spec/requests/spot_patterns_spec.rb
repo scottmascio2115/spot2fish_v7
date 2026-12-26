@@ -405,8 +405,10 @@ RSpec.describe 'Spot patterns panel', type: :request do
       # One UPDATE, and nothing new besides: the write empties the per-request
       # query cache, so the view's cached ownership check is asked once more.
       update = 'UPDATE "users" SET "spot_patterns_seen_at" = $1 WHERE "users"."id" = $2'
-      expect(quiet.grep(/\A\s*UPDATE/)).to be_empty
-      expect(written.grep(/\A\s*UPDATE/)).to eq([update])
+      # The Light and moon card's own UPDATE (S2F-221) runs on every page view.
+      light_times = a_string_matching(/\AUPDATE "user_spots" SET "light_times_seen_at"/)
+      expect(quiet.grep(/\A\s*UPDATE/)).to match([light_times])
+      expect(written.grep(/\A\s*UPDATE/)).to match([update, light_times])
       expect(written.uniq - quiet.uniq).to eq([update])
       expect(written.size - quiet.size).to be <= 2
     end

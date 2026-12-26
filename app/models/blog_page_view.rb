@@ -4,19 +4,21 @@ require 'openssl'
 
 # One visitor reading one blog page on one day (Scott, 2026-12-21: count views
 # on each post and visitors to the /blog index). `page` is the post's slug, or
-# INDEX for the list. A reader is recognised by a keyed hash of the day, IP
+# INDEX for the list, or AGENTIC_FLOW for the /agentic-flow page (Scott,
+# 2026-12-24). A reader is recognised by a keyed hash of the day, IP
 # address and browser: works without an account or cookie, stores nothing
 # personal, and the key changes the hash every day so readers can't be
 # followed from one day to the next.
 #
-# Recorded by BlogController#view from a beacon the page sends after it loads,
+# Recorded by CountsPageViews from a beacon the page sends after it loads,
 # so crawlers that don't run JavaScript are never counted and a page served from
 # a shared cache still counts. Known bots and admins are skipped there too.
 #
-# A post's count shows under its title only from PUBLIC_THRESHOLD views (Scott:
-# "once it reaches 100 views put it on index and show page"); /admin shows all.
+# The count of a post, and of /agentic-flow, shows on the page only from
+# PUBLIC_THRESHOLD views (Scott: "once it reaches 100 views put it on index and show page"); /admin shows all.
 class BlogPageView < ApplicationRecord
   INDEX = '_index' # can't clash with a post: slugs are [a-z0-9-] only
+  AGENTIC_FLOW = '_agentic_flow'
   PUBLIC_THRESHOLD = 100
   BOT_AGENT = /bot|crawl|spider|slurp|preview|fetch|scan|monitor|headless|lighthouse|
                curl|wget|python|ruby|java|go-http|axios|node|http/xi
@@ -42,7 +44,7 @@ class BlogPageView < ApplicationRecord
   # page => all-time views, one query.
   def self.totals = group(:page).count
 
-  # The count to print under a post's title, or nil below the threshold.
+  # The count to print on the page itself, or nil below the threshold.
   def self.public_count(total)
     total.to_i >= PUBLIC_THRESHOLD ? total.to_i : nil
   end

@@ -34,6 +34,22 @@ RSpec.describe 'Engineering blog' do
     expect(html).not_to include('<script', 'javascript:')
   end
 
+  # Tracked "dynamic", not "reload": one tracked "reload" on some pages only would
+  # make every Turbo visit into or out of the blog a second, full page load.
+  it 'links its own stylesheet, on the web and in the app' do
+    browsers = [{}, { 'User-Agent' => 'Turbo Native iOS' }]
+    browsers.product([blog_path, blog_post_path(post_record.slug)]).each do |headers, path|
+      get path, headers: headers
+      sheets = response.parsed_body.css('head link[rel=stylesheet]')
+      expect(sheets.pluck('href')).to match([%r{/application-}, %r{/blog-}])
+      expect(sheets.pluck('data-turbo-track')).to eq(%w[reload dynamic])
+    end
+
+    get faq_path
+    expect(response.parsed_body.css('link[rel=stylesheet]').pluck('href')).to match([%r{/application-}])
+    expect(Rails.application.assets['application.css'].to_s).not_to include('.blog-')
+  end
+
   it 'is linked from the agentic flow page and listed in the sitemap' do
     get agentic_flow_path
     expect(response.body).to include(%(href="#{blog_path}"))

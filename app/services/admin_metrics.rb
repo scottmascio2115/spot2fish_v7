@@ -98,6 +98,28 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     'COUNT(DISTINCT spots.id) FILTER (WHERE spots.want_to_try AND spots.created_at >= :since)'
   ].freeze
 
+  # Light and moon (S2F-221): the solar date at a spot of a UTC timestamp.
+  # Nothing validates spots.long, and a wild one would overflow the interval;
+  # only a CASE is sure to test it before the sum. NULL then: no date matches.
+  LIGHT_TIMES_SOLAR_DATE_SQL = <<~SQL.squish
+    CASE WHEN spots.long BETWEEN -180 AND 180
+         THEN (%<at>s + spots.long::float8 * interval '4 minutes')::date END
+  SQL
+
+  # The two counts light_times_stats reads, in order: anglers shown the card,
+  # and those with a catch logged at that spot on the solar day after.
+  LIGHT_TIMES_COUNTS_SQL = [
+    'COUNT(DISTINCT user_spots.user_id)',
+    <<~SQL.squish
+      COUNT(DISTINCT user_spots.user_id) FILTER (WHERE EXISTS (
+        SELECT 1 FROM catches
+        WHERE catches.user_id = user_spots.user_id AND catches.spot_id = user_spots.spot_id
+          AND #{format(LIGHT_TIMES_SOLAR_DATE_SQL, at: 'catches.created_at')}
+            = #{format(LIGHT_TIMES_SOLAR_DATE_SQL, at: 'user_spots.light_times_seen_at')} + 1
+      ))
+    SQL
+  ].freeze
+
   # Bite reports (S2F-092): the four counts bite_report_stats reads, in order.
   BITE_REPORT_COUNTS_SQL = [
     'COUNT(*)', 'COUNT(DISTINCT spot_reports.user_id)',
@@ -410,6 +432,24 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
       active_pct: shown.zero? ? 0 : (active * 100.0 / shown).round }
   end
 
+  # Light and moon (S2F-221), real non-official anglers (the bite mode
+  # exclusion), soft-deleted spots left out: anglers shown the card on their
+  # own spot page in the last 7 days (user_spots.light_times_seen_at, the
+  # latest recorded showing per spot), how many of them logged a catch
+  # (created_at) at that same spot the next day by the spot's solar date, and
+  # that share as a whole percent. A rough guide: reopens within 48 hours are
+  # not recorded, and an older fish typed in the next day counts. Counts only,
+  # one aggregate query; the longitude is read inside the SQL, never selected.
+  def light_times_stats
+    shown, next_day =
+      UserSpot.unscoped.joins(:spot)
+              .where(user_id: AnglerActivity.anglers.select(:id), spots: { deleted_at: nil },
+                     light_times_seen_at: 7.days.ago..)
+              .pick(*LIGHT_TIMES_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+    { shown_anglers: shown, next_day_anglers: next_day,
+      next_day_pct: shown.zero? ? 0 : (next_day * 100.0 / shown).round }
+  end
+
   # Smart catch form (S2F-101), last 7 days, real non-official anglers (the
   # bite mode exclusion): form catches (all but bite mode), those from a
   # prefilled form (logged_via smart_form_kept/smart_form_changed), those saved
@@ -530,23 +570,25 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
            .sort_by { |_user, n| -n }
   end
 
-  # Blog views (BlogPageView): one row per blog page, the /blog index first,
+  # Blog views (BlogPageView): one row per page, /agentic-flow and the /blog index first,
   # then published posts in story order. Each has its all-time visitors (one a
   # day each, bots and admins never counted), those in the last 7 days, and
-  # whether the count shows publicly (posts only, from
+  # whether the count shows publicly (never the index's; the others from
   # BlogPageView::PUBLIC_THRESHOLD). Two grouped queries.
   def blog_view_stats
     totals = BlogPageView.totals
     recent = BlogPageView.where(viewed_on: 6.days.ago.to_date..).group(:page).count
-    blog_view_pages.map do |page, label, post|
+    blog_view_pages.map do |page, label, public_page|
       total = totals.fetch(page, 0)
-      { label:, total:, last_7d: recent.fetch(page, 0), shown: post && BlogPageView.public_count(total).present? }
+      shown = public_page && BlogPageView.public_count(total).present?
+      { label:, total:, last_7d: recent.fetch(page, 0), shown: }
     end
   end
 
-  # [page key, label, is a post] for the index and each published post.
+  # [page key, label, can show publicly] for each counted page.
   def blog_view_pages
-    [[BlogPageView::INDEX, 'Blog index (/blog)', false]] +
+    [[BlogPageView::AGENTIC_FLOW, 'Agentic workflow page (/agentic-flow)', true],
+     [BlogPageView::INDEX, 'Blog index (/blog)', false]] +
       BlogPost.published.map { |post| [post.slug, post.title, true] }
   end
 

@@ -2,6 +2,9 @@
 <html lang="en">
   <head>
     <%= render "layouts/meta" %>
+    <%# Whose waiting catches this page may send (S2F-201). Never in _meta, which
+        is also on public, shared-cacheable pages. %>
+    <%= tag.meta name: 'angler-id', content: current_user.id if user_signed_in? %>
 
     <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
     <%# Onboarding-tour runtime (Shepherd + Abraham globals). Loaded without defer so

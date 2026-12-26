@@ -12,6 +12,13 @@ import { application } from "./controllers/application"
 import NestedForm from "stimulus-rails-nested-form"
 application.register("nested-form", NestedForm)
 
+// Catches kept on the phone while there was no signal are sent from any
+// signed-in page (S2F-201).
+import { sender } from "./offline_queue/sender"
+import { guardSignOut } from "./offline_queue/sign_out"
+sender.start()
+guardSignOut()
+
 const showSpinner = () => document.getElementById('spinner')?.classList.add('show');
 const hideSpinner = () => document.getElementById('spinner')?.classList.remove('show');
 

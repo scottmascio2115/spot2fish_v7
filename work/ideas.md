@@ -416,7 +416,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-038: Sunrise, sunset and moon at your spot, worked out on the phone
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: carded (S2F-220, S2F-221; judge 2026-12-25, score 3.8; slice 1 only, spots#show, without the bite-mode line; see work/decisions.md for card notes)
 - Problem: the spot page shows the pin, notes and photos but no light or moon. Anglers planning the night before still go to another app to see when it gets light at that water, how long the evening bite window is, and what the moon is doing. The public "Best times to fish" page has a 7-day moon outlook, but nothing ties it to a spot.
 - Why anglers would use it: the night before, you open the spot and see "Tomorrow: first light 6:52, sunrise 7:21, sunset 4:38, last light 5:07 · Waxing gibbous, 82%". You set the alarm off that, and at the water you know how many minutes of evening bite are left.
 - Evidence: creative bet. Strategy theme 2 (fit 5) lists "useful context at a spot (weather, water, sun, moon) from free sources". `MoonPhase` (app/services/moon_phase.rb) already computes the phase offline for the "Best times to fish" page (`MarketingController`, `@outlook`). No sun calculation exists in app/ or lib/.
@@ -776,7 +776,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-083: Mutation testing for SpotReportsController
 - Kind: health
 - Source: reviewer (S2F-090, PR 348)
-- Status: new
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
 - Problem: the new controller decides who may post or delete a bite report, but has no `config/mutation.yml` subject (left out of S2F-090 so that PR had only one gate_integrity stop). A 100/100 coverage floor holds it meanwhile.
 - Proposal: add a subject for `SpotReportsController#set_viewable_spot`, `#spot_report_params`, `#destroy`, checked by spot_reports_spec and ownership_sweep_spec, plus the path in .github/workflows/mutation.yml.
 - Value: medium  ·  Effort: S
@@ -817,7 +817,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-121: Personal best notice contradicts itself on a heavier tie, and any length beats a weight-only fish
 - Kind: health
 - Source: release
-- Status: new
+- Status: carded (S2F-154, released; status corrected by the judge 2026-12-25)
 - Problem: the flag-rollout anglers review of `personal_bests` (off -> admins, 2026-12-22) approved admins but would hold pct:25 on two cases. (1) Same length, heavier fish: logging 22 in / 7 lb after 22 in / 6 lb says "New personal best Largemouth Bass: 22 in (was 22 in, December 2026)", so the notice hides the weight that improved. (2) Any length outranks a weight-only catch: a 9 in smallmouth logged after a 5 lb one says "New personal best Smallmouth Bass: 9 in (was 5 lb, December 2026)" and takes the PB chip from the 5 lb fish.
 - Why anglers would use it: a personal best is only worth celebrating if it is right; anglers who only weigh their fish would see a small fish crowned over their real best.
 - Evidence: reviewer screenshots same-length-heavier-phone.png and small-measured-beats-weight-only-phone.png (project files, flag-reviews/personal_bests/admins-2026-12-22/). `PersonalBests.announcement_for`, `ORDER_SQL` and `sort_key` in app/services/personal_bests.rb; spec/services/personal_bests_spec.rb pins both messages, so the specs change with the fix.
@@ -854,6 +854,28 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: drop `smart_catch_form?` and its three uses in app/controllers/catches_controller.rb (`new`, `create`, the usual-species list; keep the new/create action check there); drop the flag wording in the comments of app/services/smart_catch_defaults.rb, app/javascript/controllers/catch_prefill_controller.js and app/views/admin/dashboard/_smart_catch_form.html.erb, and in docs/app_map.yml; remove flag-off examples and `FeatureFlag` stubs for it in spec/requests/catches_spec.rb and spec/requests/admin_spec.rb and keep the "on" examples and the e2e journey green; delete its `docs/feature_flags.yml` entry. Keep the feature, the `logged_via` prefill markers and the /admin panel (`smart_catch_form_stats`), which are not flags.
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone); the form must still read only the angler's own catches and spots. Touches schema: no. iOS: no.
+
+## I-171: Retire flag want_to_try_spots
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `want_to_try_spots` (the "Haven't fished it yet (want to try)" mark on own spots, its chip and the My Spots filter) has been on for everyone since 2026-12-21T07:12:24Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-24 07:12Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main 43a3cb5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: remove `WantToTry.enabled?` and its uses: app/services/want_to_try.rb (`chip?` keeps the owner rule, `clear_for_catch!` keeps the ownership subquery), app/controllers/spots_controller.rb (the filter keeps its `@tab == 'mine'` guard; `want_to_try` is always permitted), app/views/spots/index.html.erb and app/views/spots/_form.html.erb. Drop the flag wording in the comments of app/services/want_to_try.rb and app/views/admin/dashboard/_want_to_try.html.erb and in docs/app_map.yml. Remove the flag-off examples and `FeatureFlag` stubs in spec/services/want_to_try_spec.rb and spec/requests/ (want_to_try, want_to_try_catch, bite_mode, spots, admin), and keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the feature, the column and the /admin panel.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
+
+## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
+- Kind: polish
+- Source: release
+- Status: new
+- Problem: (1) at the end of the Edit Catch page on a 390x844 phone, the "Delete catch" button is about half covered by the bottom nav (button y 756-796, nav from about 778). (2) After deleting a catch or a spot from its edit page on the web, the angler stays on the edit page with its content removed and a "Back to ..." link to the deleted record (404), plus a short toast. `destroy.turbo_stream.erb` only removes the card, which suits a list but not an edit page.
+- Why anglers would use it: the delete button should be fully visible, and after deleting they should land on their logbook or My Spots.
+- Evidence: flag-rollout anglers review of `delete_confirm` off -> admins, 2026-12-24, in the running app on phone and desktop. Not caused by that flag: a spot delete with the flag off ends on the same page.
+- Proposal: enough bottom space on the edit pages to clear the nav; after a delete from an edit or show page go to the list (`catches_path`, `spots_path`, `trips_path`) with the notice, and keep the in-place removal for deletes from a list. Check trips too. System specs for both, phone and desktop.
+- Value: medium  ·  Effort: S
+- Risks: the iOS shell has its own way back after a delete (`refresh_or_respond_with_success`); leave it as it is. Touches schema: no. iOS: check only.
 
 ## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
 - Kind: polish
@@ -1029,7 +1051,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-101: Playwright e2e job can time out on a slow apt mirror before tests run
 - Kind: health
 - Source: loop (S2F-141 developer, PR 395 CI run 50872590120)
-- Status: new
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
 - Problem: `npx playwright install-deps chromium` took 8 of the job's 15 minutes (apt at 47 kB/s from azure.archive.ubuntu.com), leaving ~2 minutes for 209 tests; the job timed out with no test failing. `rerun-failed-jobs` is refused from cloud sessions (403), so a card's CI stays red until its next push.
 - Proposal: cache the Playwright system deps (or use the Playwright container image), or exclude install-deps from the test-time budget. Touches .github/ (gate_integrity: Scott).
 - Value: medium (CI reliability) · Effort: S
@@ -1377,7 +1399,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: extend the cop to push/next with a negative argument. gate_integrity (Scott).
 
 ## I-126: Order-dependent spec failures from leftover Redis-outage clients and unordered Spot.near
-- Source: S2F-184 dev/review (2026-12-22). `spec/sentry/request_reporting_spec.rb:138` sees an extra Redis::CannotConnectError event after an earlier Redis-outage example (seed 61375). Related to I-120.
+- Source: S2F-184 dev/review (2026-12-22). `spec/sentry/request_reporting_spec.rb:138` sees an extra Redis::CannotConnectError event after an earlier Redis-outage example (seed 61375). Related to I-120. Seen again in S2F-205 QA (2026-12-24, seed 54472): `spec/sentry/request_reporting_spec.rb:140`, with and without that card's new examples, and once `spec/sentry/error_context_spec.rb:84`; the extra event was not confirmed to be the Redis one.
 - Proposal: reset the Redis client / Rack::Attack store after outage examples in a shared after hook.
 
 ## I-127: SSRF guard treats other reserved 0000::/8 addresses as public
@@ -1481,7 +1503,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 
 ## I-167: CI service images from Docker Hub get "denied" (Cloudflare challenge) and turn CI gates red
 - Source: orchestrator (2026-12-24: PR 453 "Storage production mode (Azurite)" 00:19Z; PR 407 "Jobs run inside Puma" 01:53Z; both pulled postgres:16.6 from registry-1.docker.io, denied three times, no code ran)
-- Status: new
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
 - Idea: mirror the CI service images (postgres, redis, azurite) to GHCR, or pull them through an authenticated mirror, so a Docker Hub block cannot redden the gate. Touches .github/ (gate_integrity, Scott merges).
 ## I-139: Trip forecast: spots whose rounded coordinates end in a zero probably never get a forecast
 - Kind: health
@@ -1574,7 +1596,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-156: A delayed bite-mode save that lands after its own undo still logs the fish
 - Kind: health
 - Source: reviewer (S2F-201, PR 446)
-- Status: new
+- Status: carded (covered by S2F-205, with I-162; refiner 2026-12-24)
 - Problem: with the offline catch queue, a create request that is stuck in the network can reach the server after the undo for the same fish. The undo finds nothing to remove, then the create saves the fish the angler took back.
 - Evidence: listed as a known limit in S2F-201's `## Dev` and confirmed by its reviewer on 2026-12-23. No report from an angler; the flag is off.
 - Proposal: keep a short-lived server record of undone client UUIDs and answer a later create for one of them as already undone. Needs one additive table or column, so a migration card.
@@ -1635,7 +1657,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-162: A catch the angler deleted can come back when the phone sends it again
 - Kind: health
 - Source: qa and privacy-auditor (S2F-201, PR 446)
-- Status: new
+- Status: carded (S2F-205; refiner 2026-12-24) · was: picked (judge 2026-12-24, score 3.9)
 - Problem: with the offline queue on, the server saves a fish but the reply is lost, the angler deletes that catch, and the phone then sends it again. The server knows a client UUID only while its catch exists, so it logs the fish a second time.
 - Evidence: QA on 2026-12-24 (head 3dadace3): 4 of 4 on one phone with every reply dropped, 2 of 2 with the delete made on another device. With normal signal on the same phone it does not happen. app/services/client_catch.rb:31. The flag is off.
 - Proposal: remember deleted client UUIDs for the 7 days a late catch is accepted, and answer them as already saved without creating anything.
@@ -1650,3 +1672,196 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: count through `Comment.visible_to(viewer)` (batched in `CommentPreload`, no per-card query), with request specs in both block directions.
 - Value: low · Effort: S
 - Risks: N+1 on feed cards if not batched.
+
+## I-180: The same species tapped again right after a page load logs two fish
+- Kind: health
+- Source: qa (S2F-201, PR 446)
+- Status: new
+- Problem: with the offline queue on, the same species tapped twice within 3 seconds with a page load in between logs two fish. Queue requests skip the server's 3-second rule, and the page forgets its taps on a reload. With the queue off it logs one.
+- Evidence: QA on 2026-12-24 (head 7572127c): 4 of 4 with the queue on, about 1 second apart; 0 of 4 with it off. Undo last removes the extra fish. No test covers it.
+- Proposal: seed the page's double-tap check from the newest fish the phone just kept or sent.
+- Value: low  ·  Effort: S
+- Risks: must not swallow two real fish of one species.
+
+## I-181: Undo last stays enabled in bite mode when the last fish was deleted elsewhere
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: with the offline queue on, an open bite page resends a fish that was deleted on another page or device. The page says "No fish yet this session" but Undo last is still enabled; the first tap removes nothing.
+- Evidence: seen in Chromium on 2026-12-24 (head 5726f67a). No catch is lost. Related to I-157.
+- Proposal: when the server confirms a fish that no longer exists, drop it from the page's undo list.
+- Value: low  ·  Effort: S
+- Risks: none beyond the undo journeys. Fix with I-157, before `offline_catch_queue` goes past admins.
+
+## I-182: The "bite mode: log three fish" journey only passes with the offline queue flag on
+- Kind: health
+- Source: qa (S2F-205, PR 461)
+- Status: new
+- Problem: `e2e/journeys.spec.ts:1924` expects a disabled Undo last button, which exists only with `offline_catch_queue` on. CI turns every flag on, so today's page (flag off, what anglers see) has no such journey.
+- Evidence: fails with the flag off, on main too (2026-12-24). With that line changed it passes 2 of 2.
+- Proposal: run that journey for both flag states until the flag is retired.
+- Value: medium  ·  Effort: S
+- Risks: none, test only.
+
+## I-183: Waiting catches can stay on a phone for good when the angler never signs in again
+- Kind: health
+- Source: privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: a successful sign-out or account deletion on the phone clears its waiting catches. An expired session, a deletion from another device or by an admin, or a sign-out whose reply was lost does not, and nothing ages them out. An entry holds the angler id, species, spot id, bait, size and time; no coordinates, spot name or notes.
+- Evidence: read in app/javascript/offline_queue/queue.js on 2026-12-25 (head bfc0ea3d). No page shows them to another angler.
+- Proposal: drop entries of any angler once they are far too old to send (for example 30 days), on page load.
+- Value: low  ·  Effort: S
+- Risks: must never drop a fish its angler could still send or read about.
+
+## I-184: An undone catch can stay in the logbook when the angler signs out before the undo is sent
+- Kind: health
+- Source: reviewer and privacy-auditor (S2F-202, PR 462)
+- Status: new
+- Problem: sign-out clears the phone's queue, including undos not yet sent, and its warning does not count them. If the server had saved that catch, it stays in the logbook.
+- Evidence: by reading sign_out.js on 2026-12-25; not reproduced. No fish is lost.
+- Proposal: send pending undos before clearing, or count them in the warning.
+- Value: low  ·  Effort: S
+- Risks: sign-out must still work without signal.
+
+## I-185: Heroku can release main before the iPhone tests and the CI gate have finished
+- Kind: health
+- Source: release-watcher (S2F-206, PR 464)
+- Status: needs-scott (judge 2026-12-25: gate_integrity)
+- Problem: production is meant to wait for main's checks, but v305 went out while two of them were still open. A red result there would have come after the deploy.
+- Evidence: 69c80252 was released at 03:52Z on 2026-12-25. Its CI gate check shows a start at 03:59Z, and its iPhone tests were still waiting for a Mac runner at 04:29Z. Why Heroku didn't wait is not verified; the guess is that it only counts checks that already exist.
+- Proposal: compare the times of recent releases with their gates, then decide with Scott whether to make the gate appear earlier or to rely on the merge rule.
+- Value: medium  ·  Effort: S
+- Risks: touches CI and deploy settings, so Scott decides (gate_integrity).
+
+## I-195: Fix the daily production smoke test going red when main is ahead of the live release
+- Kind: health
+- Source: triager
+- Status: needs-scott (bin/untrusted-scan 2026-12-25: loop_control wording from the smoke logs; the fix is also gate_integrity)
+- Problem: no angler sees anything. The scheduled smoke run tests the live site with main's journeys, so while a merge waits to deploy, tests for the unreleased feature fail and production looks broken. The failed check also sits on main's head commit, which may hold that deploy.
+- Evidence: work/triage/2026-12-25-signals.md, run 51633347755 (12-24 17:20 UTC): 3 tests failed against release 1b987bb3 while main was at dd84b2cd, 1 run / 0 users since 2026-12-18
+- Proposal: in runs with no expected revision, run the Playwright step from the live commit (only when it is on main), or skip it with a notice when live differs from main. Leave deploy-triggered gates unchanged and cover the revision choice with a spec under `spec/ci/`.
+- Value: medium  ·  Effort: S
+- Risks: changes the loop's own gate (`.github/workflows/smoke.yml`), so gate_integrity and Scott decides. The workflow holds smoke secrets, so only a commit on main may be checked out. Related to I-185 (Heroku and checks).
+
+## I-190: Bring your spots with you: import saved spots from another app or fishfinder
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: an angler with years of waypoints in a fishfinder or another app has to re-enter them one at a time in Spot2fish. So they don't move, or they start with an empty map.
+- Why anglers would use it: on a winter evening you export your waypoints as a GPX file, upload it, untick the junk and have your home waters in Spot2fish in minutes. Pillar: standout features (theme 6, also growth, theme 5). Behaviour 3: a new signup has real spots in the first week, and behaviour 1 gets easier because the spot is already there when they log a fish. onWater has an import too; ours adds a preview before anything is saved, skips spots you already have, and keeps every spot private.
+- Evidence: market: BassResource waypoint threads (about 8 people: hard manuals, fear of overwriting, years of unsorted pins), onWater (imports GPX and KML), SpotSync (an app that only moves waypoints; its free tier exports 50 at a time), Fishbrain (waypoint page mentions no import), see work/market/2026-12-25.md. Own code: no GPX or KML handling in `app/` or `lib/`.
+- Proposal: Slice 1 (M): an "Import spots" page linked from My Spots and its empty state. Upload one GPX file (2 MB and 200 waypoints at most). The server reads only waypoint name, note, latitude and longitude, then shows a checklist with likely duplicates (within about 30 m of one of your own spots) unticked. "Import" creates the ticked ones as private spots. The file is parsed in memory and never stored. One additive nullable column, `spots.added_via`, marks imported spots. Slice 2 (S): KML files. Slice 3 (S): "Undo this import". Flag `spot_import`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: privacy: the file is a list of exact honey holes, so keep it and its values out of logs, Sentry and error messages, and never offer "make all public". Security: parse XML with external entities and network access off, and cap size and count before parsing. Geocoding: each new spot queues a `GeocodeSpotJob` that calls Nominatim, whose policy is about one request a second, so an import must space those jobs out. Metrics: one import could add 200 spots, so report imported spots separately on /admin and count the import as one active angler. iOS: file picking in the shell must be tried before widening the flag. One additive migration, no AI, no key. Admin metric: anglers who imported in 7 days, and the share who logged a catch at an imported spot within 30 days.
+
+## I-191: "This fish may qualify for a state award": a nudge when your catch is long enough
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: several states give a patch or certificate for a fish over a set length, but the lengths differ by state and species and the entry window can be short. Anglers release a qualifying fish and never learn it counted.
+- Why anglers would use it: you log a 27 inch walleye at a Colorado spot and the saved message says "This may qualify for Colorado's Master Angler award. Enter within 60 days", with a link to the agency's page. Pillar: standout features (theme 2). Behaviour 1: a reason to log the fish and measure it. Our app-wide trophies go to one angler per species; this is a reward an ordinary good fish can earn. No app page we have read offers it.
+- Evidence: market: Michigan (45 or more species; 2026 entries close January 10, 2027), Wyoming (three levels), Colorado (within 60 days) and Wisconsin live-release records (within 30 days) agency pages, and Wired2Fish on Arkansas's Legacy Lunker program, see work/market/2026-12-25.md. Demand from anglers is inferred from these programs, not from app reviews.
+- Proposal: Slice 1 (S): a committed `db/data/state_fish_awards.yml` for Colorado and Wyoming, with award name, official page, entry window, photo rule, `checked_on` date and minimum length per catalog species, entered and checked by a person. When the angler saves a catch with a length at a spot whose `state` and species match, the owner alone sees the line on the save response and on their own catch page until the window closes. Slice 2 (S): Michigan and other states, once their length tables are checked. Slice 3 (S): an "Award lengths" section on public state pages. Flag `state_award_nudge`.
+- Value: medium  ·  Effort: S
+- Risks: accuracy: always say "may qualify" and link to the agency, which decides. Rules change yearly, so hide an entry whose `checked_on` is over 12 months old. Some programs need a photo of the fish on a ruler, which is too late after release, so slice 1 must state the photo rule plainly. Privacy: shown to the owner only, computed from the spot's state, and nothing is sent to an agency. Wisconsin's page is a record category with very high minimums, so it is a poor fit for slice 1. No migration, API or AI. Admin metric: catches shown the line, and the share of new catches with a length in covered states before and after.
+
+## I-192: "Who caught it?": log your kid's or buddy's fish without it becoming yours
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: one phone often logs for the whole boat. In Spot2fish every catch belongs to the account holder, so a child's or buddy's fish either goes unlogged or lands in the wrong angler's personal bests and trophies.
+- Why anglers would use it: your daughter lands her first perch. You log it, pick "Someone else" and type "Em". It stays in your logbook as Em's fish, and your own records don't change. Pillar: standout features (theme 2). Behaviour 1: more fish logged on the water. Ours needs no second account and no family plan, and the guest stays a private label.
+- Evidence: market: Fishbrain users complain of no family sharing (about 5% in one summary, work/market/2026-12-17.md), MyCatch users ask for several anglers on one trip (work/market/2026-12-15.md), Reel Count is an app built for kids' fishing logs, see work/market/2026-12-25.md. Own code: `catches` has only `user_id`; `PersonalBests` and `TrophyAwarder` rank by it.
+- Proposal: Slice 1 (M): one additive nullable column, `catches.caught_by_name` (up to 30 characters). Under "Add details", a "Who caught it?" choice of "Me" (default) or "Someone else" with a name box that suggests names you used before. Guest catches are always private, show "Caught by Em" to you only, and are left out of your personal bests, trophies and species list. "What works here" still counts them, because the bait and place worked. Slice 2 (S): filter the logbook by who caught it. Flag `guest_catches`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: children's data: a name only, with help text suggesting a first name or nickname; no age, profile, or link to an account. Scott should review the wording and whether the privacy policy needs a line. The server must force guest catches private, whatever the form sends, and keep the name out of the feed, share links, emails, logs and Skipper prompts. Every reader of personal bests, trophies and angler stats needs a spec that skips guest catches. Moderation: private text only, so nothing new to review. With the flag off, existing guest catches must stay private and excluded. One additive migration. Admin metric: guest catches in 7 days, and the share of their loggers who also logged their own.
+
+## I-193: Water clarity in one tap: clear, stained or muddy
+- Kind: feature
+- Source: market
+- Status: new
+- Problem: anglers choose lure colour and depth by how clear the water is, but the catch form has only a free-text "Weather / conditions" box. Few will type it, and typed text can't be summed up later.
+- Why anglers would use it: you tap "Stained" as you log the fish. Later your spot says "In stained water here: 9 catches, most on a chartreuse spinnerbait." Pillar: standout features (theme 2, conditions captured with a catch). Behaviour 1: a tap in place of typing makes the log worth keeping. Weather can be looked up afterwards, but only the angler at the water knows the clarity. Other apps lean on forecasts that their reviewers say miss on the day; this is what you saw.
+- Evidence: market: FishAngler (1 of 29 reviews asks for clarity and depth data; 2 of 29 say forecasts miss), BassResource journal thread (most keepers record weather, wind, temperature and clarity, work/market/2026-12-17.md), see work/market/2026-12-25.md. Thin evidence from reviews, stronger from people who keep logs. Own code: `catches.weather_conditions` is free text and there is no clarity field.
+- Proposal: Slice 1 (S): one additive nullable column, `catches.water_clarity` (clear, stained, muddy). Three chips on the catch form, none picked by default, tap again to clear. The value shows on your own catch cards. Slice 2 (S): a clarity line in "What works here" once 3 or more catches at the spot have one. Slice 3 (S): a session setting in bite mode, next to the bait. Flag `water_clarity`.
+- Value: medium  ·  Effort: S
+- Risks: form clutter: keep it to one row, and if it goes under "Add details" expect less use. Ice anglers may skip it, so never require it. Decide whether other anglers see it on shared catches; owner-only is the simple start. Overlap: I-017 fills in weather automatically and this doesn't replace it. One additive migration, no API or AI. Admin metric: share of new catches with a clarity, and catches per logging angler before and after.
+
+## I-194: The starter feed links to Take Me Fishing pages, and that site is closing
+- Kind: health
+- Source: market
+- Status: new
+- Problem: `db/data/starter_feed/content.yml` lists three takemefishing.org pages that house accounts post as beginner links. The group behind the site closes on December 31 and its site is reported disabled, so a new angler's first feed may hold links that go nowhere.
+- Why anglers would use it: a new signup who taps "How to Fish" in their first week should reach a working page. Pillar: reliability and polish (theme 1). It protects behaviour 3, since the starter feed is the first thing a new angler sees.
+- Evidence: market: Outdoor Life on the closure; https://www.takemefishing.org/ failed to load on 2026-12-16, 2026-12-17 and 2026-12-25, see work/market/2026-12-25.md. Own code: `content.yml` lines 84 to 89, posted by `lib/starter_feed/backfill.rb`. Not checked: how many of these posts exist in production, or whether the pages open in a normal browser.
+- Proposal: Slice 1 (S): open the three pages in a browser to confirm. Then replace them in `content.yml` with working official pages, such as state agency learn-to-fish pages, each opened and checked by a person. Add a rake task, dry run by default, that finds house-account posts linking to that site and updates or removes them. Scott runs it in production. Slice 2 (S): a yearly check of the starter links in the `/curate-feed` steps.
+- Value: medium  ·  Effort: S
+- Risks: the task changes production data, so limit it to `official` house accounts and exact URL matches, and print counts first. Removing a post also removes its likes and comments, so prefer updating the link. Members' own posts with these links stay untouched. A closed site's domain can be bought by someone else, which is another reason to act soon. No migration, API or AI. Metric: house-account posts linking to the site, down to zero.
+
+## I-200: The napkin map: draw where to stand, where to cast and where the snags are
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a pin says which bank, not how to fish it. "Stand on the flat rock, cast left of the dead tree, stay off the sunken log" lives in the angler's head and is gone by next season. The spot form has only a name and a text description for it.
+- Why anglers would use it: anglers already draw this on napkins for each other. After a good morning you open the spot, drag a finger to draw the shoreline, and drop stamps: "Stand here", "Cast here", "Snag", "Weeds", "Drop-off". Next April, or in the dark at 5 am, you open the spot and know where to put your feet and your first cast.
+- Evidence: creative bet (bold). The nearest support is a Lake-Link article on fishing logs, where two anglers "make a point of noting on-shore landmarks" to find an area again (https://www.lake-link.com/articles/keeping-a-fishing-log/36/). Strategy "Who it's for": anglers who return to the same waters and want to "remember what worked (where...)". No app in work/market/*.md is reported to have a drawing. Own code: `spots` has no drawing field.
+- Proposal: Slice 1 (M): a "Napkin map" card on `spots#show`, owner only. A blank square canvas, one pen, five fixed stamps, Undo and Save. It is stored as a short list of strokes and stamps, with positions from 0 to 100 on the square, in one additive table `spot_sketches` (spot_id, user_id, drawing jsonb, timestamps, unique on spot and user) and redrawn as SVG. It is a drawing, with no map, photo or coordinates behind it. Slice 2 (S): people the spot is shared with can see it, once Scott agrees how a reported drawing is handled. Flag `napkin_map`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: privacy: a sketch can give a spot away even without coordinates, so keep it off cards, the feed, public pages, share links and Skipper prompts, with a request spec that a public spot's visitors never receive it. Deliberately not a photo you draw on: that would add Azure screening calls, which strategy sends to Scott. Security: accept only known stamp names and numbers in range, cap strokes and size on the server, and build the SVG from those numbers, never from submitted markup. Drawing must not scroll the page or trigger the iOS back swipe, so try it in the shell before widening the flag. Accessibility: list the stamps as text under the drawing. One additive migration, no API, no AI. Account and spot deletion must remove sketches. Admin metric: anglers who saved a sketch in 7 days, and the share who logged a catch at a sketched spot within 30 days.
+
+## I-201: The one that got away: log follows, misses and lost fish
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the logbook only knows landed fish. A musky that followed to the boat, a big walleye that spat the hook at the hole, or three missed bites on the same jig all go unrecorded, though they say where the fish are and what is going wrong.
+- Why anglers would use it: a big fish follows and turns away at the boat. You tap "One got away" on the spot page, then "Followed", and pick the species if you know it. A week later the spot says "Musky followed here, Saturday 6:40 pm, on a black bucktail", so you know where to start. For everyone else it is the honest list of fish stories, and a pattern like "4 of your 6 lost fish came off on the same bait" tells you to change the hook.
+- Evidence: creative bet (bold) with outside support. Missouri's Show-Me Muskie diary has anglers count "encounters (follows, strikes, and lost muskies)" apart from fish caught (https://mdc.mo.gov/sites/default/files/2023-03/Show-MeMuskieDailyTrip.pdf), and a musky article advises marking each follow on your GPS map (https://community.legendarywhitetails.com/making-the-most-of-muskie-follows). work/market/2026-12-17.md: "blank days mostly go unrecorded, so a log only remembers good days". Own code: `catches.fish_id` is required and every catch counts as landed.
+- Proposal: Slice 1 (M): one additive table `near_misses` (user_id, spot_id, fish_id nullable, kind enum followed/missed/lost, bait_used, note up to 140 characters, happened_at, timestamps). A "One got away" button on the angler's own spot pages opens a small form with three big choices, optional species, and the bait prefilled from their last catch there. An owner-only "Got away here" list shows the last 5 with day, time and bait. Slice 2 (S): in "What works here", lost against landed per bait, once there are 5 or more of each. Flag `got_away`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: a separate table on purpose: a lost fish must never reach personal bests, trophies, catch counts or the feed. Private to the angler in slice 1. Leave bite mode alone for now, because its offline queue (I-036) is being built; without signal this form fails like any other page, so say so plainly and keep what was typed. Overlap: I-114 records hours and blank outings, I-053 tells the crew how a spot fished; this records single fish. Whether it counts as "active" is Scott's call in work/strategy.md. One additive migration, no API, no AI. Account deletion must remove the rows. Admin metric: near misses logged in 7 days, and the share of those anglers who logged a catch in the following 14 days.
+
+## I-202: "Home by 5": text someone your fishing plan before you head out
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: plenty of anglers fish alone, before dawn, on ice or in a small boat, and nobody knows which lake or when to worry. The app knows the spot or trip but gives no quick way to tell a spouse or friend.
+- Why anglers would use it: at the truck you open the spot, tap "Tell someone", pick "Home by 5 pm", and your phone's own share sheet opens with "Fishing Mill Pond near Brainerd, MN. Parked at the north ramp. Home by 5 pm. If you don't hear from me, call me first." You pick who gets it. It takes ten seconds, and the person at home stops asking.
+- Evidence: creative bet (bold) and seasonal. Minnesota DNR's December 17, 2026 ice release says "Let someone know about trip plans and expected return time" (https://www.dnr.state.mn.us/news/2026/12/17/ice-begins-form-minnesota-dnr-urges-extreme-caution). No app in work/market/*.md is reported to offer it. Own code: `share_controller.js` already opens the share sheet and falls back to copying.
+- Proposal: Slice 1 (S): a "Tell someone" button on the angler's own spot page. A small panel has a home-by time, an optional "Where I'm parked" line and the finished message, all editable. The share sheet sends it from the phone; the server never sees the message, the time or who received it. The panel says plainly: "Spot2Fish doesn't watch the clock or alert anyone." Slice 2 (S): the same button on a trip, with its dates. Slice 3 (S): after the home-by time, the spot page offers "Back safe? Tell them" and "Log what you caught", remembered on that phone only. Flag `home_by`.
+- Value: medium  ·  Effort: S
+- Risks: false safety is the main one: no alarm, tracking or claim that we notify anyone. Privacy: the message names a private spot and its town to someone the owner picks, so show the full text before sharing and let the owner remove the spot name. It never includes coordinates or a map link: strategy's never-list rules them out, though a pin would help a rescuer most, so adding one is Scott's decision. Spot with no city: use the name alone. Fit is indirect: only slice 3 leads to a catch, so judge it by that. Try the share sheet in the iOS shell before widening the flag. No API, no AI, no emails or pushes. Admin metric: anglers who opened the panel in 7 days, and the share who logged a catch in the next 48 hours; this needs one additive nullable timestamp on users, like `spot_patterns_seen_at`.
+
+## I-203: My waters: group your spots by lake or river, with one page per water
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: anglers think in waters ("how did I do on Mille Lacs last June?"), but the app thinks in pins. Eight spots on one lake are eight separate cards in a flat list, and what they teach is split eight ways, so spots with one or two catches never reach the three that "What works here" needs.
+- Why anglers would use it: the night before a trip to a lake you know, you open "Mille Lacs" and see your 8 spots there, 31 catches, your top species and baits, best months and biggest walleye. You compare the spots side by side and choose where to start. Someone with 40 pins finally has a list that reads like their season.
+- Evidence: creative bet with some support. Strategy "Who it's for": anglers who "fish the same handful of waters many times a season". work/market/2026-12-25.md section 3: one BassResource angler had eight years of unsorted pins. I-190 (import) would make long lists more common. Own code: `spots` has city and state but no name for the water, and `spots#index` only searches by name and sorts by age.
+- Proposal: Slice 1 (M): one additive nullable column, `spots.water_name` (up to 80 characters). The spot form gets a "Lake or river" box that suggests names the angler has already used. My Spots gets a "By water" view: each water with its spot count, and spots without one under "No water set". Slice 2 (S): an owner-only page per water with the "What works here" lines worked out over all their spots there, by letting `SpotPatterns` take several spots. Slice 3 (S): tick several spots and set their water at once. Flag `my_waters`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: privacy: on a small lake the water's name gives the spot away, so show it to the owner only, never to visitors of a public spot, in the feed, on public pages or in Skipper prompts, and say so under the box. Typed by the angler on purpose: looking it up would send coordinates to another service and often return a road or town. Spellings will split ("Mille Lacs", "Mille Lacs Lake"), so group ignoring case and spaces and suggest existing names first. The value depends on anglers filling it in for old spots, so slice 3 should follow soon. Watch for one query per water. One additive migration, no API, no AI. Admin metric: share of anglers with 5 or more spots who set a water on at least 3, and their catches per week before and after.
+
+## I-204: "Walleye or sauger?": public look-alike pages that also help on the catch form
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: several common fish are easy to mix up, and the rules can differ between them. An angler holding one has seconds to decide. In the app, a wrong guess puts the fish under the wrong species, which skews their bests and the trophies.
+- Why anglers would use it: you ice a fish and aren't sure. One look says: "White tip on the bottom of the tail? Walleye. No white tip, and rows of black spots on the front top fin? Sauger." You release or keep it with more confidence and tap "Log a walleye". The page works without an account, so it also reaches anglers who search from the ice.
+- Evidence: creative bet on the search demand (no volume checked). The facts are available: a Minnesota DNR guide compares six groups, including walleye and sauger, pike and musky, the sunfish, the trout, channel and flathead catfish, and largemouth and smallmouth bass (https://files.dnr.state.mn.us/mcvmagazine/young_naturalists/young-naturalists-article/fishid/mayjun2020_young_naturalists.pdf). West Virginia DNR lists largemouth and spotted bass, and the two crappies, as commonly confused (https://wvdnr.gov/fishing/fish-identification). Strategy theme 5 (fit 4) wants public pages with real content that lead to a first catch. Every species in those six groups is in `db/data/fish_species.yml`; spotted bass is not.
+- Proposal: Slice 1 (S): a committed `db/data/fish_lookalikes.yml` with the six groups, each with one deciding mark, two or three backup marks and its source, written in our own words. `GET /fish/compare/:pair` shows them side by side as a short table, with the deciding mark first. Each species page links to its look-alikes. Title, description, structured data, sitemap entry and a sign-up button that names the species. Slice 2 (S): on the catch form, picking a species with a look-alike shows "Could it be a sauger? Check". Slice 3 (S): simple line drawings we make ourselves. Flag `fish_lookalikes`.
+- Value: medium  ·  Effort: S (slice 1)
+- Risks: a wrong mark could lead someone to keep a fish they shouldn't, so a person checks each line against its source, and the page says hybrids such as saugeye blur the marks and "if you're not sure, let it go and check your state's rules". Don't copy agency pictures or wording; slice 1 has no pictures, which makes it weaker in search and at the water. Agencies already cover the subject, so traffic may stay low. The route must not clash with `/fish/:slug`. With the flag off, the pages return 404 and leave the sitemap. Slice 2 touches the catch form: wait for the offline work (I-036) to finish there. Not photo recognition: no AI, no migration, no API. Admin metric: signups that start on a compare page (source tracking belongs to I-075), and how many log a catch within 7 days.
+
+## I-205: S2F-220 not released: main's CI gate went red because the iPhone tests got no Mac runner
+- Kind: health
+- Source: release
+- Status: picked
+- Fixes: S2F-220
+- Release attempt: 1
+- Problem: cd18eecd (PR 466) merged but Heroku never released it. Production stays on v309 (32adf9ac). The flag is off, so anglers see no difference.
+- Evidence: XCUITest (app + dev server) was cancelled on attempts 1 and 2 with no step run ("not acquired by Runner of type hosted"), https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173302. CI gate on cd18eecd failed for that alone, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51771173221. No post-deploy gate run, no Sentry issue.
+- Rollback: none; the code never ran in production.
+- Proposal: no app code is at fault: cd18eecd has the same tree (1f7c8832) as PR head 587f16e3, where XCUITest and CI gate passed. It needs a fresh green run on main: Scott re-runs the iOS UI run and then the CI gate run, or the next merge to main that leaves iOS UI not applicable deploys it (that release then needs its own watch). Do not build a fix card unless both fail. Any change to the CI workflows is gate_integrity, Scott's call.
+- Value: medium  ·  Effort: S
+- Risks: agents get 403 on re-running workflows.

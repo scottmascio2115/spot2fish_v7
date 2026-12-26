@@ -111,6 +111,27 @@ flags:
       - app/views/bite_mode/**
     metric: /admin Bite mode panel (bite-mode share, Catches per angler who logged), S2F-040
 
+  offline_catch_queue:
+    added: "2026-12-23"
+    summary: Catches tapped or saved without signal wait on the phone and are sent later, once each (S2F-200 to S2F-204). Off stops new waiting catches; ones already waiting are still sent.
+    class: ui
+    code:
+      - app/javascript/offline_queue/**
+      - app/javascript/controllers/offline_*_controller.js
+      - app/javascript/application.js
+      - app/services/client_catch.rb
+      - app/controllers/bite_mode_controller.rb
+      - app/controllers/catches_controller.rb
+      - app/views/bite_mode/**
+      - app/views/catches/**
+      - app/views/layouts/application.html*.erb
+      - app/views/menu/show.html.erb
+      - app/views/devise/registrations/edit.html.erb
+      - app/assets/stylesheets/components/_bite_mode.scss
+      - app/services/admin_metrics.rb
+      - app/views/admin/dashboard/**
+    metric: /admin Catches sent late panel (S2F-204). Stay off until S2F-202 is released, and at admins until S2F-203 and S2F-204 are.
+
   spot_patterns:
     added: "2026-12-16"
     summary: What works here panel on an own spot page, from the viewer's own catches there (S2F-060, S2F-061).
@@ -218,3 +239,29 @@ flags:
       - app/views/spots/edit.html.erb
       - app/views/trips/show.html.erb
     metric: none (safety; deletions of catches, spots and trips per week on /admin should not fall sharply)
+  catch_share_link:
+    added: "2026-12-22"
+    summary: The no-login page behind a shared catch link, /c/<token> (S2F-160), checked against the catch's angler, not the viewer; off kills every link. Later the photo (S2F-161) and the Share button (S2F-162).
+    class: privacy
+    code:
+      - app/controllers/catch_shares_controller.rb
+      - app/services/catch_share.rb
+      - app/views/catch_shares/**
+      - app/controllers/catches_controller.rb
+      - app/views/catches/_catch.html.erb
+      - app/helpers/catches_helper.rb
+      - app/services/catch_share/rules.rb
+      - app/controllers/concerns/catch_cards.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/javascript/controllers/share_controller.js
+    metric: /admin Shared catch signups panel (S2F-164)
+  spot_light_times:
+    added: "2026-12-25"
+    summary: Light and moon card on a spot page (first light, sunrise, sunset, last light and moon for today and tomorrow), worked out on the server from the position the viewer may see and shown in the phone's time zone (S2F-220).
+    class: ui
+    code:
+      - app/services/light_times.rb
+      - app/views/spots/_light_times.html.erb
+      - app/views/spots/show.html.erb
+      - app/javascript/controllers/light_times_controller.js
+    metric: none yet; /admin Light and moon panel (S2F-221) is required before spot_light_times goes past admins, and a comparison of one spot's first and last light with a published civil twilight table is required before 25%

@@ -56,6 +56,47 @@ RSpec.describe BiteModeSession do
     end
   end
 
+  # S2F-201: the counts where there is room for a few words only.
+  describe '#short_summary' do
+    def short_summary(room) = described_class.new(user, spot, start).short_summary(room)
+
+    before do
+      { 'Lingcod' => 2, 'Greater Amberjack' => 1, 'Smallmouth Bass' => 1 }.each do |name, count|
+        fish = Fish.find_or_create_by!(name:)
+        count.times { log(fish) }
+      end
+    end
+
+    it 'is the whole summary when that fits, to the last character' do
+      whole = '2 Lingcod, 1 Greater Amberjack, 1 Smallmouth Bass this session'
+
+      expect(short_summary(whole.length)).to eq(whole)
+      expect(short_summary(whole.length - 1)).to eq('4 fish: 2 Lingcod, 1 Greater Amberjack, +1 more')
+    end
+
+    it 'counts the fish it leaves out, not their species, so the numbers add up' do
+      two = '4 fish: 2 Lingcod, 1 Greater Amberjack, +1 more'
+
+      expect(short_summary(two.length)).to eq(two)
+      expect(short_summary(two.length - 1)).to eq('4 fish: 2 Lingcod, +2 more')
+    end
+
+    it 'counts every fish of a species it leaves out that was caught more than once' do
+      ['Lingcod', 'Greater Amberjack', 'Smallmouth Bass'].each { |name| log(Fish.find_by!(name:)) }
+      one = '7 fish: 3 Lingcod, +4 more'
+
+      expect(short_summary(one.length)).to eq(one)
+    end
+
+    it 'is the total alone when not even one species fits' do
+      expect(short_summary('4 fish: 2 Lingcod, +2 more'.length - 1)).to eq('4 fish this session')
+    end
+
+    it 'says so when nothing was logged, however little room there is' do
+      expect(described_class.new(user, spot, 1.hour.from_now).short_summary(1)).to eq('No fish yet this session')
+    end
+  end
+
   describe '#last_bait' do
     # S2F-041: the S2F-039 times (1-3 days back) encoded the stale-bait bug;
     # they now sit inside the 12-hour window.
