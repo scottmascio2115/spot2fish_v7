@@ -231,7 +231,8 @@ RSpec.describe 'Offline catch queue', type: :request do
         expect(form['data-controller'].split).to eq(%w[file-preview catch-prefill offline-catch-form])
         expect(form['data-action'].split.grep(/offline-catch-form/))
           .to eq(%w[turbo:submit-start->offline-catch-form#start turbo:submit-end->offline-catch-form#end
-                    pageshow@window->offline-catch-form#shown])
+                    pageshow@window->offline-catch-form#shown submit->offline-catch-form#submit
+                    input->offline-catch-form#edit change->offline-catch-form#edit])
         expect(form.css('[name]').pluck('name')).to include(*names, 'prefill[spot_id]', 'prefill[bait]')
         expect(form.at_css('[name=client_uuid]').to_h)
           .to include('type' => 'hidden', 'data-offline-catch-form-target' => 'uuid', 'autocomplete' => 'off')
@@ -247,7 +248,14 @@ RSpec.describe 'Offline catch queue', type: :request do
 
       expect(form.text.squish).to include(hint)
       expect(form.css('[role=status]').pluck('data-offline-catch-form-target')).to eq(['status'])
-      expect(form.at_css('[role=status]').text).to eq('')
+      status = form.at_css('[role=status]')
+      expect(status.text).to eq('')
+      expect(status.to_h).to include(
+        'data-saved' => 'Saved on this phone. It will be sent when you have signal.',
+        'data-not-saved' => 'Not saved yet. Keep this page open and tap Save again when you have signal.',
+        'data-edited' => 'Saved on this phone as it was when you tapped Save. What you changed since is still here: ' \
+                         'Save logs it as another catch.'
+      )
     end
 
     it 'keeps the queue when the server shows the form again' do

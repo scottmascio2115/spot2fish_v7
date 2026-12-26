@@ -17,6 +17,7 @@ const NOW = new Date("2026-06-01T06:00:20.000Z")
 const OPENED = "2026-06-01T06:00" // "When?" as the server fills it in: UTC, no zone
 const SAVED = "Saved on this phone. It will be sent when you have signal."
 const NOT_SAVED = "Not saved yet. Keep this page open and tap Save again when you have signal."
+const EDITED = "Saved on this phone as it was when you tapped Save. What you changed since is still here: Save logs it as another catch."
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 // catches/_form.html.erb with native fields. The parts the controller needs
@@ -27,7 +28,8 @@ const page = ({ prefill = true } = {}) => `
   <div id="new_catch"><form method="post" action="/catches" enctype="multipart/form-data"
       data-controller="file-preview offline-catch-form${prefill ? " catch-prefill" : ""}"
       data-action="turbo:submit-start->file-preview#submitStart turbo:submit-end->file-preview#submitEnd
-        turbo:submit-start->offline-catch-form#start turbo:submit-end->offline-catch-form#end pageshow@window->offline-catch-form#shown"
+        turbo:submit-start->offline-catch-form#start turbo:submit-end->offline-catch-form#end pageshow@window->offline-catch-form#shown
+        submit->offline-catch-form#submit input->offline-catch-form#edit change->offline-catch-form#edit"
       data-offline-catch-form-combobox-outlet="${FORM} .m3-combobox" data-offline-catch-form-catch-prefill-outlet="${FORM}"
       data-catch-prefill-baits-value='{"3":"Worm","4":"Frog"}' data-catch-prefill-bait-value="${prefill ? "Worm" : ""}">
     <input type="hidden" name="client_uuid" data-offline-catch-form-target="uuid">
@@ -48,7 +50,7 @@ const page = ({ prefill = true } = {}) => `
     <input name="catch[weather_conditions]"><textarea name="catch[notes]"></textarea>
     <input type="file" name="catch[photo]" data-file-preview-target="input">
     <input type="hidden" name="catch[public]" value="0"><input type="checkbox" name="catch[public]" value="1">
-    <p role="status" data-offline-catch-form-target="status"></p>
+    <p role="status" data-offline-catch-form-target="status" data-saved="${SAVED}" data-not-saved="${NOT_SAVED}" data-edited="${EDITED}"></p>
     <button type="submit" data-file-preview-target="submit">Save catch</button>
   </form></div>`
 
@@ -77,6 +79,10 @@ describe("offline_catch_form_controller", () => {
   function fill(values = {}) {
     pick("Bluegill")
     for (const [name, value] of Object.entries({ weight: "3.5", length: "18", bait_used: "Senko", ...values })) field(name).value = value
+  }
+  const type = (name, value) => {
+    field(name).value = value
+    field(name).dispatchEvent(new Event("input", { bubbles: true }))
   }
   const photo = () => Object.defineProperty(field("photo"), "files",
     { configurable: true, value: [new File(["x"], "fish.png", { type: "image/png" })] })
@@ -249,6 +255,156 @@ describe("offline_catch_form_controller", () => {
     noAnswer()
     await tapSave(noSignal)
     expect($("#spinner").classList.contains("show")).toBe(false)
+  })
+
+  describe("a second tap on Save right after a catch was stored", () => {
+    it("sends nothing and leaves the message, without signal and with it", async () => {
+      online(false)
+      fill()
+      await tapSave(noSignal)
+      const next = uuid()
+      for (const signal of [false, true]) {
+        online(signal)
+        save().click()
+        await later(200)
+        expect(status()).toBe(SAVED)
+      }
+      expect(posts).toHaveLength(1)
+      expect(waiting()).toHaveLength(1)
+      expect(uuid()).toBe(next)
+      expect(save().disabled).toBe(false)
+    })
+
+    it("is sent again as soon as something is filled in", async () => {
+      online(false)
+      fill()
+      await tapSave(noSignal)
+      type("weight", "4") // no species: the angler has to be told
+      await tapSave(noSignal)
+      expect(status()).toBe(NOT_SAVED)
+      pick("Walleye")
+      await tapSave(noSignal)
+      expect(status()).toBe(SAVED)
+      expect(waiting().map(({ fish_id, size }) => [fish_id, size.weight]).sort()).toEqual([["1", "3.5"], ["2", "4"]])
+    })
+
+    it("on the page the browser kept is not swallowed, because the message is gone", async () => {
+      online(false)
+      fill()
+      await tapSave(noSignal)
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+      await tapSave(noSignal)
+      expect(status()).toBe(NOT_SAVED)
+    })
+  })
+
+  describe("something changed while Save was waiting", () => {
+    const tick = (checked) => {
+      field("public").checked = checked
+      field("public").dispatchEvent(new Event("input", { bubbles: true }))
+    }
+
+    it.each([[false, true], [true, false]])("the share box, from %s to %s: what was sent is queued, the change stays in the form", async (before, after) => {
+      fill()
+      field("public").checked = before
+      const sent = uuid()
+      await tapSave(hangs)
+      tick(after)
+      noAnswer()
+      await later(20_000)
+
+      expect(posts[0]["catch[public]"]).toBe(before ? "1" : "0")
+      expect(waiting()).toMatchObject([{ uuid: sent, share: before, fish_id: "1", size: { length: "18", weight: "3.5" } }])
+      expect(status()).toBe(EDITED)
+      expect(field("public").checked).toBe(after)
+      expect([field("fish_id").value, field("weight").value]).toEqual(["1", "3.5"])
+      expect(uuid()).not.toBe(sent)
+      expect($("[name=from], [name^=prefill]")).toBeNull()
+    })
+
+    it("a field, and Save then logs it as another catch", async () => {
+      online(false)
+      fill()
+      await tapSave(hangs)
+      type("weight", "5")
+      await later(20_000)
+      await tapSave(noSignal)
+      expect(waiting().map(({ size }) => size.weight).sort()).toEqual(["3.5", "5"])
+      expect(status()).toBe(SAVED)
+      expect(field("weight").value).toBe("")
+    })
+
+    it("a species typed but not picked yet stays too", async () => {
+      fill()
+      await tapSave(hangs)
+      $("#species").value = "Wal"
+      $("#species").dispatchEvent(new Event("input", { bubbles: true }))
+      noAnswer()
+      await later(20_000)
+      expect([status(), $("#species").value]).toEqual([EDITED, "Wal"])
+      expect(waiting()).toMatchObject([{ fish_id: "1", fish_name: "Bluegill" }])
+    })
+
+    it("a photo picked meanwhile stays and is not promised", async () => {
+      fill()
+      await tapSave(hangs)
+      withPhoto()
+      field("photo").dispatchEvent(new Event("change", { bubbles: true }))
+      noAnswer()
+      await later(20_000)
+      expect(status()).toBe(EDITED)
+      expect(waiting()).toHaveLength(1)
+      expect(field("photo").files).toHaveLength(1)
+    })
+
+    it("notes that were sent keep the whole form, also when they were deleted since", async () => {
+      fill({ notes: "By the dock" })
+      const sent = uuid()
+      await tapSave(hangs)
+      type("notes", "")
+      await later(20_000)
+      expect([status(), uuid(), waiting()]).toEqual([NOT_SAVED, sent, []])
+    })
+
+    it("is only what changed since the last tap", async () => {
+      online(false)
+      fill()
+      type("notes", "By the dock")
+      await tapSave(noSignal)
+      type("notes", "")
+      await tapSave(noSignal)
+      expect(status()).toBe(SAVED)
+      expect(field("fish_id").value).toBe("")
+    })
+  })
+
+  // Turbo's Back shows a copy of the page made from its attributes, which hold
+  // what the server filled in: the prefill, or everything a refused save sent.
+  it("after the clear, a copy of the page has none of the old values either", async () => {
+    fill()
+    for (const name of ["weight", "length", "bait_used", "weather_conditions", "caught_at"]) field(name).setAttribute("value", field(name).value || "old")
+    $("#species").setAttribute("value", "Bluegill")
+    field("public").setAttribute("checked", "")
+    field("weather_conditions").value = ""
+    vi.setSystemTime(new Date("2026-06-01T09:41:59Z"))
+    noAnswer()
+    await tapSave(noSignal)
+
+    // jsdom copies what was typed into native fields; Material's keep only these.
+    for (const old of [...["weight", "length", "bait_used", "weather_conditions"].map(field), $("#species")]) {
+      expect(old.getAttribute("value")).toBe("")
+    }
+    expect(field("caught_at").getAttribute("value")).toBe("2026-06-01T09:41")
+    expect(field("public").hasAttribute("checked")).toBe(false)
+    $("#new_catch").replaceWith($("#new_catch").cloneNode(true))
+    await settle()
+    for (const name of ["fish_id", "weight", "length", "bait_used", "weather_conditions"]) expect(field(name).value).toBe("")
+    expect($("#species").value).toBe("")
+    expect(field("public").checked).toBe(false)
+    expect(field("caught_at").value).toBe("2026-06-01T09:41")
+    field("spot_id").value = "4"
+    field("spot_id").dispatchEvent(new Event("change", { bubbles: true }))
+    expect(field("bait_used").value).toBe("Frog")
   })
 
   describe("does not queue", () => {
