@@ -7,7 +7,9 @@ class User < ApplicationRecord
   include Blocking
   include EmailPreferences
 
-  has_many :user_spots, dependent: :destroy
+  # delete_all: UserSpot has no callbacks or children (destroy_solely_owned_spots
+  # below runs first, prepended, while the memberships still exist).
+  has_many :user_spots, dependent: :delete_all
   has_many :spots, through: :user_spots
   # delete_all, not destroy: trip_users is a keyless join table (id: false),
   # so rows can't be destroyed one-by-one, and there are no callbacks to run.
@@ -15,19 +17,22 @@ class User < ApplicationRecord
   has_many :trips, through: :trip_users
   has_many :chats, dependent: :destroy
   has_many :posts, dependent: :destroy
-  has_many :likes, dependent: :destroy
-  has_many :recasts, dependent: :destroy
+  # delete_all: Like and Recast have no callbacks, attachments or children.
+  has_many :likes, dependent: :delete_all
+  has_many :recasts, dependent: :delete_all
   has_many :reports, dependent: :destroy
   has_many :comments, dependent: :destroy
   has_many :catches, dependent: :destroy
   has_many :spot_reports, dependent: :destroy
-  has_many :device_tokens, dependent: :destroy
+  # delete_all: DeviceToken has no callbacks or children.
+  has_many :device_tokens, dependent: :delete_all
   has_one_attached :avatar
   moderates_photo :avatar
   accepts_image :avatar
 
   # Spots other anglers have shared with me
-  has_many :spot_shares, dependent: :destroy
+  # delete_all: SpotShare has no callbacks or children.
+  has_many :spot_shares, dependent: :delete_all
   has_many :shared_spots, through: :spot_shares, source: :spot
 
   # Drop blanks and anything outside the known vocabulary so an edited form (or
@@ -38,7 +43,7 @@ class User < ApplicationRecord
   # normally just removes the membership — but a spot losing its only owner
   # would linger ownerless on public surfaces (no author to render, nobody to
   # notify on reports). prepend: true runs this before the user_spots
-  # dependent-destroy callback erases the ownership evidence it checks.
+  # dependent cascade erases the ownership evidence it checks.
   before_destroy :destroy_solely_owned_spots, prepend: true
 
   # Minimum age to create an account (COPPA: we exclude under-13s).

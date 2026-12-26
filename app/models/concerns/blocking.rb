@@ -7,10 +7,11 @@ module Blocking
   extend ActiveSupport::Concern
 
   included do
+    # delete_all: Block runs callbacks on create only, and has no children.
     has_many :active_blocks, class_name: 'Block', foreign_key: :blocker_id,
-                             dependent: :destroy, inverse_of: :blocker
+                             dependent: :delete_all, inverse_of: :blocker
     has_many :passive_blocks, class_name: 'Block', foreign_key: :blocked_id,
-                              dependent: :destroy, inverse_of: :blocked
+                              dependent: :delete_all, inverse_of: :blocked
     has_many :blocked_users, through: :active_blocks, source: :blocked
   end
 
