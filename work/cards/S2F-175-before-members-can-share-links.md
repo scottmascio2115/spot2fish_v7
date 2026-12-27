@@ -64,6 +64,12 @@ Fixed choices the developer must follow. Do not invent alternatives.
 **Flag file**
 - Do not edit `docs/feature_flags.yml`. No flag is added, every path in the entry still exists, and an edit to an existing entry is a `gate_integrity` stop.
 
+**Script size budget**
+- Judge (2026-12-27): raise it, keep the text in `share_controller.js`. In `script/bundle_budget.mjs` set only the `application.js` limit, 166,700 to 166,800 (measured 166,783 B, rounded up to the next 100). This adds that one file to the card's file list.
+- Judge: why not the page's HTML. Measured on a scratch copy of 4e7f3492: with the note in a `data-share-note-value`, the script is still 166,722 to 166,730 B in five variants, so it needs the same 166,800 limit. It would save about 55 B in a script browsers cache, and add 92 B before compression (if gzipped, roughly 40 for the first card and 5 for each further one, on synthetic cards) to every own public catch card with a Share button, on every load, up to 20 a page. S2F-202 and S2F-203 moved far more than one sentence. The 166,743 rewrite is not needed either: same limit.
+- Judge: end the comment above that line with: "+100 for S2F-175, which adds 86 B (the Share button says what a link shows); moving that sentence to the page's HTML saved about 55 B, still over the old limit, and would repeat it on every shared card." Give the same reason in the commit.
+- Judge: measure again with the latest `main` merged in. The ceiling is 166,800 for this card; anything over comes back to the judge. Do not touch the other numbers, the measuring code or `e2e/gates/bundle_budget.spec.ts`. No view, text or test changes for this.
+
 ## Out of scope
 - Any stage change of `catch_share_link` (Scott decides), and the other pre-member checks in `work/decisions.md` (Google Analytics outbound clicks, Heroku router log, a real tap in the iOS app).
 - Any other privacy policy wording: Scott approved it word for word.
@@ -108,7 +114,27 @@ For the reviewer:
 - If the sheet refuses to open, the line is cleared until the copy succeeds or fails (the card's copy-path rule).
 - Screenshots: `/mnt/project-files/catch-share-link/share-note-{sheet,copied,copy-failed}-{phone,desktop}.png`. No headless browser has a share sheet, so it is a stand-in there.
 
+## Review
+Verdict: changes (round 1, head 4e7f3492ed5568256e3903639811c2053cc66b1e, base e120b3e6c0df7fba72983c9d6063caef06c1b71b). The script size budget is with the judge and is not a finding here.
+
+1. `config/initializers/sentry.rb:38`: some near misses still send a working token, against criterion 1 ("a near miss that answers 404 but still carries a working token"). Run through the real SDK pipeline with tracing on, `/%63/<token>`, `/%43/<token>`, `/c%252F<token>`, `/c%5C<token>`, `/c;x/<token>`, `/c.<token>`, `/c-<token>`, `/s/<token>` and `/<token>` each answer 404 and send the whole token in `transaction` and `request.url`. The code follows the card's fixed pattern, so the judge has to widen that decision or narrow the criterion; the developer should not choose alone. Low exposure: the address must be altered by hand or by a link wrapper, and only people with Sentry access see it.
+   Done: the filter also removes the token by its own shape, whatever is in front of it. `/[^\/?#\s]*(?:-|%2D){2}\h{64}/i` after the present pattern removed it from the samples I tried (`/%63/`, `/c%252F`, `/c%5C`, `/s/`, plain text) and left ordinary addresses alone; and "matches no route" in `request_reporting_spec.rb` covers `/%63/<token>` and `/c%252F<token>`. Or the criterion says which near misses count.
+2. CI: `CI gate` is red on this head. Besides the budget, `e2e/journeys.spec.ts:706` (trips, phone) timed out after 2 minutes. The diff touches no trip code, and I did not find the cause.
+   Done: `CI gate` green on the final head.
+
+Optional:
+- Exception messages are not filtered: an error whose text holds the address or token is sent with it (shown with an invented `ArgumentError`; I found no code that raises one today). `docs/operations.md:130` says no event carries a shared link, which is too strong until `event.exception` values are filtered too. Worth doing with finding 1.
+- `catch_shares_controller.rb:14`: real screening decodes the photo with the same ImageMagick before calling it safe, so a safe photo that fails here is more likely a timeout or a full disk than a bad file, and nothing reports it any more. The card rules this out on purpose; the judge may want a warning log line. A missing ImageMagick program is not covered by the rescue.
+- `filter_link` raises on a UTF-16 string (`Encoding::CompatibilityError`). I know of no way a request produces one.
+- Screen readers: the line sits in the existing `role="status"`, but the sheet takes focus in the same tick, so it may not be spoken. It can still be read after the sheet closes. Not tested with a screen reader.
+
+Checked: page, photo, HEAD, POST, throttled, unrouted, invalid bytes, `%2F`, template, database and disk errors send no token; the envelope check in the new spec passes; there is no browser-side or iOS Sentry. `strip_query` only gained `scrub`. A 200,000-character path takes about 10 ms. The sentence is true for every catch `CatchShare` opens (no account needed; any spot not publicly listed is "a secret spot"). The line stays after the sheet closes, belongs to its own card, and `connect()` clears it on a Turbo restore. The policy diff is the date only. The four Ruby spec files: 131 examples, 0 failures; with the old Ruby code and view, 6 fail, the ones the card names. Vitest and Playwright were not run here: CI's Vitest is green, and I read the sheet and copy-failed phone screenshots. Tests were committed before the code; the later spec edit in 9cd0d716 is indentation only. No test was removed or loosened; no file outside the card's list.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 ok (nothing new to see; `open_to?` unchanged), 11 ok (journeys run at phone and desktop width), 12 ok
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: approve (gate 1). Criterion 2 rewritten at the orchestrator's request: one tap opens the sheet and shows the line; the extra "Tap Share again" tap and its `localStorage` memory are out. Policy date 2026-12-26 is right: it went live 2026-12-27 03:48Z, 22:48 on the 26th in Ohio, and Scott's approval covered "the new date". No stage change: members still need Scott's separate yes
 - 2026-12-27 developer: PR #480 opened; blocked on the application.js size budget (83 B over)
+- 2026-12-27 judge: raise the `application.js` limit to 166,800 B (from 166,700), text stays in the script: moving it to the HTML still measures at least 166,722 B, needs the same limit, and repeats the sentence on every card with a Share button. Comment wording and ceiling under Design decisions, "Script size budget"
+- 2026-12-27 reviewer: changes (round 1, 4e7f3492): 2 findings: near-miss addresses still send the token to Sentry (needs the judge, the card fixes the pattern); CI gate red

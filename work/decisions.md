@@ -588,3 +588,4 @@ the bottom. Format:
 - 2026-12-27 judge cards S2F-175: approve (score n/a) because one tap opens the sheet and shows what the link reveals, extra first tap removed; evidence: work/cards/S2F-175-before-members-can-share-links.md, share_controller.js, _catch.html.erb at f2fc6adc
 - 2026-12-27 judge cards S2F-176: approve (score n/a) because it removes only the killed note and leaves the S2F-166 fix and tests alone, Scott merges (gate_integrity); evidence: work/cards/S2F-176-remove-share-recheck-note.md, Scott 2026-12-24, code at f2fc6adc
 - 2026-12-27 orchestrator: PR 418 + 421 live as v321, watch healthy 04:20:53Z.
+- 2026-12-27 judge cards S2F-175: application.js limit 166,700 -> 166,800 for the Share line (86 B); moving the text to the HTML would save only 55 B and repeat it on every shared card.

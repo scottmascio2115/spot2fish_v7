@@ -1,7 +1,7 @@
 ---
 id: S2F-176
 title: Remove the killed share re-check note
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-173
 branch: card/S2F-176-remove-share-recheck-note
 depends_on: []
@@ -98,7 +98,45 @@ For the reviewer:
 - `_form.html.erb`, `catches_controller.rb`, `catch.rb`, `db/` and criterion 2's tests are not in the diff.
 - `docs/feature_flags.yml` loses only the `share_recheck_note` entry (`gate_integrity`: Scott merges).
 
+## Review
+Verdict: approve
+
+Round 1, 2026-12-27. Read `git diff f2fc6adc 991a3920` in full (29 files). `CI gate` is green on 991a3920.
+
+No blocking findings. What was checked:
+- Unticking fix (S2F-166): `_form.html.erb`, `catches_controller.rb`, `catch.rb` and criterion 2's tests are not in the diff. `spec/requests/catches_spec.rb` only gains one example.
+- Leftovers: the card's search, widened to the whole repo except `work/`, finds only what the notes allow. `dismissible`, `m3-next-step` and `Catch.shared_publicly` still have other users.
+- Ignored column: nullable, no default, so inserts without it are fine. Nothing in `app/`, `lib/` or `script/` reads it, and no code serialises a whole user. Raw SQL that inserts users does not name it. `Admin::DashboardController#top_users` selects `users.*`, which only carries the value along unused. Account deletion does not touch it. There is no user export.
+- Previous release: `db/` is unchanged, so it still finds the column. "Old release on the new schema" and "Deployed schema migrates to this commit" are green.
+- Sweeps: the three routing sweeps and `e2e/route_coverage.yml` lose only `shared_catches` entries.
+- Deleted tests: all test the note, its list, its button or its dismissal. The shared behaviour they touched has its own tests: the share page and photo closing (`catch_shares_spec.rb:229`, `catch_share_photos_spec.rb:308`), the trophy moving on or going (`trophy_awarder_spec.rb:45`, `:55`), hiding from others ("who sees a catch after a save").
+- Tests first: ff75bbe7 holds only the two new examples, before the removal in 991a3920.
+- Run here: user, catches, migration, `verify_data`, routing and flag registry specs, 1477 examples, 0 failures; `bin/app-map --check` OK. Playwright was not run here; it is green in CI.
+
+`gate_integrity` stands: Scott merges.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 ok, 7 n/a, 8 n/a, 9 ok, 10 ok, 11 n/a, 12 ok
+
+## QA
+2026-12-27, head 991a3920, no commits added. Everything ran with `FEATURE_SHARE_RECHECK_NOTE` unset and again with `on`; results were the same. (The local app runs in the test environment, where an unset flag counts as on, so "unset" here is not production's "off"; no code reads the flag any more.)
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. Feed and logbook without the note; old addresses 404 | pass | Named journey and "the old shared catches addresses are gone" green. Walk, phone and desktop, as an angler the note was for (old account, public catch dated 2026-11-15, column empty): no note on `/feed` (All, Catches, Spots, Posts) or `/catches`, no sideways scroll, no JS error or 5xx. GET `/shared_catches` is the same 404 page as any unknown address (owner, follower; 404 signed out and in the iOS app variant too). PATCH (owner and follower) and DELETE note: 404, catch still public |
+| 2. Unticking share makes a catch private | pass | Named journey and request examples green, unedited. Walk: logged and shared, follower saw it; unticked, `public` false in the database, gone for the follower from the feed, Trophy Case, Discover, profile and its own page |
+| 3. Column ignored, still in the database | pass | `user_spec`, migration and `verify_data` specs green. Walk: page views left the column empty; a stored value survived a new sign-in and a profile save. An account with a stored value deleted from Account settings: user and catch rows gone, sign-in refused |
+| 4. Nothing names the removed code | pass | `flag_registry_spec` and `bin/app-map --check` green; the notes' search finds only the files they allow |
+
+Also run: the five named spec files (240 examples, 0 failures, each mode); `catches_spec` and `user_spec` under SPEC_CLOCK utc-midnight, month-end, year-end, leap-day (196 each, 0 failures); `bin/e2e` (12 passed, each mode); `bin/verify --fast` (4185 examples, 0 failures, 64 pending; Vitest 385 passed). `bin/spec-for` was only listed: `verify --fast` runs its non-browser specs. `CI gate`, `Tests accompany code` and `RSpec` are green on this head; no mutation subject is in the diff. Merges into main e120b3e6 without conflicts.
+
+Not checked: that my walk shows the note on the old code (the developer's red run covers the addresses).
+Screenshots: `/tmp/qa176/unset`, `/tmp/qa176/on` (temporary). The walk script was temporary and is not in the branch.
+
+Verdict: pass
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: approve (gate 1). Read against f2fc6adc: every file to delete belongs to the note or its list, and the unticking fix and its tests stay as they are. Search widened to catch `share-recheck`. `gate_integrity` stands: Scott merges
 - 2026-12-27 developer: PR 479 opened, head 991a3920, CI gate green
+- 2026-12-27 reviewer: approve, 0 findings (head 991a3920)
+- 2026-12-27 qa: pass, all 4 criteria, head 991a3920, flag unset and on, phone and desktop; no commits
