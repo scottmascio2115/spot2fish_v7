@@ -431,6 +431,29 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
                                  'extra' => { 'count' => 3, 'ids' => [1, 2] })
       expect_no_token
     end
+
+    # A client chooses its request id, so it can send a token as one.
+    it 'sends no shared catch token in a request header', :aggregate_failures do
+      token
+      allow(CatchShare).to receive(:find!).and_raise(ArgumentError, 'boom')
+      sent_headers = headers.merge('HTTP_X_REQUEST_ID' => token, 'HTTP_X_PAGE' => "/c/#{token}/photo")
+      expect { get '/c/guess', headers: sent_headers }.to raise_error(ArgumentError)
+
+      [sentry_error_events.sole, sentry_transactions.sole].each do |event|
+        expect(sent(event)['request']['headers'])
+          .to include('X-Request-Id' => '[Filtered]', 'X-Page' => '/c/[Filtered]', 'User-Agent' => 'SpecBrowser/1.0')
+      end
+      expect_no_token
+    end
+
+    it 'still sends an event whose request has no headers' do
+      event = Sentry::ErrorEvent.new(configuration: Sentry.configuration)
+      event.rack_env = Rack::MockRequest.env_for('/spots')
+      event.request.headers = nil
+
+      expect(Sentry.configuration.before_send.call(event, {})).to be(event)
+      expect(event.request.headers).to be_nil
+    end
   end
 
   describe 'errors Rails turns into a response' do
