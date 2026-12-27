@@ -1016,6 +1016,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-177: The app log can carry a working shared-catch link
 - Kind: health
 - Source: privacy-auditor (S2F-175, PR 480, 2026-12-27), seen under the test logger; the production formatter read, not run
-- Status: new
+- Status: carded
 - Evidence: a GET to an altered share address (`/c/<token>/more`, `/<token>`) answers 404 and Rails logs `RoutingError (No route matches ...)` with the whole token. `lib/structured_log.rb` filters request paths (line 132) but not plain messages (line 59). Only people with log access see it. Heroku's router log also records full paths.
 - Proposal: run the same token filter over log messages, and over `Sentry.capture_message`, tags and extra. Check whether a log drain keeps the router log. Do it before `catch_share_link` goes past admins.
+
+## I-178: Job arguments may reach the log for mail jobs
+- Kind: health
+- Source: refiner (S2F-177, 2026-12-27), partly by reading
+- Status: new
+- Evidence: `docs/operations.md` says job arguments are never logged, but that setting is only on `ApplicationJob`. A test job outside it did log its arguments; queued mail runs in a Rails job class, so it probably does too (not run). Code comments say those arguments are record references, not email addresses.
+- Proposal: check what a queued mail logs in production mode, then turn argument logging off for every job class or correct the document.

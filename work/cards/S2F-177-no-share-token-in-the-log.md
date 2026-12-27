@@ -1,0 +1,103 @@
+---
+id: S2F-177
+title: "The app's JSON log and Sentry messages carry no working shared-catch link"
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-177             # feature I-021
+branch: card/S2F-177-no-share-token-in-the-log
+depends_on: [S2F-175]   # its Sentry patterns move to the shared file
+touches_schema: false
+ios: false
+flag: catch_share_link  # existing flag, at admins; the filter itself is always on, and this card moves no stage
+hard_stop: []
+overlaps: [S2F-176]     # docs/app_map.yml, different block
+fixes_release: null
+release_attempt: 0
+sentry_issues: []
+skills: [spot-privacy, test]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+risk: null
+pr: null
+---
+
+## Why
+Whoever holds a shared catch's token can open that catch. S2F-175 keeps it out of Sentry; the app's JSON log still gets it (I-177). Only people with log access see it, but it should be closed before members can share.
+
+This does not make `heroku logs` clean: Heroku's router log still has the token of every visit, whatever this card does. Puma's own error lines and `LOG_FORMAT=plain` can also still carry one (Out of scope).
+
+Checked 2026-12-27 on PR 480's head, in a production-mode boot with a signed token:
+
+| Written by | Token in the log today |
+|---|---|
+| JSON request lines (`path`) | no, at right and altered addresses |
+| JSON `RoutingError` lines (`/c/<token>/more`, `/<token>`, `/%63/<token>`, `/c%252F<token>`) | yes |
+| JSON: exception messages, hash entries, arguments of a job outside `ApplicationJob`, `request_id` when the client sends the token as `X-Request-Id`, the Sentry SDK's own lines | yes |
+| `LOG_FORMAT=plain`: all of these, and "Started GET" even for a right address | yes |
+| Puma's error output, tested with a bare Puma: a malformed request, or an error that escapes the app | yes, in the path and the error message |
+
+## Acceptance criteria
+"Token" below means as `CatchShare.token_for` writes it, its two dashes plain or as `%2D`.
+
+1. In the JSON log, no line contains the token, for the page, the photo, and the altered addresses in the table. The 404 line still names the error class, and every line is still valid JSON.
+   Verify: integration: `spec/requests/structured_log_spec.rb` "keeps a shared catch token out, at right and altered addresses" (new, fails before)
+2. Any other JSON line is clean too: a message, an exception with its backtrace, job arguments and job errors, nested hash and array values, `request_id`. The error class and backtrace stay readable, and a line with neither a token nor a `/c/` address is unchanged.
+   Verify: unit: `spec/lib/structured_log_spec.rb` "keeps a shared catch token out of every field" (new, fails before), "leaves a line without a token alone" (new, guard)
+3. `Sentry.capture_message` text, tags and extra (nested values too) are sent without the token. Everything S2F-175 filters still is, with the same `[Filtered]`.
+   Verify: integration: `spec/sentry/request_reporting_spec.rb` "sends no shared catch token in a message, tag or extra" (new, fails before) · unit: `spec/initializers/sentry_spec.rb`, existing examples unchanged
+4. The filter never raises. Invalid UTF-8 is cleaned and filtered; text it can't process (UTF-16) becomes the mark, never the original.
+   Verify: unit: `spec/lib/share_link_filter_spec.rb` "never raises and never returns text it could not check" (new)
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+- **One definition:** new `lib/share_link_filter.rb`, module `ShareLinkFilter`, plain Ruby with no Rails needed. It holds S2F-175's two patterns, moved unchanged from `config/initializers/sentry.rb` with their comments, and two methods: `text(string, mark)`, and `deep(value, mark)` for strings inside hashes and arrays (other values returned as they are). Load it with `require_relative` where the app isn't booted yet, as `structured_log.rb` is. One line of its comment names `CatchShare.token_for` as the source of the token's shape.
+- **Sentry:** `filter_link` becomes a call to it with `[Filtered]`; the log uses `[FILTERED]`. Add `message`, `tags` and `extra` to `scrub_event`, skipping what an event doesn't have.
+- **JSON log:** filter in `StructuredLog::Formatter#call`, on the merged entry (context included) just before `JSON.generate`. Never on the generated line: the patterns would eat its quotes and braces. A hash value that is neither string, hash, array, number, boolean, nil, symbol nor time is converted with `to_s` first, which is what `JSON.generate` writes today; not with `StructuredLog.text`, which uses `inspect`. The 10,000-character cut stays as it is, on plain messages only, and runs before the filter.
+- **Cost:** two `gsub`s per string, nothing else: no query, no signature check, no `CatchShare` call. A prototype took about 2 µs for a short line, 40 µs for a 10,000-character backtrace, and under 1 ms for the worst 10,000 characters tried. No timing test; the reviewer measures again.
+- Accepted: after `/c/` everything up to the next space, `?` or `#` goes, and elsewhere the whole word around the token goes, so a line can lose `/photo`, a quote or a bracket. `route` still tells page from photo.
+- Accepted limit, as the judge ruled for S2F-175: outside `/c/`, a token with its dashes double-encoded or its signature percent-encoded is not caught.
+- **Router log:** add a short paragraph to "Logs" in `docs/operations.md`. Heroku's router writes full paths before the app sees the request, so the app can't filter them. The repository does not record whether a log drain exists. Someone with Heroku access checks before `catch_share_link` goes past admins:
+  1. `heroku drains -a <app>`: is any drain listed? Its address can hold a password, so never paste the output.
+  2. `heroku addons -a <app>`: is any logging add-on listed?
+  3. If either is: who can read it, and how long does it keep lines?
+  4. Who has access to the Heroku app, and so to `heroku logs`?
+
+  The paragraph also says: the answers go to Scott with the question whether members get `catch_share_link`; this card being released does not answer them. Agents do not run these commands.
+- **Plain format warning:** at the `LOG_FORMAT=plain` line in `docs/operations.md`, add one sentence: plain lines can carry share tokens and client addresses, so use it only as long as needed.
+
+## Judge rulings
+Gate 1, round 1, 2026-12-27: **revise**. The idea is right and the JSON and Sentry parts are ready. The card is too big for what it closes. Fix these; no other change is needed.
+
+1. **Leave Puma out.** Drop criterion 4, the Puma design line, `config/puma.rb` and `puma_config_spec.rb`. It would patch a private part of a gem, to be rechecked at every Puma upgrade, for lines that a normal share visit never causes. Heroku's router writes the full path of every ordinary visit to the same `heroku logs`, so the same people see more tokens there. Say so under Out of scope: "Puma's own error lines (a malformed request, an error that escapes the app) can still carry a token."
+2. **Leave `LOG_FORMAT=plain` out.** Drop criterion 2, the plain-log design line, `production.rb` and `production_environment_spec.rb`. It is a rollback lever, not how production is meant to run, and it already gives up the JSON log's other protections (client addresses, for one). Instead `docs/operations.md`, at the `LOG_FORMAT=plain` line, says that plain lines can carry share tokens and client addresses, so use it only as long as needed.
+3. **Say what is left.** The title and Why must not promise a clean log. Title: "The app's JSON log and Sentry messages carry no working shared-catch link". Add to Why: the router log still has the token of every visit, whatever this card does.
+4. **The router check is the bigger half.** Keep the paragraph and its four questions. Add that the answers go to Scott with the question whether members get `catch_share_link`; this card being released does not answer them. Agents do not run those commands.
+5. **Values that are not strings:** convert them with `to_s`, not `StructuredLog.text`. `text` uses `inspect`, so a URI logged today as `http://x/c/1` would become `#<URI::HTTP http://x/c/1>`, against criterion 3's "unchanged". `JSON.generate` writes `to_s` today (checked with this app's gems). Apply the 10,000-character cut to these and to strings inside a hash only if the refiner names it in criterion 3; today only plain messages are cut.
+
+Settled, keep as written:
+- **One filter in `lib/share_link_filter.rb` is the right home.** The log formatter loads before the app and Sentry's initializer needs the same patterns, so `CatchShare` can't hold them; two copies would drift. Add one line to the file's comment naming `CatchShare.token_for` as the source of the token's shape. Passing the mark in is fine: both marks are pinned by existing specs.
+- **Filtering every JSON line is safe for debugging.** It runs per value, so other fields (`status`, `route`, `request_id`, error class) are untouched. What can be lost is the text joined to a `/c/` address without a space: the closing quote of a `RoutingError`, the rest of compact JSON inside a message, or a file name and line number in a backtrace under a folder named `c`. I found no such Ruby file in the app or the installed gems. The mark shows that something was removed. Do not limit the filter to `RoutingError`: exception messages carry the same address.
+- `Sentry.capture_message` text, tags and extra stay in: a few lines in the same hook, though nothing puts an address there today.
+- No hard stop, and no flag for the filter: nothing a visitor sees changes.
+
+After the fixes: four criteria (now 1, 3, 5, 6) and these files: `lib/share_link_filter.rb`, `lib/structured_log.rb`, `config/initializers/sentry.rb`, `docs/operations.md`, `docs/app_map.yml`, and five specs (`structured_log_spec.rb` in `spec/requests` and `spec/lib`, `request_reporting_spec.rb`, `sentry_spec.rb` unchanged, `share_link_filter_spec.rb`).
+
+Round 2, 2026-12-27: **approve**. All five fixes are in. Criterion numbers in the round 1 text above are the old ones. Build only after S2F-175 is merged, from the patterns as merged.
+
+## Out of scope
+- Running that Heroku check or changing anything on Heroku; any stage change of `catch_share_link`.
+- Lines already written.
+- Puma's own error lines (a malformed request, an error that escapes the app) can still carry a token.
+- `LOG_FORMAT=plain`: its lines can still carry tokens, client addresses and signed file ids. It is a rollback lever; only the warning sentence is added.
+- What Ruby or Rails write straight to stderr outside the logger (a crashed thread, Rails' "Error during failsafe response").
+
+## Notes for the developer
+- Files, and no others: `lib/share_link_filter.rb` (new), `lib/structured_log.rb`, `config/initializers/sentry.rb`, `docs/operations.md`, `docs/app_map.yml` (the new file and spec under `catch_share`, and its notes), and the spec files named above (`spec/initializers/sentry_spec.rb` stays unchanged).
+- Compare with the token's two halves as well as the whole, as `expect_no_token` does, and never print a real one.
+- No browser test: nothing a visitor sees changes.
+- Invariants: spot privacy (a token opens a catch page); a log line never raises into the code that wrote it; no parameters in request lines.
+
+## Log
+- 2026-12-27 refiner: created
+- 2026-12-27 judge: revise (gate 1, round 1). Leave out the Puma patch and the plain log format, say that the router log still has every visit's token, use `to_s` for values that are not strings. Shared filter in `lib/` and filtering every JSON line are approved as written. See Judge rulings
+- 2026-12-27 refiner: made the judge's five fixes: Puma and `LOG_FORMAT=plain` out and stated as limits, new title, four criteria, router answers go to Scott, `to_s` for values that are not strings
+- 2026-12-27 judge: approve (gate 1, round 2). All five fixes hold; build after S2F-175 is merged
