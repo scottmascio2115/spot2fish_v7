@@ -308,6 +308,13 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # S2F-176: dropping the column is a later card.
+  it 'ignores share_recheck_done_at, which is still in the table' do
+    expect(described_class.connection.columns(:users).map(&:name)).to include('share_recheck_done_at')
+    expect(described_class.column_names).not_to include('share_recheck_done_at')
+    expect(create(:user).reload).not_to respond_to(:share_recheck_done_at)
+  end
+
   describe '#age' do
     it 'returns nil when birthdate is blank' do
       expect(build(:user, birthdate: nil).age).to be_nil
