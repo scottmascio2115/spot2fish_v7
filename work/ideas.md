@@ -1026,3 +1026,10 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Status: new
 - Evidence: `docs/operations.md` says job arguments are never logged, but that setting is only on `ApplicationJob`. A test job outside it did log its arguments; queued mail runs in a Rails job class, so it probably does too (not run). Code comments say those arguments are record references, not email addresses.
 - Proposal: check what a queued mail logs in production mode, then turn argument logging off for every job class or correct the document.
+
+## I-179: Two specs fail when an unreachable-Redis spec makes the run's first request
+- Kind: health
+- Source: developer (S2F-177, 2026-12-27), reproduced on `7d32420a` (1 of 6 seeds) and with seed 10573 on S2F-177
+- Status: new
+- Evidence: `spec/redis/readiness_spec.rb` stubs `Rails.cache` with an unreachable Redis. If that is the first request of the run, Rack::Attack keeps that store, and later examples see an extra `Redis::CannotConnectError` in Sentry: `spec/sentry/error_context_spec.rb:84` and `spec/requests/skipper_answer_failures_spec.rb:101`. It can turn any branch's CI red by chance.
+- Proposal: set `Rack::Attack.cache.store` before the suite starts (or in that spec, and restore it after), with an example that runs the bad order. Effort S.

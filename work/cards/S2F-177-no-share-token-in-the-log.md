@@ -1,7 +1,7 @@
 ---
 id: S2F-177
 title: "The app's JSON log and Sentry messages carry no working shared-catch link"
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-177             # feature I-021
 branch: card/S2F-177-no-share-token-in-the-log
 depends_on: [S2F-175]   # its Sentry patterns move to the shared file
@@ -96,8 +96,47 @@ Round 2, 2026-12-27: **approve**. All five fixes are in. Criterion numbers in th
 - No browser test: nothing a visitor sees changes.
 - Invariants: spot privacy (a token opens a catch page); a log line never raises into the code that wrote it; no parameters in request lines.
 
+## Dev
+Branch pushed, head 5fca1adc8d009e35a4b170fb0f0ffbde4db851bd, on top of PR 480's head (7d32420a). No PR yet, as told: the orchestrator opens it once PR 480 is merged. CI starts only on a PR, so `CI gate` has not run.
+
+Quick checks, 2026-12-27:
+- `bin/verify --fast`: **red**, 3664 examples, 2 failures, 64 pending (seed 10573, the same two on two reruns of that order): `spec/sentry/error_context_spec.rb:84` and `spec/requests/skipper_answer_failures_spec.rb:101`. Both pass when their two files run alone. Neither comes from this card, see "Flake" below. App map and rubocop pass. It stopped before Vitest; no JavaScript changed.
+- `bin/lint`, `bin/test-hygiene`, `bin/tests-accompany-code` (base 7d32420a) pass. Changed Ruby lines 27 of 27, branch arms 8 of 8 (`bin/changed-lines-coverage`, base 7d32420a).
+- The changed specs with all of `spec/sentry` and `spec/initializers/sentry_spec.rb`: 164 examples, 0 failures, also under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day.
+- `spec/initializers/sentry_spec.rb` is untouched; `request_reporting_spec.rb` only gained one example. No file of `config/mutation.yml` is touched.
+- Not run: `bin/verify` in full, `CI gate`, `bin/e2e` (nothing in a browser changes), and a by-hand production-mode boot like the one in the Why table.
+
+Flake (on main's side, not fixed here): `spec/redis/readiness_spec.rb` stubs `Rails.cache` with a store on a closed port. If that is the first request of the run, Rack::Attack builds its cache from the stub and keeps it, so a later example that counts Sentry events sees one more, a `Redis::CannotConnectError`. On 7d32420a without this branch: seed 4 of six files fails `error_context_spec.rb:84`, and `readiness_spec.rb` alone leaves a RedisCacheStore in `Rack::Attack.cache.store`. It can turn CI red on any branch, depending on the seed. It needs an idea of its own.
+
+Red first (commit 2d2a701d, specs only):
+- `bin/rspec spec/requests/structured_log_spec.rb`, "keeps a shared catch token out, at right and altered addresses": 4 failures, the first `expected ["/c/[FILTERED]", "/c/[FILTERED]", "/c/[FILTERED]/photo"] to all eq "/c/[FILTERED]"`; the token halves were in the log
+- `bin/rspec spec/lib/structured_log_spec.rb`:
+  - "keeps a shared catch token out of every field": `expected: "#<KeyError: no http://www.example.com/c/[FILTERED]"`, got the token
+  - "keeps it out of a request id the client chose": `to include {"request_id" => "[FILTERED]"}`, got the token
+  - "keeps it out of the arguments and the error of a job outside ApplicationJob": `expected ["Enqueued GemJob ...`, with the token in the arguments and the error
+  - "still writes the line when a value contains itself": got `unloggable entry: JSON::NestingError`
+  - "leaves a line without a token alone": passed before, as a guard should
+- `bin/rspec spec/sentry/request_reporting_spec.rb`, "sends no shared catch token in a message, tag or extra": 3 failures, the token in message, tag and extra
+- `bin/rspec spec/lib/share_link_filter_spec.rb`: `NameError: uninitialized constant ShareLinkFilter`. With a stand-in that returned its input, 6 of 7 failed on the token; the seventh is the "leaves text with neither alone" guard. After the red commit I corrected two examples in this file: one expected a trailing quote and comma to go with a bare token (the pattern stops at the 64 hex digits), and the block example was simplified with the code.
+
+Cost (test environment, this machine): 1.8 µs for a short text, 31 µs for a 10,000-character backtrace, 0.71 ms for the worst 10,000 characters tried (dashes, `%2D`, `/a--` repeated). A whole request line with its 15 fields: about 19 µs, on top of 1.6 µs for `JSON.generate`.
+
+Files: `lib/share_link_filter.rb` (new), `lib/structured_log.rb`, `config/initializers/sentry.rb`, `docs/operations.md`, `docs/app_map.yml`, `spec/lib/share_link_filter_spec.rb` (new), `spec/lib/structured_log_spec.rb`, `spec/requests/structured_log_spec.rb`, `spec/sentry/request_reporting_spec.rb`.
+
+For the reviewer, what I interpreted:
+1. `deep` takes an optional block for values that are not a string, hash or array. The log uses it for the `to_s` step, so there is one walk. Without a block it returns them as they are, as the card says.
+2. `deep` stops at 100 levels, JSON's own limit, and returns the mark. Without that, a hash that contains itself would overflow the stack, which `rescue StandardError` does not catch, and raise into the code that logged. Such a line now keeps its other fields; before, the whole line was "unloggable entry".
+3. The log filters field by field, so one bad field does not cost the line.
+
+Still open, by the card's design:
+- Hash keys and symbols are not filtered, in the log or in Sentry.
+- An object in Sentry's tags or extra (a `URI`, say) is not a string, so it is sent as its text, unfiltered. Nothing in the app does this today that I know of. The log does handle it.
+- The filter does not cover Sentry's request headers. A client that sends the token as `X-Request-Id` has it filtered from the tag, not from that header.
+- Rails drops `%` from a client's `X-Request-Id`, so a token sent there with `%2D%2D` is logged with `2D2D`, which the pattern does not know.
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: revise (gate 1, round 1). Leave out the Puma patch and the plain log format, say that the router log still has every visit's token, use `to_s` for values that are not strings. Shared filter in `lib/` and filtering every JSON line are approved as written. See Judge rulings
 - 2026-12-27 refiner: made the judge's five fixes: Puma and `LOG_FORMAT=plain` out and stated as limits, new title, four criteria, router answers go to Scott, `to_s` for values that are not strings
 - 2026-12-27 judge: approve (gate 1, round 2). All five fixes hold; build after S2F-175 is merged
+- 2026-12-27 developer: built on PR 480's head, branch pushed (5fca1adc), no PR yet. `bin/verify --fast` red on two specs with an order dependence that is also on 7d32420a (`spec/redis/readiness_spec.rb` leaves a dead cache in Rack::Attack); everything else green, `CI gate` not run
