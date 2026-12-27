@@ -97,6 +97,24 @@ Round 2, 2026-12-27: **approve**. All five fixes are in. Criterion numbers in th
 - Invariants: spot privacy (a token opens a catch page); a log line never raises into the code that wrote it; no parameters in request lines.
 
 ## Dev
+### Round 2, 2026-12-27: the review's optional points
+Head 145f5a73db0d2984a0a75062327d7009ed50aafd, pushed. Still no PR, so `CI gate` has not run. Everything below "Round 1" was written at 5fca1adc.
+
+1. Request headers: `scrub_event` now sends them through the shared filter, next to where the Referer is deleted. Headers that are nil, or not a hash, are left alone.
+2. Docs: `docs/operations.md` and the `catch_share` notes in `docs/app_map.yml` now name what is filtered and what is not (hash keys, symbols, other objects in Sentry's tags and extra, Puma's own error lines, `LOG_FORMAT=plain` with signed file ids, Heroku's router line).
+3. Hash keys and symbols are still not filtered; the docs say so. The 10,000-character cut is unchanged.
+
+Red first (commit 79b5f44f, spec only): `bin/rspec spec/sentry/request_reporting_spec.rb -e 'request header'`, "sends no shared catch token in a request header": 4 failures, `expected {...} to include {"X-Request-Id" => "[Filtered]", "X-Page" => "/c/[Filtered]"}`, for the error and for the trace, plus the token's halves in what was sent. "still sends an event whose request has no headers" passed before too: it is a guard.
+
+Checks:
+- `bin/verify --fast`: green, 3666 examples, 0 failures, 64 pending, seed 25646; Vitest 73 of 73. The two I-179 failures did not appear with this seed.
+- `bin/lint`, `bin/app-map --check` and `bin/tests-accompany-code` (base 7d32420a) pass. Lint first failed because this worktree had no `node_modules`; it passes after `yarn install --frozen-lockfile`.
+- The changed specs with all of `spec/sentry` and `sentry_spec.rb`: 166 examples, 0 failures, also under the four SPEC_CLOCK values.
+- Not run: `bin/changed-lines-coverage`, `CI gate`.
+
+Files: `config/initializers/sentry.rb`, `docs/operations.md`, `docs/app_map.yml`, `spec/sentry/request_reporting_spec.rb`.
+
+### Round 1
 Branch pushed, head 5fca1adc8d009e35a4b170fb0f0ffbde4db851bd, on top of PR 480's head (7d32420a). No PR yet, as told: the orchestrator opens it once PR 480 is merged. CI starts only on a PR, so `CI gate` has not run.
 
 Quick checks, 2026-12-27:
@@ -131,8 +149,28 @@ For the reviewer, what I interpreted:
 Still open, by the card's design:
 - Hash keys and symbols are not filtered, in the log or in Sentry.
 - An object in Sentry's tags or extra (a `URI`, say) is not a string, so it is sent as its text, unfiltered. Nothing in the app does this today that I know of. The log does handle it.
-- The filter does not cover Sentry's request headers. A client that sends the token as `X-Request-Id` has it filtered from the tag, not from that header.
-- Rails drops `%` from a client's `X-Request-Id`, so a token sent there with `%2D%2D` is logged with `2D2D`, which the pattern does not know.
+- Sentry's request headers: closed in round 2.
+- Rails drops `%` from a client's `X-Request-Id`, so a token sent there with `%2D%2D` is logged with `2D2D`, which the pattern does not know. The same goes for Sentry's tag and header.
+
+## Review
+Verdict: approve (round 1, head 5fca1adc8d009e35a4b170fb0f0ffbde4db851bd, reviewed range 7d32420a..5fca1adc). This covers the code only: there is no pull request yet, so no `CI gate`. Before release it needs a green `CI gate` on the PR's head, and the diff-identity check once S2F-175 is merged and this branch has caught up.
+
+No blocking findings.
+
+- Production-mode boot (real Puma, JSON log, tracing on, a local stand-in for Sentry, one shared catch without a photo): 283 JSON lines, all parse. No token for the page, its photo address, `%2D`, `.html`, `//c//`, `/more`, `/<token>`, `/%63/`, `/c%252F`, `/s/`, `/c%5C`, invalid bytes, a query, a bad query, POST, `/cable/c/`, a client `X-Request-Id`, a Referer, or 19 throttled requests. What did carry it are limits the card names: double-encoded dashes, `X-Request-Id` with `%2D%2D` (Rails leaves `2D2D`), and Puma's own two error lines.
+- Unchanged lines: I compared old and new output for 45 kinds of value (numbers, times, sets, structs, URIs, other encodings, 99 to 101 levels of nesting, 200,000 characters). Identical, except: invalid UTF-8 inside a hash is now cleaned (before, the whole line was lost); UTF-16 inside a hash becomes the mark, as criterion 4 says; an object with its own `to_json`, or whose `to_s` returns no string, is written differently. I know of nothing in the app that logs one of those two.
+- Nothing raises out of the formatter. A bare `BasicObject` as the message raises in the logger before the formatter is reached; not this card's code.
+- Cost, slower than the developer's figures on a shared machine but the same order: 3 µs short, 47 µs for a 10,000-character backtrace, 0.71 ms worst case.
+- Sentry: the patterns are S2F-175's, unchanged, and `sentry_spec.rb` is untouched and passes. One difference: text the filter can't process now becomes the mark instead of raising, which is safer.
+- Tests: 250 examples in the changed specs, all of `spec/sentry` and the shared-catch request specs, 0 failures. With the old Sentry and log code, 6 fail, the ones for criteria 1 to 3. Specs were committed first; the later edits to `share_link_filter_spec.rb` are the ones Dev explains. No test removed or loosened; no file outside the card's list.
+- The red `bin/verify --fast` is not this card's (I-179). `readiness_spec.rb` run first, then `error_context_spec.rb` or `skipper_answer_failures_spec.rb`, fails the same way on 7d32420a and on this head. In the second file it was line 90 here, line 101 in the developer's run. I did not rerun `bin/verify --fast`.
+
+Optional:
+- `docs/operations.md:130` says the token is filtered from Sentry "wherever it stands", but request headers are not covered: the boot sent a token given as `X-Request-Id` to Sentry in that header. Only a client that puts it there itself causes this. Filter the headers, or name the exception.
+- `docs/operations.md`, "Logs": Puma's own error lines can carry a token too. The card says so, the runbook doesn't. One sentence in "The router log has every share link" would do.
+- Hash keys and symbols are not filtered (Dev says so). I found nothing that puts an address there.
+
+Review-only principles: 1 ok, 2 n/a, 3 ok (one `rubocop:disable Rails/ApplicationJob` in a spec, reason true), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 n/a, 12 ok
 
 ## Log
 - 2026-12-27 refiner: created
@@ -140,3 +178,5 @@ Still open, by the card's design:
 - 2026-12-27 refiner: made the judge's five fixes: Puma and `LOG_FORMAT=plain` out and stated as limits, new title, four criteria, router answers go to Scott, `to_s` for values that are not strings
 - 2026-12-27 judge: approve (gate 1, round 2). All five fixes hold; build after S2F-175 is merged
 - 2026-12-27 developer: built on PR 480's head, branch pushed (5fca1adc), no PR yet. `bin/verify --fast` red on two specs with an order dependence that is also on 7d32420a (`spec/redis/readiness_spec.rb` leaves a dead cache in Rack::Attack); everything else green, `CI gate` not run
+- 2026-12-27 reviewer: approve (round 1, 5fca1adc), code only: no findings; still needs a green `CI gate` on the PR head and the diff-identity check after S2F-175 merges
+- 2026-12-27 developer: round 2, the review's optional points (145f5a73): Sentry request headers filtered, docs name what is not. `bin/verify --fast` green (seed 25646), no PR yet, `CI gate` not run

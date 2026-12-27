@@ -591,3 +591,4 @@ the bottom. Format:
 - 2026-12-27 judge cards S2F-175: application.js limit 166,700 -> 166,800 for the Share line (86 B); moving the text to the HTML would save only 55 B and repeat it on every shared card.
 - 2026-12-27 orchestrator: PR 479 (991a3920, hard stop) and PR 480 (7d32420a, auto_merge/medium) have every check green; they merge together without conflicts. Scott asked to press both, one release, one watch.
 - 2026-12-27 judge cards S2F-177: approve (gate 1 round 2) with one shared token filter for the JSON log and Sentry; Puma patch and LOG_FORMAT=plain left out as stated limits. Built on top of PR 480, PR opened once 480 is merged. Scott to answer four Heroku log questions before members get sharing.
+- 2026-12-27 orchestrator: S2F-177 at 145f5a73: review approve and privacy pass at 5fca1adc, round 2 adds the Sentry header filter and exact docs (delta review, QA, risk and CI gate still due on the PR). PR opens once 480 is merged.
