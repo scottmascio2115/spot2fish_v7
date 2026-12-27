@@ -412,6 +412,48 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     ensure
       Rack::Attack.cache.store = original
     end
+
+    # S2F-177: text the app sends itself, not only what a request carries.
+    it 'sends no shared catch token in a message, tag or extra', :aggregate_failures do
+      address = "http://www.example.com/c/#{token}/photo"
+      Sentry.capture_message("cannot open #{address} nor /s/#{token}",
+                             tags: { page: address, queue: 'default' },
+                             extra: { count: 3, to: { 'urls' => [address, "/#{token.sub('--', '%2D%2D')}"] } })
+      Sentry.capture_message('3 photos wait', tags: { queue: 'default' }, extra: { count: 3, ids: [1, 2] })
+
+      with_token, without = sentry_error_events.map { |event| sent(event) }
+      expect(with_token).to include(
+        'message' => 'cannot open http://www.example.com/c/[Filtered] nor /s/[Filtered]',
+        'tags' => { 'page' => 'http://www.example.com/c/[Filtered]', 'queue' => 'default' },
+        'extra' => { 'count' => 3, 'to' => { 'urls' => %w[http://www.example.com/c/[Filtered] /[Filtered]] } }
+      )
+      expect(without).to include('message' => '3 photos wait', 'tags' => { 'queue' => 'default' },
+                                 'extra' => { 'count' => 3, 'ids' => [1, 2] })
+      expect_no_token
+    end
+
+    # A client chooses its request id, so it can send a token as one.
+    it 'sends no shared catch token in a request header', :aggregate_failures do
+      token
+      allow(CatchShare).to receive(:find!).and_raise(ArgumentError, 'boom')
+      sent_headers = headers.merge('HTTP_X_REQUEST_ID' => token, 'HTTP_X_PAGE' => "/c/#{token}/photo")
+      expect { get '/c/guess', headers: sent_headers }.to raise_error(ArgumentError)
+
+      [sentry_error_events.sole, sentry_transactions.sole].each do |event|
+        expect(sent(event)['request']['headers'])
+          .to include('X-Request-Id' => '[Filtered]', 'X-Page' => '/c/[Filtered]', 'User-Agent' => 'SpecBrowser/1.0')
+      end
+      expect_no_token
+    end
+
+    it 'still sends an event whose request has no headers' do
+      event = Sentry::ErrorEvent.new(configuration: Sentry.configuration)
+      event.rack_env = Rack::MockRequest.env_for('/spots')
+      event.request.headers = nil
+
+      expect(Sentry.configuration.before_send.call(event, {})).to be(event)
+      expect(event.request.headers).to be_nil
+    end
   end
 
   describe 'errors Rails turns into a response' do

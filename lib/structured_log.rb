@@ -9,6 +9,7 @@ require 'active_support/log_subscriber'
 require 'active_support/parameter_filter'
 require 'rails/rack/logger'
 require_relative 'app_revision'
+require_relative 'share_link_filter'
 
 # Production logs as one JSON object per line, so an agent (or a log drain) can
 # filter them instead of reading prose:
@@ -30,6 +31,8 @@ require_relative 'app_revision'
 #     parameters that config.filter_parameters filters, and long opaque
 #     segments, are replaced with [FILTERED];
 #   * the client's address;
+#   * a shared catch token: ShareLinkFilter takes it out of every line, whoever
+#     wrote it, plain text and exception messages included;
 #   * who the member is, beyond `user`: a keyed hash of their id, stable so one
 #     member's requests can be followed, meaningless outside this app.
 #
@@ -48,6 +51,8 @@ module StructuredLog
   HEX_RUN = /\h{32,}/
   USER_REF_LENGTH = 12
   MAX_MESSAGE = 10_000
+  # Values with no text to check for a share token.
+  AS_IS = [Numeric, Symbol, Time, Date, TrueClass, FalseClass, NilClass].freeze
 
   # Turns each log call into one JSON line.
   class Formatter < ::Logger::Formatter
@@ -58,7 +63,7 @@ module StructuredLog
       else
         entry[:message] = StructuredLog.text(message)
       end
-      "#{JSON.generate(entry)}\n"
+      "#{JSON.generate(StructuredLog.without_share_links(entry))}\n"
     rescue StandardError => e
       # A log line must never raise into the code that wrote it.
       %({"level":"ERROR","message":"unloggable entry: #{e.class}"}\n)
@@ -148,6 +153,17 @@ module StructuredLog
       string = message.is_a?(String) ? message : message.inspect
       string = string.dup.force_encoding(Encoding::UTF_8).scrub('?')
       string.length > MAX_MESSAGE ? "#{string[0, MAX_MESSAGE]}..." : string
+    end
+
+    # The entry with every shared catch token replaced. Filtered here and not in
+    # the finished line, where the patterns would take quotes and braces too. An
+    # object is checked as the text JSON.generate writes for it.
+    def without_share_links(entry)
+      entry.transform_values do |field|
+        ShareLinkFilter.deep(field, FILTERED) do |value|
+          AS_IS.any? { |type| value.is_a?(type) } ? value : ShareLinkFilter.text(value.to_s, FILTERED)
+        end
+      end
     end
 
     # Swaps Rails' prose request lines for the JSON one. Called once at boot.

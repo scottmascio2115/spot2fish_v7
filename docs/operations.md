@@ -127,10 +127,15 @@ search writes the angler's position into its SQL.
 
 No event carries the page the visitor came from: the hooks remove the
 `Referer` header, and a redirect breadcrumb has its status but not its target
-(which can be that page). We do not store that address (S2F-168). Nor does one
-carry a working shared catch link: what follows `/c/` in an address, and the
-link's token wherever it stands (its dashes plain or as `%2D`), are sent as
-`[Filtered]`, exception messages included (S2F-175).
+(which can be that page). We do not store that address (S2F-168).
+
+A shared catch link is filtered too: what follows `/c/` in an address, and the
+link's token by its own shape (its dashes plain or as `%2D`), are sent as
+`[Filtered]`. That covers the request URL and headers, the transaction name,
+messages, exception messages, breadcrumbs, spans, and the string values of tags
+and extra, nested ones included (S2F-175, S2F-177). It does not cover hash keys,
+symbols or other objects (a `URI`, say) in tags and extra, so don't put an
+address there.
 
 To go from an alert to the log lines of the request that raised it: take the
 event's `request_id` tag and filter the logs for it.
@@ -147,6 +152,14 @@ Production logs are one JSON object per line (`lib/structured_log.rb`):
   `duration_ms > 1000`, one `request_id`, one `route`.
 - No parameters, no query string, no client address. Secret path segments
   (signed file ids, tokens) are `[FILTERED]`.
+- A shared catch link is filtered from the text of every JSON line's values,
+  request line or not: what follows `/c/` in an address, and the link's token by
+  its own shape (its dashes plain or as `%2D`), are `[FILTERED]`
+  (`lib/share_link_filter.rb`, shared with Sentry). Hash keys and symbols are not
+  filtered. The text joined to the token goes too, such as `/photo` or a closing
+  quote.
+- Puma's own error lines are not JSON and not filtered: a malformed request, or
+  an error that escapes the app, can still put a token in one.
 - `user` is a keyed hash of the member's id: the same member always has the
   same value, and it cannot be turned back into an id without the app secret.
 - A request the sign-in check turned away is logged as `401`, as Rails does,
@@ -156,8 +169,27 @@ Production logs are one JSON object per line (`lib/structured_log.rb`):
 - Other lines are `{"message": "..."}` with the same fields. Prefixes worth
   knowing: `[readiness]`, `[operations]`, `[skipper-report]`, `[jobs]`.
 - `LOG_FORMAT=plain` (config var, no deploy) goes back to Rails' plain lines.
+  Plain lines can carry share tokens, signed file ids and client addresses, so
+  use it only as long as needed.
 - Never set `RAILS_LOG_LEVEL=debug` in production: debug logging prints the SQL
   of every query, values included.
+
+### The router log has every share link
+
+Heroku itself writes the router line, with the full path of each request, so the
+app can't filter it: `heroku logs` has the token of every visit to a shared
+catch. This repository does not record whether a log drain exists. Before
+`catch_share_link` goes past admins, someone with Heroku access checks:
+
+1. `heroku drains -a <app>`: is any drain listed? Its address can hold a
+   password, so never paste the output.
+2. `heroku addons -a <app>`: is any logging add-on listed?
+3. If either is: who can read it, and how long does it keep lines?
+4. Who has access to the Heroku app, and so to `heroku logs`?
+
+The answers go to Scott with the question whether members get
+`catch_share_link`. S2F-177 being released does not answer them. Agents do not run
+these commands.
 
 ## Photo moderation backlog
 
