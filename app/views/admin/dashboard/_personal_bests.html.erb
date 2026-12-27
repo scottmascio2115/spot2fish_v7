@@ -1,0 +1,46 @@
+<%# Personal bests (S2F-153). Counts only: no angler names, spots, species,
+    baits, sizes or coordinates (operations rule). Admin only and shown
+    whatever the personal_bests flag stage: the weekly table is the before and
+    after view of the flag. %>
+<% stats = metrics.personal_bests_stats %>
+<section class="admin-section" id="personal-bests">
+  <h2 class="admin-section__title">Personal bests</h2>
+  <p class="admin-chart__hint">New catches in the last 7 days (bite mode left out of the share) and how many were saved with a length or weight. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Form catches', number_with_delimiter(stats[:form_catches])],
+         ['With a length or weight', number_with_delimiter(stats[:with_size])],
+         ['Share with a size', "#{stats[:with_size_pct]}%"],
+         ['Catches per angler who logged', stats[:catches_per_active_angler]]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+  <%# Same gutter as the bite reports chart after its metric grid. %>
+  <div class="admin-chart" style="margin-top: 1.25rem;">
+    <h3 class="admin-chart__title">By week</h3>
+    <p class="admin-chart__hint">Last <%= AdminMetrics::WINBACK_WEEKS %> weeks: compare the weeks before and after personal_bests changed stage.</p>
+    <%# Scrolls sideways on a phone, so it takes keyboard focus (axe scrollable-region-focusable). %>
+    <div class="m3-table-wrap" tabindex="0" role="region" aria-label="Personal bests by week">
+      <table class="m3-table">
+        <thead>
+          <tr><th>Week of</th><th>Form catches</th><th>With a size</th><th>Share</th><th>Catches per angler who logged</th></tr>
+        </thead>
+        <tbody>
+          <% metrics.personal_bests_per_week.sort_by { |week, _| week }.reverse_each do |week, row| %>
+            <tr>
+              <td><%= week.to_fs(:long) %></td>
+              <td><%= number_with_delimiter(row[:form_catches]) %></td>
+              <td><%= number_with_delimiter(row[:with_size]) %></td>
+              <td><%= row[:with_size_pct] %>%</td>
+              <td><%= row[:catches_per_active_angler] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

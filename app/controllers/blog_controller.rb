@@ -10,6 +10,8 @@
 # title from BlogPageView::PUBLIC_THRESHOLD views, so the cached page can lag
 # the true count by up to the cache time.
 class BlogController < BasePublicController
+  include CountsPageViews
+
   # The beacon (navigator.sendBeacon) can't carry a CSRF token, and the page it
   # comes from is publicly cached, so any token in it would be someone else's.
   # The action only adds a deduplicated count, rate-limited in rack_attack.rb.
@@ -17,31 +19,39 @@ class BlogController < BasePublicController
 
   def index
     cache_public 1.hour
-    @posts = BlogPost.published
+    load_filter
+    published = BlogPost.published
     @view_totals = BlogPageView.totals
+    @tag_counts = published.flat_map(&:tags).tally
+    @paths = BlogPath.published(published)
+    @posts = BlogPost.sorted(BlogPost.filtered(published, tag: @tag, query: @query), @sort, @view_totals)
   end
 
   def show
     @post = BlogPost.find_published!(params[:slug])
+    @paths = BlogPath.published.select { |path| path.include?(@post) }
     @view_total = BlogPageView.where(page: @post.slug).count
     cache_public 1.hour
   end
 
-  # POST /blog/views (the index) and /blog/:slug/views (a post). Always 204, so
-  # the answer says nothing about whether the view counted.
+  # GET /blog/paths/:slug, a learning path.
+  def path
+    @path = BlogPath.find_published!(params[:slug])
+    cache_public 1.hour
+  end
+
+  # POST /blog/views (the index) and /blog/:slug/views (a post).
   def view
-    page = params[:slug] ? BlogPost.find_published!(params[:slug]).slug : BlogPageView::INDEX
-    BlogPageView.record(page:, ip: request.remote_ip, user_agent: request.user_agent) if countable_view?
-    head :no_content
+    count_page_view(params[:slug] ? BlogPost.find_published!(params[:slug]).slug : BlogPageView::INDEX)
   end
 
   private
 
-  # Not bots, not admins (Scott reading his own posts), and not a browser
-  # asking not to be tracked (the privacy policy honours Do Not Track and
-  # Global Privacy Control).
-  def countable_view?
-    !current_user&.admin? && !BlogPageView.bot?(request.user_agent) &&
-      request.headers['DNT'] != '1' && request.headers['Sec-GPC'] != '1'
+  # What the reader asked /blog for. Anything unknown or malformed is ignored.
+  def load_filter
+    sort, tag, query = params.values_at(:sort, :tag, :q)
+    @sort = BlogPost::SORTS.include?(sort) ? sort : BlogPost::DEFAULT_SORT
+    @tag = tag if BlogPost::TAGS.key?(tag)
+    @query = query.strip.first(100).presence if query.is_a?(String)
   end
 end

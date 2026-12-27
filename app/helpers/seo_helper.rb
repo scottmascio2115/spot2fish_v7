@@ -3,7 +3,7 @@
 # SEO head helpers: page titles, canonical URLs, Open Graph/Twitter defaults, and
 # JSON-LD structured data. Rendered from app/views/layouts/_meta.html.erb so the
 # public marketing pages and the authenticated app share one consistent <head>.
-module SeoHelper # rubocop:disable Metrics/ModuleLength
+module SeoHelper # rubocop:disable Metrics/ModuleLength -- one small helper per head tag and JSON-LD shape; size only, no split idea filed yet
   BRAND = 'Spot2Fish'
   DEFAULT_TITLE = 'Spot2Fish — A.I. Fishing Guide & Secret Spot Saver'
   DEFAULT_DESCRIPTION =
@@ -42,7 +42,7 @@ module SeoHelper # rubocop:disable Metrics/ModuleLength
 
     # to_json escapes <, > and & (ActiveSupport's escape_html_entities_in_json),
     # so the payload cannot close the script tag.
-    content_tag(:script, raw(data.to_json), type: 'application/ld+json') # rubocop:disable Rails/OutputSafety
+    content_tag(:script, raw(data.to_json), type: 'application/ld+json') # rubocop:disable Rails/OutputSafety -- to_json escapes <, > and & (escape_html_entities_in_json), so the payload cannot close the tag
   end
 
   # Analytics config, credentials-first with an ENV fallback (works whether the

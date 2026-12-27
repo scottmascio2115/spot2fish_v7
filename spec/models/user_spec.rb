@@ -65,6 +65,25 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe 'signup_source' do
+    it 'accepts nil or a known signup source and refuses others' do
+      expect(build(:user, signup_source: nil)).to be_valid
+      expect(described_class::SIGNUP_SOURCES).to eq(%w[catch_share])
+      described_class::SIGNUP_SOURCES.each { |word| expect(build(:user, signup_source: word)).to be_valid }
+
+      ['', 'direct', 'unknown', 'Catch_Share', ' catch_share', "catch_share\n"].each do |word|
+        user = build(:user, signup_source: word)
+        expect(user).not_to be_valid, "#{word.inspect} was accepted"
+        expect(user.errors).to include(:signup_source)
+      end
+    end
+
+    it 'fits every known word in the column' do
+      limit = described_class.columns_hash.fetch('signup_source').limit
+      expect(described_class::SIGNUP_SOURCES.map(&:length)).to all(be <= limit)
+    end
+  end
+
   describe '#name' do
     it 'returns the display_name when present' do
       user = create(:user, display_name: 'Reel Big Fish')
@@ -157,6 +176,62 @@ RSpec.describe User, type: :model do
     end
   end
 
+  # S2F-182: account deletion bulk-deletes the rows that have nothing to run on
+  # destroy. delete_all skips callbacks, attachments' purge and the children's
+  # own cascades, so each target model must have none of them; adding one later
+  # fails here instead of silently leaving rows or files behind.
+  describe 'delete_all cascades' do
+    let(:bulk_deleted) do
+      [User, Chat].flat_map do |owner|
+        owner.reflect_on_all_associations.select { |assoc| assoc.options[:dependent] == :delete_all }
+      end
+    end
+
+    def runs_something_on_destroy(model)
+      {
+        destroy_callbacks: model._destroy_callbacks.map(&:filter),
+        commit_callbacks: model._commit_callbacks.map(&:filter),
+        attachments: model.reflect_on_all_attachments.map(&:name),
+        reportable: model.include?(Reportable),
+        dependents: model.reflect_on_all_associations.select { |assoc| assoc.options[:dependent] }.map(&:name)
+      }
+    end
+
+    it 'cascades with delete_all only to models with nothing to run on destroy' do
+      expect(bulk_deleted.map { |assoc| [assoc.active_record.name, assoc.name.to_s] }).to contain_exactly(
+        %w[Chat messages],
+        %w[User user_spots], %w[User trip_users], %w[User likes], %w[User recasts],
+        %w[User device_tokens], %w[User spot_shares],
+        %w[User active_follows], %w[User passive_follows],
+        %w[User active_blocks], %w[User passive_blocks]
+      )
+
+      nothing = { destroy_callbacks: [], commit_callbacks: [], attachments: [], reportable: false, dependents: [] }
+      bulk_deleted.map(&:klass).uniq.each do |model|
+        expect([model.name, runs_something_on_destroy(model)]).to eq([model.name, nothing])
+      end
+    end
+  end
+
+  # S2F-182 QA: delete_all also skips what Rails does in destroy_row rather
+  # than in a callback: decrementing a counter cache and touching the parent.
+  # A target that gains either would leave a stale count or timestamp behind.
+  describe 'delete_all cascade targets' do
+    it 'carry no counter caches and touch no parent' do
+      targets = [User, Chat].flat_map do |owner|
+        owner.reflect_on_all_associations.select { |assoc| assoc.options[:dependent] == :delete_all }.map(&:klass)
+      end.uniq
+      expect(targets).not_to be_empty
+
+      offending = targets.flat_map do |model|
+        model.reflect_on_all_associations(:belongs_to)
+             .select { |assoc| assoc.options[:counter_cache] || assoc.options[:touch] }
+             .map { |assoc| "#{model.name}##{assoc.name}" }
+      end
+      expect(offending).to be_empty
+    end
+  end
+
   context 'terms of service' do
     subject(:user) { build(:user, agreed_to_terms: false) }
 
@@ -231,6 +306,13 @@ RSpec.describe User, type: :model do
       reports.first.dismissed!
       expect(user).not_to be_posting_suspended
     end
+  end
+
+  # S2F-176: dropping the column is a later card.
+  it 'ignores share_recheck_done_at, which is still in the table' do
+    expect(described_class.connection.columns(:users).map(&:name)).to include('share_recheck_done_at')
+    expect(described_class.column_names).not_to include('share_recheck_done_at')
+    expect(create(:user).reload).not_to respond_to(:share_recheck_done_at)
   end
 
   describe '#age' do

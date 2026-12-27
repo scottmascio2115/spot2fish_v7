@@ -125,7 +125,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-24 reviewer: batch B (PR 440) `Diff identity: same` on `c6ecf496` (main `1ff45dca`), approve kept; `CI gate` still running when read (08:20Z)
 - 2026-12-24 qa: pass (round 5) in batch B (PR 440, head `c6ecf496` on main `1ff45dca`), flag on, admins and off; deleting a shared catch with the question on, blocks, and the photo during and after a location scrub all as they should be
 - 2026-12-24 risk-scorer: batch B final (PR 440, head `c6ecf496`, main `1ff45dca`): hard_stop/high (`gate_integrity`, the appended flag entry only), changed lines 153/153, 0 gaps, `CI gate` success; for Scott to merge
-- 2026-12-24 release-watcher: **not released**. `CI gate` on `main` (`dd84b2cd`) failed at about 15:40Z only because iOS UI got no macOS runner (two attempts). Production stays on v300 (`1b987bb3`). Fix idea I-152; needs Scott to re-run iOS UI, then `CI gate`
+- 2026-12-24 release-watcher: **not released**. `CI gate` on `main` (`dd84b2cd`) failed at about 15:40Z only because iOS UI got no macOS runner (two attempts). Production stays on v300 (`1b987bb3`). Fix idea I-256; needs Scott to re-run iOS UI, then `CI gate`
 - 2026-12-24 release-watcher: **released** as v302 (21:51:59Z, `a2e98804`, with PRs 455 and 446); post-deploy gate success (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51673443433), Sentry watch healthy to 22:23:36Z (weak evidence: no error event since 12-17). Flag `catch_share_link` left off
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
@@ -254,7 +254,7 @@ History: round 1 on `baa0a02e` (base `aee1f63f`), changes for one reason, a red 
 - Hard stop `gate_integrity` (`docs/feature_flags.yml`) is not cleared by this review.
 
 ## Privacy
-Re-checked 2026-12-24 at PR 440 head c6ecf496 on main 1ff45dca: **pass**, 0 new findings; the 2 earlier LOW ones stand (Google Analytics outbound clicks, Sentry token = I-133). Recorded by the orchestrator.
+Re-checked 2026-12-24 at PR 440 head c6ecf496 on main 1ff45dca: **pass**, 0 new findings; the 2 earlier LOW ones stand (Google Analytics outbound clicks, Sentry token = I-253). Recorded by the orchestrator.
 
 Verdict: pass (privacy-auditor, 2026-12-22, f5ff5f3b...073741f5). HIGH 0 / MEDIUM 0 / LOW 2, both latent until a page hands out a link (S2F-162).
 1. LOW `app/jobs/unfurl_link_job.rb`: a share link pasted into a post would be unfurled and its title and description (name, size, date, city) kept after the catch turns private. Do not unfurl this app's own `/c/` URLs. Before or in S2F-162.
@@ -367,7 +367,7 @@ Before pressing merge (Scott):
 - `CI gate` on `main`: failure, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51611577506. The one failed job is `XCUITest (app + dev server)` (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51611577587), "not acquired by Runner of type hosted", attempt 2. iOS UI had passed on the PR head `c6ecf496`; every other workflow on `dd84b2cd` passed.
 - Post-deploy gate, Sentry watch and live checks: not run (nothing new is live). Flag `catch_share_link` not touched (off). No migration.
 - Undone: nothing. `main` holds code production does not run: release freeze.
-- Fix idea: I-152 (release attempt 1). Status: needs_scott.
+- Fix idea: I-256 (release attempt 1). Status: needs_scott.
 - **Released**, superseding "never deployed", the freeze and needs_scott above.
   - Heroku: v302, commit `a2e98804c0bee2e1d055304b4944cdc014bd84ba`, created **2026-12-24T21:51:59Z**. It contains `dd84b2cd` (PR 440), PR 455 and PR 446 (S2F-201). Rollback target: v301, commit `1b987bb3cc8cda39734710af5d2a2e19151c9dcf`. No file under `db/` changed: no migration.
   - `dd84b2cd` itself could not deploy: the 17:20Z scheduled smoke run left a red check on it (I-174), after the iOS runner failure.

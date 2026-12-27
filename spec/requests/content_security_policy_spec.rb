@@ -30,6 +30,15 @@ RSpec.describe 'Content Security Policy', type: :request do
       expect(enforcing).to match(%r{frame-src [^;]*https://www\.youtube-nocookie\.com})
     end
 
+    it 'allows frames only from the hosts the pages embed' do
+      frame_sources = enforcing[/frame-src ([^;]*)/, 1].split
+
+      expect(frame_sources).to contain_exactly(
+        "'self'", 'https://www.youtube-nocookie.com', 'https://player.vimeo.com',
+        'https://*.google.com', 'https://challenges.cloudflare.com'
+      )
+    end
+
     it 'refuses plugins, a foreign <base>, forms posting elsewhere and framing by other sites' do
       expect(enforcing).to include("object-src 'none'", "base-uri 'self'", "form-action 'self'",
                                    "frame-ancestors 'self'")

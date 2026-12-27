@@ -88,9 +88,21 @@ class Trophy < ApplicationRecord
     end
   end
 
-  # True only when the winning catch's spot is publicly visible. Views gate the
-  # spot name/coords on this; otherwise they render the redacted placeholder.
+  # True only when the winning catch's spot is publicly visible and has no
+  # pending report (a reported spot is hidden everywhere else until reviewed).
+  # Views gate the spot name/coords on this; otherwise they render the
+  # redacted placeholder. List surfaces preload `catch: { spot: :reports }` so
+  # the review check reads memory instead of querying once per card.
   def public_spot?
-    spot&.public_spot? || false
+    return false unless spot&.public_spot?
+
+    !spot_under_review?
+  end
+
+  private
+
+  def spot_under_review?
+    reports = spot.reports
+    reports.loaded? ? reports.any?(&:pending?) : spot.under_review?
   end
 end

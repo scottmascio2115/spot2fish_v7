@@ -1,0 +1,20 @@
+<%# Light and moon (S2F-221). Counts only: no angler names, emails, spots,
+    positions or links (operations rule). Admin only and shown whatever the
+    spot_light_times flag stage: the counts are zero while it is off. %>
+<% stats = metrics.light_times_stats %>
+<section class="admin-section" id="light-times">
+  <h2 class="admin-section__title">Light and moon</h2>
+  <p class="admin-chart__hint">Anglers shown the card on their own spot page in the last 7 days (latest recorded showing per spot), and how many logged a catch at that spot the next day. Showings from today and yesterday can still turn into a yes. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Anglers shown the card', number_with_delimiter(stats[:shown_anglers])],
+         ['Logged a catch there the next day', number_with_delimiter(stats[:next_day_anglers])],
+         ['Shown anglers who logged', "#{stats[:next_day_pct]}%"]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

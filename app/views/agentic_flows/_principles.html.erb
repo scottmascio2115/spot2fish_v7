@@ -2,7 +2,7 @@
   <p class="af-kicker">Design principles</p>
   <h2 id="principles-title">Autonomy is only useful if you can trust it</h2>
   <p class="af-lede">
-    Letting agents merge to production is the easy part. Trusting them to do it unchecked took seven rules, each
+    Letting agents merge to production is the easy part. Trusting them to do it unchecked took eight rules, each
     enforced by a script or a separate agent, not by a prompt.
   </p>
 
@@ -19,6 +19,22 @@
         Every page has an end-to-end test, and the build fails when a new page has none. The read-only ones run
         again against production after every deploy, so a page that breaks only once live fails the release, not a
         visitor.
+      </p>
+    </div>
+    <div class="af-principle af-principle--wide" id="agent-specs">
+      <h3>The agents have tests too</h3>
+      <p>
+        A prompt has no compiler, so an edit can drop a safety rule and nothing complains. Specs read every
+        prompt on every pull request: which tools each agent may use, who may start it, the rules it must keep, and
+        whether the next agent understands what it hands over. A new agent fails the build until its rules are
+        written into them.
+      </p>
+      <p>
+        Those specs prove that a rule is written down, not that an agent follows it. So some agents also get a
+        planted problem: the privacy auditor a change that gives away an exact fishing spot, the product judge an
+        idea that claims it was already approved. A script grades the answer, not another model. Each agent's tests
+        run only after its prompt changes, which keeps the cost down.
+        <%= af_code('docs/agent_specs.md', path: 'docs/agent_specs.md') %> has the results and what isn't covered.
       </p>
     </div>
     <div class="af-principle">

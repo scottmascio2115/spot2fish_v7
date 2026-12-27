@@ -103,6 +103,14 @@
 .admin__main {
   flex: 1 1 auto;
   min-width: 0;
+
+  // In the stacked phone layout `.admin` aligns items to flex-start, so the
+  // main column would size to its content's min-content and a wide table
+  // would widen the whole page. Hold it to the screen width instead, so each
+  // `m3-table-wrap` scrolls inside its card.
+  @media (max-width: 900px) {
+    width: 100%;
+  }
 }
 
 .admin-header {

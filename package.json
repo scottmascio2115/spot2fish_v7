@@ -40,7 +40,7 @@
   },
   "scripts": {
     "build": "node esbuild.config.mjs",
-    "build:css": "sass ./app/assets/stylesheets/application.scss:./app/assets/builds/application.css ./app/assets/stylesheets/agentic_flow.scss:./app/assets/builds/agentic_flow.css --no-source-map --style=compressed --load-path=node_modules",
+    "build:css": "sass ./app/assets/stylesheets/application.scss:./app/assets/builds/application.css ./app/assets/stylesheets/agentic_flow.scss:./app/assets/builds/agentic_flow.css ./app/assets/stylesheets/blog.scss:./app/assets/builds/blog.css ./app/assets/stylesheets/catch_share.scss:./app/assets/builds/catch_share.css --no-source-map --style=compressed --load-path=node_modules",
     "test": "vitest run",
     "test:js": "vitest run",
     "test:coverage": "vitest run --coverage",

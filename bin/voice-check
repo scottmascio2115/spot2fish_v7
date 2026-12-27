@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Does a blog or LinkedIn post sound like the ones Scott approved?
+# (work/announcements/voice.md). Plain Ruby, no Rails boot.
+require_relative '../script/agent_loop/voice'
+exit AgentLoop::Voice.cli(ARGV.dup)

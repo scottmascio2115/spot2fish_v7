@@ -22,7 +22,7 @@ module DbIntegrity
   #
   # Table and column names are interpolated into SQL. They are constants
   # written in the migrations, never user input.
-  module SafeConstraints # rubocop:disable Metrics/ModuleLength
+  module SafeConstraints # rubocop:disable Metrics/ModuleLength -- the migration-safety helpers share their private steps; size only, no split idea filed yet
     BATCH_SIZE = 5_000
     # A concurrent unique build fails if a duplicate is inserted between the
     # dedupe and the end of the build; clean up and try again this many times.
@@ -70,7 +70,7 @@ module DbIntegrity
     # earlier failed concurrent build) is dropped and rebuilt, because
     # `IF NOT EXISTS` would otherwise skip it and leave nothing enforcing
     # uniqueness.
-    def build_unique_index(table, columns, name:) # rubocop:disable Metrics/MethodLength
+    def build_unique_index(table, columns, name:) # rubocop:disable Metrics/MethodLength -- the retry must wrap the invalid-index drop, the cleanup block and the build together
       attempts = 0
       begin
         attempts += 1

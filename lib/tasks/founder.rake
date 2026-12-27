@@ -12,7 +12,7 @@ namespace :founder do
     'scott@spot2fish.com'
   end
 
-  def founder_posts # rubocop:disable Metrics/MethodLength
+  def founder_posts # rubocop:disable Metrics/MethodLength -- a literal list of the founder's video posts, no logic
     [
       { title: "MONSTER REDFISH ON TOPWATER + Shattering TWO PB's in Under an Hour!",
         url: 'https://www.youtube.com/watch?v=M06Xyf1oTp0' },

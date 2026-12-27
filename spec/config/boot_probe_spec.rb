@@ -80,6 +80,14 @@ RSpec.describe BootProbe do
       expect(described_class.read(rails_env: 'production', script: '{}')).to eq('value' => 'real')
     end
 
+    it 'read_with_output returns the result and the full output; read returns the result only' do
+      output = "[boot] SOME_VAR is not a valid whole number; using 3\nPROBE_JSON:{\"ok\":true}\n"
+      allow(Open3).to receive(:capture2e).and_return([output, status(true)])
+
+      expect(described_class.read_with_output(rails_env: 'test', script: '{}')).to eq([{ 'ok' => true }, output])
+      expect(described_class.read(rails_env: 'test', script: '{}')).to eq('ok' => true)
+    end
+
     it 'raises Failed with the exit status and the full output when the boot fails' do
       allow(Open3).to receive(:capture2e).and_return(["PROBE_JSON:{}\nRuntimeError: boom\n", status(false)])
 

@@ -39,7 +39,19 @@ RSpec.describe EmbeddableLink do
     it 'recognizes a vimeo link' do
       link = described_class.new('https://vimeo.com/123456789')
       expect(link.provider).to eq('vimeo')
-      expect(link.embed_url).to eq('https://player.vimeo.com/video/123456789')
+      expect(link.embed_url).to eq('https://player.vimeo.com/video/123456789?dnt=1')
+    end
+
+    it 'asks for no tracking on a vimeo player link too, whatever its own query says' do
+      link = described_class.new('https://player.vimeo.com/video/123456789?dnt=0&autoplay=1')
+      expect(link.provider).to eq('vimeo')
+      expect(link.embed_url).to eq('https://player.vimeo.com/video/123456789?dnt=1')
+    end
+
+    it 'ignores a vimeo path it cannot extract an id from' do
+      link = described_class.new('https://vimeo.com/categories/sports')
+      expect(link.provider).to eq('vimeo')
+      expect(link.embed_url).to be_nil
     end
 
     it 'treats other http links as web with no embed' do

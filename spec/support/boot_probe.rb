@@ -39,7 +39,13 @@ module BootProbe
 
   module_function
 
-  def read(rails_env:, script:, env: {}, unset: [], test_database_url: false)
+  def read(...)
+    read_with_output(...).first
+  end
+
+  # As read, but returns [result, everything the child printed], so a spec can
+  # also check a warning the boot wrote to stderr.
+  def read_with_output(rails_env:, script:, env: {}, unset: [], test_database_url: false)
     output, status = Open3.capture2e(
       child_env(rails_env:, env:, unset:, test_database_url:),
       RbConfig.ruby, 'bin/rails', 'runner', wrap(script),
@@ -50,7 +56,7 @@ module BootProbe
     line = output.lines.reverse.find { |candidate| candidate.start_with?(PREFIX) }
     raise Failed, "#{rails_env} boot printed no #{PREFIX} line:\n#{output}" if line.nil?
 
-    JSON.parse(line.delete_prefix(PREFIX))
+    [JSON.parse(line.delete_prefix(PREFIX)), output]
   end
 
   def child_env(rails_env:, env:, unset:, test_database_url:)

@@ -91,7 +91,7 @@ RSpec.describe 'Bite mode', type: :request do
         expect(page.at_css('#bite_tally').text).to include('No fish yet this session')
         expect(page.css("input[name=since][value='#{start.to_i}']")).not_to be_empty
         expect(page.css('.m3-bite-mode__species button[data-turbo-submits-with]')).not_to be_empty
-        expect(response.body).not_to include('Undo last')
+        expect(page.at_css('#bite_tally button.m3-bite-mode__undo').to_h).to include('disabled')
         expect(page.css('.m3-bite-mode__last-action')).to be_empty
       end
 
@@ -414,6 +414,20 @@ RSpec.describe 'Bite mode', type: :request do
         expect { post bite_catches_path, params: bite_params(bass), headers: turbo }.to change(Catch, :count).by(1)
       end
 
+      it 'ignores a client_uuid the page sends: the double-tap rule still holds and nothing is named' do
+        uuids = %w[0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11 5d3c1f9a-2b7e-4e0b-8a44-c1d2e3f4a5b6]
+
+        expect do
+          uuids.each do |uuid|
+            post bite_catches_path, params: bite_params(bass).merge(client_uuid: uuid, angler_id: user.id),
+                                    headers: turbo
+          end
+        end.to change(user.catches, :count).by(1)
+
+        expect(response.media_type).to eq('text/vnd.turbo-stream.html')
+        expect(user.catches.sole).to have_attributes(client_uuid: nil, sent_late: false, caught_at: start)
+      end
+
       it 'counts the session from 24 hours ago when since is missing' do
         create(:catch, user: user, spot: spot, fish: gill, created_at: start - 23.hours)
         create(:catch, user: user, spot: spot, fish: gill, created_at: start - 25.hours)
@@ -496,6 +510,51 @@ RSpec.describe 'Bite mode', type: :request do
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to(bite_catches_path(spot_id: spot.id, since: start.to_i))
         expect(flash[:notice]).to be_nil
+      end
+    end
+
+    # S2F-205: a fish the angler undid stays undone when the phone sends it
+    # again. Every rule is in catch_client_uuid_spec.rb.
+    describe 'a catch named by the phone (JSON) and undone' do
+      let(:named) { { client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11', angler_id: user.id } }
+
+      def send_catch
+        post bite_catches_path, params: bite_params(bass).merge(named, caught_at: start.iso8601), as: :json
+      end
+
+      def send_undo
+        delete bite_last_catches_path, params: named.merge(spot_id: spot.id, since: start.to_i), as: :json
+      end
+
+      def tally = Nokogiri::HTML5.fragment(response.parsed_body['tally_html'])
+
+      def tally_line = tally.at_css('.m3-bite-mode__last-action')&.text
+
+      def expect_answer(result, last_action: nil)
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include('client_uuid' => named[:client_uuid], 'result' => result)
+        expect(tally_line).to eq(last_action)
+      end
+
+      it 'an undo that arrives before its create stops the late create' do
+        send_undo
+        expect_answer('removed')
+
+        expect { send_catch }.not_to change(Catch, :count).from(0)
+        expect_answer('already_saved')
+        expect(tally.text).to include('No fish yet this session')
+      end
+
+      it 'a resend after the undo logs nothing and has no Logged line' do
+        send_catch
+        expect_answer('saved', last_action: 'Logged Largemouth Bass.')
+        expect(user.catches.sole.client_uuid).to eq(named[:client_uuid])
+        send_undo
+        expect_answer('removed', last_action: 'Removed the last catch.')
+
+        expect { send_catch }.not_to change(Catch, :count).from(0)
+        expect_answer('already_saved')
+        expect(tally.text).to include('No fish yet this session')
       end
     end
   end
@@ -615,6 +674,25 @@ RSpec.describe 'Bite mode', type: :request do
         delete bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i }, headers: turbo
       end.not_to change(Catch, :count)
       expect(response).to have_http_status(:not_found)
+    end
+
+    it 'a client_uuid does not open bite mode to a page when bite_mode is off' do
+      flag_off!
+      sign_in user
+      logged = create(:catch, user: user, spot: spot, fish: bass, created_at: start, logged_via: 'bite_mode',
+                              client_uuid: '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11')
+      named = { client_uuid: '5d3c1f9a-2b7e-4e0b-8a44-c1d2e3f4a5b6', angler_id: user.id }
+
+      [{}, turbo].each do |headers|
+        expect { post bite_catches_path, params: bite_params(bass).merge(named), headers: headers }
+          .not_to change(Catch, :count)
+        expect(response).to have_http_status(:not_found)
+
+        delete bite_last_catches_path, params: { spot_id: spot.id, since: start.to_i, angler_id: user.id,
+                                                 client_uuid: logged.client_uuid }, headers: headers
+        expect(response).to have_http_status(:not_found)
+        expect(user.catches).to contain_exactly(logged)
+      end
     end
   end
 end

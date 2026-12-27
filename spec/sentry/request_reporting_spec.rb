@@ -11,7 +11,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
   let(:forwarded_ip) { '198.51.100.23' }
   let(:headers) do
     {
-      'HTTP_REFERER' => 'https://www.example.com/discover?lat=27.951234&lng=-82.456789',
+      'HTTP_REFERER' => 'https://other.example/the-page-before?lat=27.951234&lng=-82.456789',
       'REMOTE_ADDR' => client_ip,
       'HTTP_X_FORWARDED_FOR' => forwarded_ip,
       'HTTP_AUTHORIZATION' => 'Bearer do-not-send-this-token',
@@ -29,7 +29,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
   def fail_request
     sign_in admin
     get '/', headers: headers # establishes the session cookie the failing request then carries
-    expect { get '/sentry_test?lat=27.951234&lng=-82.456789', headers: headers }
+    expect { get '/admin/sentry_test?lat=27.951234&lng=-82.456789', headers: headers }
       .to raise_error(RuntimeError, 'This is a test error for Sentry.')
   end
 
@@ -49,7 +49,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
                                    'value' => a_string_including('This is a test error for Sentry.'))
       expect(exception['mechanism']).to include('handled' => false)
       expect(exception['stacktrace']['frames']).not_to be_empty
-      expect(event['transaction']).to eq('ApplicationController#sentry_test')
+      expect(event['transaction']).to eq('Admin::SentryTestsController#show')
       expect(event['level']).to eq('error')
     end
 
@@ -71,7 +71,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     it 'sends the request URL without its query string and no body, query or cookies' do
       request = event['request']
 
-      expect(request['url']).to eq('http://www.example.com/sentry_test')
+      expect(request['url']).to eq('http://www.example.com/admin/sentry_test')
       expect(request.keys).to match_array(%w[method url cookies headers env])
       expect(request['cookies']).to eq({})
     end
@@ -86,12 +86,14 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
 
     it 'sends only this fixed set of request headers' do
       expect(event['request']['headers'].keys).to match_array(
-        %w[Host Accept Referer User-Agent X-Forwarded-For Authorization Cookie X-Request-Id]
+        %w[Host Accept User-Agent X-Forwarded-For Authorization Cookie X-Request-Id]
       )
     end
 
-    it 'drops the query string from the Referer' do
-      expect(event['request']['headers']['Referer']).to eq('https://www.example.com/discover')
+    it 'sends no Referer' do
+      expect(event['request']['headers']).not_to have_key('Referer')
+      expect(event['request']['headers']).to include('User-Agent' => 'SpecBrowser/1.0')
+      ['the-page-before', 'other.example'].each { |part| expect(everything_sent).not_to include(part) }
     end
 
     it 'contains none of the coordinates, the email, the IPs, the token or the session cookie anywhere' do
@@ -117,7 +119,7 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
 
       expect(controller_crumbs).not_to be_empty
       controller_crumbs.each do |crumb|
-        expect(crumb['data'].keys - %w[controller action format method status view_runtime db_runtime location filter])
+        expect(crumb['data'].keys - %w[controller action format method status view_runtime db_runtime filter])
           .to be_empty
       end
     end
@@ -148,6 +150,36 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
       [admin.email, 'hunter2-super-secret', '27.951234', client_ip].each do |secret|
         expect(everything_sent).not_to include(secret)
       end
+    end
+  end
+
+  # S2F-205: the UUID a phone gives a catch. With tracing on, so the SQL spans
+  # of the lock, both checks, the save and the record are searched too.
+  describe 'a failing save or undo of a catch the phone named', sentry_traces: 1.0 do
+    let(:uuid) { '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11' }
+    let(:json) { headers.merge('Accept' => 'application/json') }
+    let(:named) do
+      { client_uuid: uuid, angler_id: admin.id, spot_id: create(:spot, users: [admin]).id, fish_id: create(:fish).id }
+    end
+
+    it 'an error while saving or undoing a named catch carries no client_uuid', :aggregate_failures do
+      sign_in admin
+      get '/', headers: headers # the session cookie the failing requests then carry
+      allow(WantToTry).to receive(:clear_for_catch!).and_raise(ArgumentError, 'boom after the save')
+      expect { post bite_catches_path, params: named, headers: json }.to raise_error(ArgumentError)
+
+      allow_any_instance_of(BiteModeController).to receive(:answer_with_tally).and_raise(ArgumentError, 'boom')
+      # The undo that deletes the catch, then the one that finds nothing.
+      2.times do
+        expect { delete bite_last_catches_path, params: named, headers: json }.to raise_error(ArgumentError)
+      end
+      # The resend of a deleted catch.
+      expect { post bite_catches_path, params: named, headers: json }.to raise_error(ArgumentError)
+
+      expect(DeletedCatchUuid.sole.client_uuid).to eq(uuid)
+      expect([sentry_error_events.size, sentry_transactions.size]).to eq([4, 5])
+      expect(everything_sent).to include('BiteModeController', 'pg_advisory_xact_lock', 'INTO \\"deleted_catch_uuids')
+      [uuid, uuid.delete('-')].each { |spelling| expect(everything_sent.downcase).not_to include(spelling) }
     end
   end
 
@@ -213,12 +245,42 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
 
     it 'still traces 404 and redirect responses (trace_ignore_status_codes is empty)' do
       get '/no-such-page', headers: headers
-      get '/sentry_test' # signed out: redirected to sign in
+      get '/admin/sentry_test' # signed out: redirected to sign in
 
       expect(response).to have_http_status(:found)
       statuses = sentry_transactions.map { |t| sent(t).dig('contexts', 'trace', 'data', 'http.response.status_code') }
       expect(statuses).to eq([404, 302])
       expect(sentry_error_events).to be_empty
+    end
+
+    it 'sends no error event when a signed-in non-admin tries the Sentry test endpoint, old or new address' do
+      sign_in create(:user)
+
+      expect { get '/sentry_test?lat=27.951234', headers: headers }.not_to raise_error
+      expect(response).to have_http_status(:moved_permanently)
+      expect { follow_redirect!(headers: headers) }.not_to raise_error
+      expect(response).to redirect_to(root_path)
+
+      transactions = sentry_transactions.map { |t| sent(t)['transaction'] }
+      expect(transactions).to include('Admin::SentryTestsController#show')
+      expect(sentry_error_events).to be_empty
+    end
+
+    # redirect_back_or_to answers with the previous page's address. Only a page
+    # of our own host is used; any other falls back to the default page.
+    it "keeps the previous page's address out of a transaction that redirects back", :aggregate_failures do
+      target = create(:user)
+      sign_in admin
+      previous_page = 'http://www.example.com/the-page-before?lat=27.951234&lng=-82.456789'
+      post follow_profile_path(target), headers: headers.merge('HTTP_REFERER' => previous_page)
+
+      expect(response).to redirect_to(previous_page)
+      transaction = sent(sentry_transactions.sole)
+      expect(transaction['transaction']).to eq('FollowsController#create')
+      expect(transaction['request']['headers']).not_to have_key('Referer')
+      redirects = transaction['breadcrumbs']['values'].select { |c| c['category'] == 'redirect_to.action_controller' }
+      expect(redirects.pluck('data')).to eq([{ 'status' => 302 }])
+      ['the-page-before', '27.951234', '-82.456789'].each { |part| expect(everything_sent).not_to include(part) }
     end
 
     it 'sends events and transactions only: no logs, metrics or sessions' do
@@ -274,6 +336,123 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
       secrets.each { |secret| expect(everything_sent).not_to include(secret) }
       expect(event['request']['url']).to eq('http://www.example.com/feed')
       expect(event['user']).to eq({})
+    end
+  end
+
+  # S2F-175: the token in /c/<token> opens the catch for whoever holds it.
+  describe 'a shared catch link', sentry_traces: 1.0 do
+    include_context 'at the start of a throttle window'
+
+    let(:token) do
+      record = create(:catch, :public, spot: nil)
+      attach_screened_photo(record)
+      CatchShare.token_for(record)
+    end
+    let(:transactions) { sentry_transactions.map { |transaction| sent(transaction)['transaction'] } }
+
+    # Each half of the token by itself, in the events and in the envelopes that
+    # carry them (their headers name the transaction too).
+    def expect_no_token
+      headers = JSON.generate(sentry_envelopes.map(&:headers))
+      token.split('--').each do |part|
+        expect(everything_sent).not_to include(part)
+        expect(headers).not_to include(part)
+      end
+    end
+
+    it 'sends no shared catch token in a trace, page or photo, at any spelling', :aggregate_failures do
+      pages = ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "/c/#{token.sub('--', '%2D%2D')}",
+               "http://www.example.com//c//#{token}"]
+      photos = ["/c/#{token}/photo", "/c/#{token}/photo.jpg", "/c/#{token}/photo/", "/c/#{token}//photo"]
+      (pages + photos).each do |path|
+        expect(CatchShare.link?(path)).to be(true), path
+        get path, headers: headers
+        expect(response).to have_http_status(:ok), path
+      end
+
+      expect(transactions).to eq((['CatchSharesController#show'] * pages.size) +
+                                 (['CatchSharesController#photo'] * photos.size))
+      expect_no_token
+    end
+
+    it 'sends no shared catch token with an error, page or photo', :aggregate_failures do
+      token
+      allow(CatchShare).to receive(:find!) do |given, **|
+        raise ArgumentError, "cannot open http://www.example.com/c/#{given}/photo, nor /s/#{given}"
+      end
+      ["/c/#{token}", "/c/#{token}/photo"].each do |path|
+        expect { get path, headers: headers }.to raise_error(ArgumentError)
+      end
+
+      actions = %w[CatchSharesController#show CatchSharesController#photo]
+      expect(sentry_error_events.map { |event| sent(event)['transaction'] }).to eq(actions)
+      expect(sentry_error_events.map { |event| sent(event)['exception']['values'].last['value'] })
+        .to all(start_with('cannot open http://www.example.com/c/[Filtered] nor /s/[Filtered]'))
+      expect(transactions).to eq(actions)
+      expect_no_token
+    end
+
+    # Sentry names a request by its raw path until a controller runs.
+    it 'sends no shared catch token when the request is throttled or matches no route', :aggregate_failures do
+      original = Rack::Attack.cache.store
+      Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+      ["/c/#{token}/more", "/%63/#{token}", "/c%252F#{token}", "/#{token}"].each do |path|
+        get path, headers: headers
+        expect(response).to have_http_status(:not_found), path
+      end
+      119.times { get '/c/guess', headers: headers }
+      ["/c/#{token}", "/c/#{token}/photo"].each do |path|
+        get path, headers: headers
+        expect(response).to have_http_status(:too_many_requests)
+      end
+
+      expect(transactions.first(4)).to eq(%w[/c/[Filtered] /%63/[Filtered] /[Filtered] /[Filtered]])
+      expect(transactions.last(2)).to all(eq('/c/[Filtered]'))
+      expect_no_token
+    ensure
+      Rack::Attack.cache.store = original
+    end
+
+    # S2F-177: text the app sends itself, not only what a request carries.
+    it 'sends no shared catch token in a message, tag or extra', :aggregate_failures do
+      address = "http://www.example.com/c/#{token}/photo"
+      Sentry.capture_message("cannot open #{address} nor /s/#{token}",
+                             tags: { page: address, queue: 'default' },
+                             extra: { count: 3, to: { 'urls' => [address, "/#{token.sub('--', '%2D%2D')}"] } })
+      Sentry.capture_message('3 photos wait', tags: { queue: 'default' }, extra: { count: 3, ids: [1, 2] })
+
+      with_token, without = sentry_error_events.map { |event| sent(event) }
+      expect(with_token).to include(
+        'message' => 'cannot open http://www.example.com/c/[Filtered] nor /s/[Filtered]',
+        'tags' => { 'page' => 'http://www.example.com/c/[Filtered]', 'queue' => 'default' },
+        'extra' => { 'count' => 3, 'to' => { 'urls' => %w[http://www.example.com/c/[Filtered] /[Filtered]] } }
+      )
+      expect(without).to include('message' => '3 photos wait', 'tags' => { 'queue' => 'default' },
+                                 'extra' => { 'count' => 3, 'ids' => [1, 2] })
+      expect_no_token
+    end
+
+    # A client chooses its request id, so it can send a token as one.
+    it 'sends no shared catch token in a request header', :aggregate_failures do
+      token
+      allow(CatchShare).to receive(:find!).and_raise(ArgumentError, 'boom')
+      sent_headers = headers.merge('HTTP_X_REQUEST_ID' => token, 'HTTP_X_PAGE' => "/c/#{token}/photo")
+      expect { get '/c/guess', headers: sent_headers }.to raise_error(ArgumentError)
+
+      [sentry_error_events.sole, sentry_transactions.sole].each do |event|
+        expect(sent(event)['request']['headers'])
+          .to include('X-Request-Id' => '[Filtered]', 'X-Page' => '/c/[Filtered]', 'User-Agent' => 'SpecBrowser/1.0')
+      end
+      expect_no_token
+    end
+
+    it 'still sends an event whose request has no headers' do
+      event = Sentry::ErrorEvent.new(configuration: Sentry.configuration)
+      event.rack_env = Rack::MockRequest.env_for('/spots')
+      event.request.headers = nil
+
+      expect(Sentry.configuration.before_send.call(event, {})).to be(event)
+      expect(event.request.headers).to be_nil
     end
   end
 

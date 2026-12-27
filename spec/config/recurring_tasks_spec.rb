@@ -28,6 +28,22 @@ RSpec.describe 'config/recurring.yml' do
     expect(ThrottleLog.where(id: [old.id, recent.id]).ids).to eq([recent.id])
   end
 
+  it 'prunes deleted catch uuids every day, keeping the retention window' do
+    task = tasks.fetch('prune_deleted_catch_uuids')
+    user = create(:user)
+    ages = { old: DeletedCatchUuid::KEEP_FOR + 1.minute, recent: DeletedCatchUuid::KEEP_FOR - 1.minute }
+    records = ages.transform_values do |age|
+      DeletedCatchUuid.create!(user:, client_uuid: SecureRandom.uuid, deleted_at: age.ago)
+    end
+
+    expect(task.fetch('schedule')).to match(/\Aevery day at /)
+    minutes = tasks.values.pluck('schedule').filter_map { |schedule| schedule[/(?::|minute )(\d+)/, 1] }
+    expect(minutes.tally.fetch(task.fetch('schedule')[/:(\d+)/, 1])).to eq(1)
+    eval(task.fetch('command')) # rubocop:disable Security/Eval -- the same string Solid Queue evaluates
+
+    expect(DeletedCatchUuid.ids).to eq([records[:recent].id])
+  end
+
   # QA (S2F-015): the generic example above accepts any valid schedule, so it
   # would not notice the win-back run moving off 3:05pm UTC (10:05am Eastern).
   it 'sends the win-back recap every day at 3:05pm, and nothing while the flag is unset' do

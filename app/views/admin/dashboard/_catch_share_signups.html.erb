@@ -1,0 +1,22 @@
+<%# Shared catch signups (S2F-164). Counts only: no angler names, emails,
+    catches or links (operations rule). Admin only and shown whatever the
+    catch_share_link flag stage. The date is the S2F-163 release, which began
+    recording where a signup came from. %>
+<% stats = metrics.catch_share_signup_stats %>
+<section class="admin-section" id="catch-share-signups">
+  <h2 class="admin-section__title">Shared catch signups</h2>
+  <p class="admin-chart__hint">New accounts that came from a shared catch link. Active = logged a catch, saved a spot or posted a bite report. Counting started on December 22, 2026 and includes accounts not yet confirmed. Not counted: anyone who opens the link in one browser and signs up in another (or in the iOS app), and visitors whose browser sends Do Not Track or Global Privacy Control. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['From shared links (last 7 days)', stats[:week]],
+         ['All signups (last 7 days)', stats[:all_week]],
+         ['From shared links (total)', stats[:total]],
+         ['Of that total, active', stats[:active]]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= number_with_delimiter(value) %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

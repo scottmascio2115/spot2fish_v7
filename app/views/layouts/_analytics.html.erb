@@ -3,8 +3,10 @@
     ONE of: GA_MEASUREMENT_ID (Google Analytics 4, e.g. G-XXXXXXX) or
     PLAUSIBLE_DOMAIN (Plausible, your site domain). A page whose URL carries a
     secret (the signed /unsubscribe token) sets content_for :skip_analytics: the
-    scripts send document.location themselves, so Referrer-Policy can't hide it. %>
-<% if Rails.env.production? && !content_for?(:skip_analytics) %>
+    scripts send document.location themselves, so Referrer-Policy can't hide it.
+    A browser that sends Do Not Track or Global Privacy Control gets neither tool:
+    the privacy policy says so (PrivacySignal). %>
+<% if Rails.env.production? && !content_for?(:skip_analytics) && !privacy_signal? %>
   <% if ga_measurement_id.present? %>
     <script async src="https://www.googletagmanager.com/gtag/js?id=<%= ga_measurement_id %>"></script>
     <script>

@@ -82,10 +82,23 @@ RSpec.describe 'Catches', :js, type: :system do
         catch = create(:catch, user: user, spot: spot, fish: fish)
 
         visit edit_catch_path(catch)
-        click_link 'Delete catch'
+        message = accept_confirm { click_link 'Delete catch' }
 
+        expect(message).to eq("Delete this catch? This can't be undone.")
         expect(page).to have_no_css("#catch_#{catch.id}")
         expect(Catch.exists?(catch.id)).to be(false)
+      end
+
+      # S2F-210 (delete_confirm): dismissing the confirm deletes nothing.
+      it 'keeps the catch when the confirm is dismissed' do
+        catch = create(:catch, user: user, spot: spot, fish: fish)
+
+        visit edit_catch_path(catch)
+        dismiss_confirm { click_link 'Delete catch' }
+
+        expect(page).to have_link('Delete catch')
+        expect(page).to have_current_path(edit_catch_path(catch))
+        expect(Catch.exists?(catch.id)).to be(true)
       end
     end
 

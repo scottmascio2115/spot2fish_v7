@@ -128,6 +128,8 @@ gem 'observer'
 gem 'base64'
 gem 'csv'
 
+gem 'json', '~> 2.21' # held below 3 until I-071 (json 3 raises on duplicate keys); remove with that card
+
 # Use Redis adapter to run Action Cable in production
 gem 'redis', '~> 5.4'
 

@@ -76,7 +76,7 @@ RSpec.describe 'Sentry error context', :sentry_capture do
     it 'is tagged with the request id' do
       sign_in create(:user, :admin)
 
-      expect { get '/sentry_test' }.to raise_error(RuntimeError)
+      expect { get '/admin/sentry_test' }.to raise_error(RuntimeError)
 
       expect(sent(sentry_error_events.sole)['tags']['request_id']).to match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/)
     end

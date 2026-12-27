@@ -1,0 +1,6 @@
+// Stylesheet for the shared catch page only (linked from
+// app/views/catch_shares/show.html.erb), so every other page's application.css
+// doesn't carry it. Shares the design tokens, which application.css defines on
+// :root and the page loads first. The Share button on a catch's card is not on
+// this page: its styles (components/_share.scss) stay in application.css.
+@use 'components/catch-share';

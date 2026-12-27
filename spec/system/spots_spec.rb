@@ -126,10 +126,23 @@ RSpec.describe 'Spots', :js, type: :system do
         spot = create(:spot, users: [user], name: 'Throwaway Spot')
 
         visit edit_spot_path(spot)
-        click_link "Delete #{spot.name.titleize} Fishing Spot"
+        message = accept_confirm { click_link "Delete #{spot.name.titleize} Fishing Spot" }
 
+        expect(message).to eq("Delete this spot? This can't be undone.")
         expect(page).to have_no_css("#spot_#{spot.id}")
         expect(Spot.exists?(spot.id)).to be(false)
+      end
+
+      # S2F-210 (delete_confirm): dismissing the confirm deletes nothing.
+      it 'keeps the spot when the confirm is dismissed' do
+        spot = create(:spot, users: [user], name: 'Throwaway Spot')
+
+        visit edit_spot_path(spot)
+        dismiss_confirm { click_link "Delete #{spot.name.titleize} Fishing Spot" }
+
+        expect(page).to have_link("Delete #{spot.name.titleize} Fishing Spot")
+        expect(page).to have_current_path(edit_spot_path(spot))
+        expect(Spot.exists?(spot.id)).to be(true)
       end
     end
   end

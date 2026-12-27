@@ -33,6 +33,14 @@ RSpec.describe 'Landing page', :js, type: :system do
       expect(page).to have_link('Download on the App Store', href: AppStore::URL)
     end
 
+    # The browser blocking the frame fails the example (spec/support/csp_violations.rb).
+    it 'shows the demo video without the browser blocking it' do
+      visit root_path
+
+      video = find('.m3-video-card iframe[title="Spot2Fish demo video"]')
+      expect(video[:src]).to start_with('https://www.youtube-nocookie.com/embed/')
+    end
+
     describe 'public spots map teaser' do
       # Central-US coords so the marker is inside the initial viewport even at
       # mobile width (zoom 4 over [39.8, -98.6] shows a narrow longitude band).

@@ -232,9 +232,9 @@ module RouteCoverage
   end
 end
 
-# Prepended now, not in an on_load hook: both classes are already loaded here.
-ActionController::Base.prepend(RouteCoverage::Probe) # rubocop:disable Rails/ActiveSupportOnLoad
-ActionController::API.prepend(RouteCoverage::Probe) # rubocop:disable Rails/ActiveSupportOnLoad
+# Prepended now, not in an on_load hook: the probe must be on both classes before any request spec.
+ActionController::Base.prepend(RouteCoverage::Probe) # rubocop:disable Rails/ActiveSupportOnLoad -- test-only; the environment boot has already loaded Base, so on_load would run at once
+ActionController::API.prepend(RouteCoverage::Probe) # rubocop:disable Rails/ActiveSupportOnLoad -- test-only; this reference loads API, which only test runs pay for
 
 # Every request that got as far as a controller, refused or not.
 ActiveSupport::Notifications.subscribe('process_action.action_controller') do |*, payload|

@@ -1,25 +1,31 @@
 <%# The Forecast card's lazy frame (TripsController#forecast, no layout). Spot
-    names and NWS period lines only: no position, map, link or other angler. %>
+    names and NWS period lines only: no position, map, link or other angler.
+    The first spot with a forecast is open, every other one a closed row
+    (S2F-155), so the card stays short on a phone. %>
 <%= turbo_frame_tag 'trip_forecast' do %>
+  <% open_entry = @forecast.entries.find { |entry| entry.status == :ok } %>
   <% @forecast.entries.each do |entry| %>
-    <section class="trip-forecast__spot">
-      <h6 class="trip-forecast__spot-name"><%= capitalize_name(entry.spot.name) %></h6>
-      <% if entry.status == :ok %>
+    <% if entry.status == :ok %>
+      <details class="trip-forecast__spot"<%= ' open' if entry.equal?(open_entry) %>>
+        <summary class="trip-forecast__summary"><span class="trip-forecast__spot-name"><%= capitalize_name(entry.spot.name) %></span></summary>
         <ul class="trip-forecast__periods">
           <% entry.lines.each do |line| %>
-            <li><%= line %></li>
+            <li class="trip-forecast__period"><span class="trip-forecast__when"><%= line.name %>:</span> <span class="trip-forecast__details"><%= line.details %></span></li>
           <% end %>
         </ul>
-      <% else %>
-        <p class="card-text">Forecast unavailable</p>
-      <% end %>
-    </section>
+      </details>
+    <% else %>
+      <div class="trip-forecast__spot trip-forecast__spot--unavailable">
+        <span class="trip-forecast__spot-name"><%= capitalize_name(entry.spot.name) %></span>
+        <span class="trip-forecast__note">Forecast unavailable</span>
+      </div>
+    <% end %>
   <% end %>
   <% if @forecast.beyond_forecast? %>
-    <p class="card-text">Later trip days appear as the forecast reaches them.</p>
+    <p class="trip-forecast__note">Later trip days appear as the forecast reaches them.</p>
   <% end %>
   <% if @forecast.more_spots? %>
-    <p class="card-text">Forecast shown for the first 5 spots.</p>
+    <p class="trip-forecast__note">Forecast shown for the first 5 spots.</p>
   <% end %>
-  <p class="card-text trip-forecast__source">Forecast from the National Weather Service</p>
+  <p class="trip-forecast__source">Forecast from the National Weather Service</p>
 <% end %>

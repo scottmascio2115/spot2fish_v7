@@ -70,6 +70,35 @@ RSpec.describe 'Spot patterns panel', type: :request do
     expect(panel_text).to include('Last catch today')
   end
 
+  # S2F-154: the spot ranks by weight once one catch there is weight-only.
+  it 'personal best here is the weighed catch when the spot has a weight-only catch, in pounds' do
+    log(weight: 5, at: Time.zone.local(2026, 6, 1))
+    log(fish: gill, length: 9, at: 2.days.ago)
+    log(fish: gill, at: 1.day.ago)
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel_text).to include('Personal best here: 5 lb Largemouth Bass (Jun 1, 2026)')
+
+    log(fish: crappie, length: 20, weight: 6, at: Time.zone.local(2026, 6, 3))
+    log(fish: crappie, length: 30, at: 1.day.ago)
+    get spot_path(spot)
+
+    expect(panel_text).to include('Personal best here: 6 lb Black Crappie (Jun 3, 2026)')
+  end
+
+  it 'personal best here reads in inches when every measured catch has a length' do
+    log(length: 20, weight: 6, at: Time.zone.local(2026, 6, 3))
+    log(fish: gill, length: 21, at: Time.zone.local(2026, 6, 4))
+    log(fish: gill, at: 1.day.ago)
+
+    sign_in user
+    get spot_path(spot)
+
+    expect(panel_text).to include('Personal best here: 21 in Bluegill (Jun 4, 2026)')
+  end
+
   it 'leaves out the lines it has nothing for' do
     3.times { log(bait: '') }
 
@@ -376,8 +405,10 @@ RSpec.describe 'Spot patterns panel', type: :request do
       # One UPDATE, and nothing new besides: the write empties the per-request
       # query cache, so the view's cached ownership check is asked once more.
       update = 'UPDATE "users" SET "spot_patterns_seen_at" = $1 WHERE "users"."id" = $2'
-      expect(quiet.grep(/\A\s*UPDATE/)).to be_empty
-      expect(written.grep(/\A\s*UPDATE/)).to eq([update])
+      # The Light and moon card's own UPDATE (S2F-221) runs on every page view.
+      light_times = a_string_matching(/\AUPDATE "user_spots" SET "light_times_seen_at"/)
+      expect(quiet.grep(/\A\s*UPDATE/)).to match([light_times])
+      expect(written.grep(/\A\s*UPDATE/)).to match([update, light_times])
       expect(written.uniq - quiet.uniq).to eq([update])
       expect(written.size - quiet.size).to be <= 2
     end

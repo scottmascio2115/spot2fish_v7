@@ -113,6 +113,7 @@ RSpec.describe 'Report limits', type: :request do
 
       expect { report(create(:post)) }.not_to change(Report, :count)
       expect(response).to have_http_status(:too_many_requests)
+      expect(request.env['rack.attack.matched']).to eq('reports/ip')
     end
   end
 end

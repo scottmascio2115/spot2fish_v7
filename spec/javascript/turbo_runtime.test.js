@@ -121,6 +121,37 @@ describe("Turbo runtime contracts the app depends on", () => {
     })
   })
 
+  // The shared-catch page (views/catch_shares) sets turbo-root to /c, so a link
+  // from it is an ordinary full page load and not a Turbo visit.
+  describe("turbo-root (layouts/_turbo_meta)", () => {
+    const click = (href) => {
+      document.body.innerHTML = `<a id="go" href="${href}">Go</a>`
+      const visits = []
+      const onVisit = (event) => {
+        visits.push(event.detail.url)
+        event.preventDefault()
+      }
+      const stopLoad = (event) => event.preventDefault() // jsdom cannot navigate
+      document.addEventListener("turbo:before-visit", onVisit)
+      // Added mid-dispatch so it runs after Turbo's own window listener.
+      const afterTurbo = () => window.addEventListener("click", stopLoad, { once: true })
+      document.addEventListener("click", afterTurbo, { once: true })
+      document.getElementById("go").click()
+      document.removeEventListener("turbo:before-visit", onVisit)
+      return visits
+    }
+
+    afterEach(() => document.head.querySelectorAll('meta[name="turbo-root"]').forEach((meta) => meta.remove()))
+
+    it("leaves links outside the root to the browser", () => {
+      expect(click("/?ref=catch_share")).toHaveLength(1)
+
+      document.head.insertAdjacentHTML("beforeend", '<meta name="turbo-root" content="/c">')
+      expect(click("/?ref=catch_share")).toEqual([])
+      expect(click("/catches")).toEqual([])
+    })
+  })
+
   describe("turbo:frame-missing (frame_missing.js)", () => {
     it("hands the handler a response and a visit function, and suppresses \"Content missing\"", async () => {
       // A like/comment form inside a card frame whose submission is answered by

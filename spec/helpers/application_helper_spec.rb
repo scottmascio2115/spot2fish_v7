@@ -21,6 +21,24 @@ RSpec.describe ApplicationHelper, type: :helper do
     end
   end
 
+  describe '#show_mark_spot_fab?' do
+    before do
+      without_partial_double_verification do
+        allow(helper).to receive_messages(user_signed_in?: true, current_user: build_stubbed(:user))
+      end
+    end
+
+    it 'shows the button to a signed-in angler' do
+      expect(helper.show_mark_spot_fab?).to be(true)
+    end
+
+    it 'leaves it out on a page that asks for that' do
+      helper.content_for(:no_mark_spot_fab, 'true')
+
+      expect(helper.show_mark_spot_fab?).to be(false)
+    end
+  end
+
   describe '#avatar_tag' do
     it 'renders a silhouette placeholder when the user has no avatar' do
       html = helper.avatar_tag(build_stubbed(:user, display_name: 'Reel Deal'))

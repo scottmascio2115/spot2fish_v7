@@ -4,6 +4,7 @@ require 'rails_helper'
 
 Rails.root.glob('db/migrate/2026121119000*.rb').each { |file| require file }
 require Rails.root.join('db/migrate/20261212120000_index_catches_and_user_spots_on_user_id_and_created_at.rb')
+require Rails.root.join('db/migrate/20261225100000_add_light_times_seen_at_to_user_spots.rb')
 
 # The constraint migrations must run unattended on a database that still holds
 # the rows the constraints forbid. Nobody inspects the data first, so this spec
@@ -189,7 +190,7 @@ RSpec.describe 'join-table constraint migrations', :without_transaction do
   end
 
   # Duplicates, orphans and NULLs in every table, next to rows that must survive.
-  def plant_dirty_data # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+  def plant_dirty_data # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- plants every dirty row in one place so the fixture reads as a list
     @kept_user_spot = user_spot(1, 1, '2020-01-01')
     user_spot(1, 1, '2021-01-01')
     user_spot(1, 1, '2022-01-01')
@@ -519,14 +520,14 @@ RSpec.describe 'join-table constraint migrations', :without_transaction do
   it 'ends with the same columns, indexes and constraints as db/schema.rb' do
     migrate(:up)
     connection.execute('CREATE TABLE catches (id bigserial PRIMARY KEY, user_id bigint, created_at timestamp(6))')
-    migrate(:up, only: [IndexCatchesAndUserSpotsOnUserIdAndCreatedAt])
+    migrate(:up, only: [IndexCatchesAndUserSpotsOnUserIdAndCreatedAt, AddLightTimesSeenAtToUserSpots])
 
     expect(shape(scratch)).to eq(shape('public'))
   end
 
   # Columns, indexes and constraints of the four tables in the given schema,
   # with the schema name itself stripped so two schemas can be compared.
-  def shape(schema) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength
+  def shape(schema) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- one catalog query per kind of schema object, kept together to compare two schemas
     tables.index_with do |table|
       relation = "to_regclass('#{schema}.#{table}')"
       columns = connection.select_rows(

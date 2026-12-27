@@ -20,6 +20,12 @@ production:
     command: "ThrottleLog.prune!"
     schedule: every day at 4:17am
 
+  # Forgets the UUIDs of deleted catches once a phone may no longer send them
+  # (DeletedCatchUuid::KEEP_FOR).
+  prune_deleted_catch_uuids:
+    command: "DeletedCatchUuid.prune!"
+    schedule: every day at 4:37am
+
   # The ten-minute operations check (app/services/operations_check.rb): queue
   # health, missed recurring runs (which it re-runs), photos moderation gave up
   # on and Skipper's global cap, all reported to Sentry, plus a cron check-in.

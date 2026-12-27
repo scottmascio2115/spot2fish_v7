@@ -19,10 +19,10 @@ module Users
     # while the user was already signed in. `prepend_before_action` guarantees
     # the challenge is checked before any Warden authentication happens.
     # `create` is Devise's inherited action.
-    prepend_before_action :verify_turnstile!, only: :create # rubocop:disable Rails/LexicallyScopedActionFilter
+    prepend_before_action :verify_turnstile!, only: :create # rubocop:disable Rails/LexicallyScopedActionFilter -- create is Devise's inherited action, so the filter names a real action
     # Prepended so it runs while the angler is still signed in: Devise's own
     # destroy callbacks come later and end the session.
-    prepend_before_action :forget_push_device, only: :destroy # rubocop:disable Rails/LexicallyScopedActionFilter
+    prepend_before_action :forget_push_device, only: :destroy # rubocop:disable Rails/LexicallyScopedActionFilter -- destroy is Devise's inherited action, so the filter names a real action
 
     private
 

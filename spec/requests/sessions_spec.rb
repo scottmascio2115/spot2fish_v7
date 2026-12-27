@@ -33,4 +33,23 @@ RSpec.describe 'User sign-in Turnstile gate', type: :request do
     get feed_path
     expect(response).to redirect_to(new_user_session_path)
   end
+
+  # The filter is declared `only: :create` on Devise's inherited action (the
+  # Rails/LexicallyScopedActionFilter disable says why). It must gate that
+  # action and no other: a failing challenge never blocks the sign-in page or
+  # signing out, and neither of them calls Cloudflare.
+  it 'checks Turnstile on create only, never on the sign-in page or on sign-out' do
+    allow(TurnstileVerifier).to receive(:verify).and_return(false)
+
+    get new_user_session_path
+    expect(response).to have_http_status(:ok)
+
+    sign_in user
+    delete destroy_user_session_path
+    expect(response).to have_http_status(:see_other)
+    get feed_path
+    expect(response).to redirect_to(new_user_session_path)
+
+    expect(TurnstileVerifier).not_to have_received(:verify)
+  end
 end

@@ -76,11 +76,25 @@ load, and disables schedules in a repository with no activity for 60 days. A
 gap in the run history means "not measured", not "healthy". The Sentry cron
 monitor below is the independent second opinion on the queue.
 
+## Is Heroku set up the way we said? `bin/heroku-check`
+
+`config/heroku.yml` says what production should look like: the web command, the
+stack, certificates, required config vars, and what each dyno size and database
+plan allows. `bin/heroku-check` reads the app through Heroku's API (GET only,
+needs `HEROKU_API_KEY`; config values are never printed) and lists what differs.
+Change the file first, watch the check fail, then change production.
+
+`bin/heroku-check --dynos 2` asks whether it could run two web dynos and names
+what has to change first (dyno size, database connections). Run it before
+scaling. How much traffic one dyno's worth of app carries is the load test's
+question: `ruby script/load_test.rb capacity`, `load-test.yml` nightly.
+
 ## Sentry alerts raised by the app
 
 The operations check (`app/services/operations_check.rb`, every 10 minutes as
 a recurring task) raises these. Each has a fixed fingerprint, so repeats join
-one issue instead of opening a new one every 10 minutes.
+one issue instead of opening a new one every 10 minutes. The last row is
+raised by a job, not the operations check.
 
 | Issue title | Level | Meaning | First step |
 | --- | --- | --- | --- |
@@ -89,6 +103,7 @@ one issue instead of opening a new one every 10 minutes.
 | `Photos could not be screened by moderation` | warning | Moderation failed 3 sweeps in a row for some photos, which stay visible and unscreened. | Look at the `ModeratePhotoJob` errors in Sentry. A photo over the image-size limit of the moderation service fails every time: it needs a human look in the admin area. |
 | `Skipper usage has reached 80% of the global daily cap` | warning, once per UTC day | 800 of the 1,000 prompts allowed in any 24 hours are used. At 1,000 Skipper refuses everyone until usage falls. | Open `/admin/ai_usage`. Organic growth: tell the owner (raising a cap is the owner's decision, never an agent's). One address or a few accounts: abuse; the per-user and per-address caps and Turnstile should have held, so find out why they did not. |
 | `Dropped N failed background job(s) left unhandled for over a day` | error | `FailedJobSweep` deleted failed jobs nobody handled. | Find why those job classes failed (Sentry tag `job_class`). |
+| Any error with `extra.unscrubbed_photo_blob_id` (from `ScrubPhotoLocationJob`; threshold: any) | error | An upload's GPS scrub failed and five background re-scrubs failed too: that stored photo may still carry the place it was taken (spot privacy). The photo is still shown. | Repair that blob from a Rails console: `StoredPhotoLocationScrub.scrub_blob(ActiveStorage::Blob.find(<blob id>), repair: true)` (`rake photos:scrub_locations` cannot repair it: it cleans up the checksum and variants only when it rewrites the file, and a blob whose clean-up failed after the rewrite reads as already clean). Then run `rake photos:scrub_locations` for the general case (it retries every stored photo and prints any that fail), and investigate the error class: the same class failing every time points at a `PhotoLocationScrubber` bug, which needs a fix card. |
 
 **Cron monitor `operations-check`.** Every run of the operations check sends a
 check-in (`ok` or `error`) and tells Sentry to expect one every 10 minutes. A
@@ -110,6 +125,18 @@ a job). `lib/sentry_context.rb` adds these around the scrubbing hooks in
 every literal in SQL text (breadcrumbs and query spans), because the "near me"
 search writes the angler's position into its SQL.
 
+No event carries the page the visitor came from: the hooks remove the
+`Referer` header, and a redirect breadcrumb has its status but not its target
+(which can be that page). We do not store that address (S2F-168).
+
+A shared catch link is filtered too: what follows `/c/` in an address, and the
+link's token by its own shape (its dashes plain or as `%2D`), are sent as
+`[Filtered]`. That covers the request URL and headers, the transaction name,
+messages, exception messages, breadcrumbs, spans, and the string values of tags
+and extra, nested ones included (S2F-175, S2F-177). It does not cover hash keys,
+symbols or other objects (a `URI`, say) in tags and extra, so don't put an
+address there.
+
 To go from an alert to the log lines of the request that raised it: take the
 event's `request_id` tag and filter the logs for it.
 
@@ -125,6 +152,14 @@ Production logs are one JSON object per line (`lib/structured_log.rb`):
   `duration_ms > 1000`, one `request_id`, one `route`.
 - No parameters, no query string, no client address. Secret path segments
   (signed file ids, tokens) are `[FILTERED]`.
+- A shared catch link is filtered from the text of every JSON line's values,
+  request line or not: what follows `/c/` in an address, and the link's token by
+  its own shape (its dashes plain or as `%2D`), are `[FILTERED]`
+  (`lib/share_link_filter.rb`, shared with Sentry). Hash keys and symbols are not
+  filtered. The text joined to the token goes too, such as `/photo` or a closing
+  quote.
+- Puma's own error lines are not JSON and not filtered: a malformed request, or
+  an error that escapes the app, can still put a token in one.
 - `user` is a keyed hash of the member's id: the same member always has the
   same value, and it cannot be turned back into an id without the app secret.
 - A request the sign-in check turned away is logged as `401`, as Rails does,
@@ -134,8 +169,27 @@ Production logs are one JSON object per line (`lib/structured_log.rb`):
 - Other lines are `{"message": "..."}` with the same fields. Prefixes worth
   knowing: `[readiness]`, `[operations]`, `[skipper-report]`, `[jobs]`.
 - `LOG_FORMAT=plain` (config var, no deploy) goes back to Rails' plain lines.
+  Plain lines can carry share tokens, signed file ids and client addresses, so
+  use it only as long as needed.
 - Never set `RAILS_LOG_LEVEL=debug` in production: debug logging prints the SQL
   of every query, values included.
+
+### The router log has every share link
+
+Heroku itself writes the router line, with the full path of each request, so the
+app can't filter it: `heroku logs` has the token of every visit to a shared
+catch. This repository does not record whether a log drain exists. Before
+`catch_share_link` goes past admins, someone with Heroku access checks:
+
+1. `heroku drains -a <app>`: is any drain listed? Its address can hold a
+   password, so never paste the output.
+2. `heroku addons -a <app>`: is any logging add-on listed?
+3. If either is: who can read it, and how long does it keep lines?
+4. Who has access to the Heroku app, and so to `heroku logs`?
+
+The answers go to Scott with the question whether members get
+`catch_share_link`. S2F-177 being released does not answer them. Agents do not run
+these commands.
 
 ## Photo moderation backlog
 
@@ -167,6 +221,9 @@ with the reason it does not.
 | --- | --- |
 | `ApplicationJob` (every job) | Reported to Sentry, job dropped after retries. |
 | `ModeratePhotoJob` | Reported; the photo is marked `failed` and picked up by the sweep. |
+| `UploadedImage.scrub_location` (upload-time GPS scrub) | Reported; the upload goes ahead and `ScrubPhotoLocationJob` re-scrubs the stored file after commit. |
+| `ScrubPhotoLocationJob` | Retried 5 times, then reported once with `extra.unscrubbed_photo_blob_id`; a file already gone is dropped silently. |
+| `DiscardPhotoVariantsJob` (delayed variant discard after a re-scrub) | Retried 3 times, then reported and dropped by `ApplicationJob` (`dropped_job: DiscardPhotoVariantsJob`; the log line `[uploads] Variant re-discard gave up: blob=<id>` names the blob): a variant of that photo may still carry the location; `rake photos:scrub_locations` does not rebuild variants, so destroy that blob's variant records by hand (`StoredPhotoLocationScrub.discard_variants(blob_id)`). |
 | `SendPushNotificationJob` | Reported. |
 | `AiController` answer failures | Reported as a warning (tag `source: skipper`) and counted in the daily report; the angler sees a fallback line. |
 | `TurnstileVerifier` | Reported as a warning (tag `source: turnstile`); verification fails closed for that request. |

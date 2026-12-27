@@ -1,0 +1,51 @@
+{
+  "untrusted_fields": [
+    "title",
+    "culprit"
+  ],
+  "issues": [
+    {
+      "id": "7905007949",
+      "short_id": "SPOT2FISH_INTEGRATION-3S",
+      "title": "ActiveRecord::ConnectionNotEstablished: connection to server at \"[db-host]\", port 5432 failed: FATAL: the database system is starting up (ActiveRecord::ConnectionNotEstablished)",
+      "culprit": "active_record/connection_adapters/postgresql_adapter.rb in ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.new_client",
+      "level": "error",
+      "events": 439,
+      "users": 0,
+      "first_seen": "2026-12-17T17:18:11Z",
+      "last_seen": "2026-12-17T17:21:34Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7905007949/",
+      "reason": "new"
+    },
+    {
+      "id": "7905007964",
+      "short_id": "SPOT2FISH_INTEGRATION-3T",
+      "title": "ActiveRecord::ConnectionNotEstablished: connection to server at \"[db-host]\", port 5432 failed: Connection refused (ActiveRecord::ConnectionNotEstablished)",
+      "culprit": "active_record/connection_adapters/postgresql_adapter.rb in ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.new_client",
+      "level": "error",
+      "events": 4,
+      "users": 0,
+      "first_seen": "2026-12-17T17:18:10Z",
+      "last_seen": "2026-12-17T17:18:10Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7905007964/",
+      "reason": "new"
+    },
+    {
+      "id": "7905011954",
+      "short_id": "SPOT2FISH_INTEGRATION-3V",
+      "title": "SolidQueue::Job::EnqueueError: ActiveRecord::ConnectionNotEstablished: connection to server at \"[db-host]\", port 5432 failed: Connection refused (SolidQueue::Job::EnqueueError)",
+      "culprit": "active_record/connection_adapters/postgresql_adapter.rb in ActiveRecord::ConnectionAdapters::PostgreSQLAdapter.new_client",
+      "level": "warning",
+      "events": 1,
+      "users": 0,
+      "first_seen": "2026-12-17T17:21:08Z",
+      "last_seen": "2026-12-17T17:21:08Z",
+      "status": "unresolved",
+      "permalink": "https://sentry-solid-65566.sentry.io/issues/7905011954/",
+      "reason": "new"
+    }
+  ],
+  "in_flight_or_skipped": 2
+}

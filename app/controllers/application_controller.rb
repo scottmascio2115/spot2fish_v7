@@ -3,6 +3,7 @@
 class ApplicationController < ActionController::Base
   include Turbo::Native::Navigation
   include RequestLogContext
+  include PrivacySignal
 
   before_action :set_app_variant
   before_action :authenticate_user!, unless: :devise_controller?
@@ -37,14 +38,6 @@ class ApplicationController < ActionController::Base
   # navigation stack); web keeps the marketing root.
   def after_sign_out_path_for(resource_or_scope)
     turbo_native_app? ? new_user_session_path : super
-  end
-
-  # Deliberately raises so an admin can confirm errors reach Sentry. Admin-only:
-  # otherwise any signed-in angler could flood Sentry with errors on demand.
-  def sentry_test
-    return head(:not_found) unless current_user&.admin?
-
-    raise 'This is a test error for Sentry.'
   end
 
   protected

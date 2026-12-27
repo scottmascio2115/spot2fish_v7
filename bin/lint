@@ -8,6 +8,7 @@
 #   yarn lint            ESLint over app/javascript, spec/javascript, e2e
 #   yarn typecheck       tsc --noEmit over the Playwright suite
 #   bin/migration-guard  new migrations are reversible and safe on live tables
+#   bin/voice-check      blog posts and LinkedIn drafts sound like Scott's
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,3 +24,6 @@ yarn -s typecheck
 
 echo "== bin/migration-guard =="
 bin/migration-guard "$@"
+
+echo "== bin/voice-check =="
+bin/voice-check

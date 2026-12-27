@@ -115,7 +115,7 @@ Verdict: pass, 0 findings (privacy-auditor, 2026-12-22, `d7f2b7eb..dcdea4a2`, by
 - The list and "Make private" are scoped to the signed-in angler; only the id is read from the request.
 - The page names no spot, place or coordinate, and `share_recheck_done_at` reaches no payload, view or log.
 - "Make private" leaves no public copy: feed, trophy and the catch's own address all close.
-- Existing behaviour, not from this card: a saved photo link still opens (I-131); a public spot page can list the species for up to 5 minutes; trophy comments stay with the record.
+- Existing behaviour, not from this card: a saved photo link still opens (I-251); a public spot page can list the species for up to 5 minutes; trophy comments stay with the record.
 - Later heads changed only the Dismiss button's class, the flag-off redirect and tests; the auditor has not re-run on them.
 
 ## Log

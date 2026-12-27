@@ -59,6 +59,8 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       get trip_path(trip)
 
       expect(response.body).to include('Forecast', 'The forecast shows up here from Tue, Jun 16')
+      later = response.parsed_body.at_css('.trip-forecast p.trip-forecast__note')
+      expect(later.text.strip).to eq('The forecast shows up here from Tue, Jun 16.')
       expect(frame).to be_nil
       expect(a_request(:any, /nws\.example\.test/)).not_to have_been_made
     end
@@ -99,7 +101,8 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
       expect(response).to have_http_status(:ok)
       expect(frame).to be_present
       blocks = frame.css('.trip-forecast__spot')
-      expect(blocks.map { |block| block.at_css('h6').text.strip }).to eq(['Lake Harriet', 'Mississippi Bend'])
+      expect(blocks.map { |block| block.at_css('.trip-forecast__spot-name').text.strip })
+        .to eq(['Lake Harriet', 'Mississippi Bend'])
       blocks.each do |block|
         expect(block.css('li').map { |li| li.text.strip }).to eq([saturday, saturday_night])
       end
@@ -132,8 +135,97 @@ RSpec.describe 'Trip forecast', :nws_stub, type: :request do
 
       get forecast_trip_path(trip_with(spots))
 
-      expect(frame.css('.trip-forecast__spot h6').map { |h| h.text.strip }).to eq(%w[Alpha Bass Cedar Delta Echo])
-      expect(response.body).to include('Forecast shown for the first 5 spots.')
+      names = frame.css('.trip-forecast__spot-name').map { |name| name.text.strip }
+      expect(names).to eq(%w[Alpha Bass Cedar Delta Echo])
+      expect(frame.css('p.trip-forecast__note').map { |note| note.text.strip })
+        .to eq(['Forecast shown for the first 5 spots.'])
+    end
+
+    it 'renders each spot as a title row and each period as a row with its name, without h6' do
+      stub_success
+
+      get forecast_trip_path(trip_with([lake]))
+
+      expect(frame.css('h6, .card-text')).to be_empty
+      spot = frame.at_css('details.trip-forecast__spot')
+      expect(spot.at_css('summary.trip-forecast__summary > span.trip-forecast__spot-name').text).to eq('Lake Harriet')
+      rows = spot.css('ul.trip-forecast__periods > li.trip-forecast__period')
+      expect(rows.map { |row| row.at_css('.trip-forecast__when').text }).to eq(['Saturday:', 'Saturday Night:'])
+      expect(rows.map { |row| row.at_css('.trip-forecast__details').text })
+        .to eq(['72°F · NW 10 to 15 mph, gusts to 25 mph · 20% rain · Partly Sunny', '55°F · W 5 mph · Mostly Clear'])
+      expect(rows.map { |row| row.text.strip }).to eq([saturday, saturday_night])
+    end
+
+    it 'opens only the first spot with a forecast and closes the rest' do
+      stub_success
+      stub_success('45.10,-93.00')
+
+      get forecast_trip_path(trip_with([river, lake]))
+
+      spots = frame.css('details.trip-forecast__spot')
+      names = spots.map { |spot| spot.at_css('.trip-forecast__spot-name').text }
+      expect(names).to eq(['Lake Harriet', 'Mississippi Bend'])
+      expect(spots.map { |spot| spot.key?('open') }).to eq([true, false])
+      expect(spots.last.css('li.trip-forecast__period').size).to eq(2)
+    end
+
+    it 'opens the first spot with a forecast when the first spot has none' do
+      stub_success
+      stub_success('45.10,-93.00')
+      # First by name, and outside NWS coverage.
+      arctic = create(:spot, users: [member], name: 'Arctic Harbour', lat: -33.86, long: 151.21)
+      stub_nws_points('-33.86,151.21', status: 404, body: '{}')
+
+      get forecast_trip_path(trip_with([river, lake, arctic]))
+
+      names = frame.css('.trip-forecast__spot-name').map(&:text)
+      expect(names).to eq(['Arctic Harbour', 'Lake Harriet', 'Mississippi Bend'])
+      spots = frame.css('details.trip-forecast__spot')
+      expect(spots.map { |spot| [spot.at_css('.trip-forecast__spot-name').text, spot.key?('open')] })
+        .to eq([['Lake Harriet', true], ['Mississippi Bend', false]])
+    end
+
+    it 'shows an unavailable spot as one line that does not open' do
+      stub_success
+      sydney = create(:spot, users: [member], name: 'Sydney Harbour', lat: -33.86, long: 151.21)
+      stub_nws_points('-33.86,151.21', status: 404, body: '{}')
+
+      get forecast_trip_path(trip_with([lake, sydney]))
+
+      harbour = frame.at_css('div.trip-forecast__spot.trip-forecast__spot--unavailable')
+      expect(harbour.at_css('.trip-forecast__spot-name').text).to eq('Sydney Harbour')
+      expect(harbour.at_css('span.trip-forecast__note').text).to eq('Forecast unavailable')
+      expect(harbour.css('details, summary, ul, li, p')).to be_empty
+      expect(frame.css('details.trip-forecast__spot').size).to eq(1)
+    end
+
+    # allow_n_plus_one: the trip page's spot cards (spots/_spot) already query
+    # per spot on main; S2F-155 only orders them (by name). The frame itself is checked
+    # with prosopite on by every other example here.
+    it "lists spots in the order of the trip's spot cards", :allow_n_plus_one do
+      stub_success
+      stub_success('45.10,-93.00')
+      trip = trip_with([river, lake])
+
+      get trip_path(trip)
+      cards = response.parsed_body.css('turbo-frame#spots .m3-spot-card__title').map { |title| title.text.strip }
+      get forecast_trip_path(trip)
+
+      expect(cards).to eq(['Lake Harriet', 'Mississippi Bend'])
+      expect(frame.css('.trip-forecast__spot-name').map(&:text)).to eq(cards)
+    end
+
+    it 'ends with the National Weather Service credit line' do
+      stub_success
+
+      get forecast_trip_path(trip_with([lake], last_day: Date.new(2026, 6, 20)))
+
+      paragraphs = frame.css('p')
+      expect(paragraphs.map { |paragraph| [paragraph['class'], paragraph.text.strip] }).to eq(
+        [['trip-forecast__note', 'Later trip days appear as the forecast reaches them.'],
+         ['trip-forecast__source', 'Forecast from the National Weather Service']]
+      )
+      expect(frame.element_children.last).to eq(paragraphs.last)
     end
 
     it 'shows Forecast unavailable for an uncovered spot and the forecast for the rest' do

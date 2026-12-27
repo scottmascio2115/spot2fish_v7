@@ -16,11 +16,12 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('Scott Mascio', 'Director of Software Engineering', AgenticFlowsHelper::LINKEDIN_URL)
     end
 
-    it 'lists every agent defined in .claude/agents' do
+    it 'lists every agent defined in .claude/agents, except the ones left off on purpose' do
       names = Rails.root.glob('.claude/agents/*.md').map { |path| path.basename('.md').to_s }
+      shown = names.select { |name| response.body.include?("/.claude/agents/#{name}.md") }
 
       expect(names).not_to be_empty
-      names.each { |name| expect(response.body).to include("/.claude/agents/#{name}.md") }
+      expect(names - shown).to match_array(AgentCatalog::UNLISTED)
     end
 
     it 'lists the scheduled agent runs and the scheduled CI workflows' do
@@ -53,6 +54,21 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('id="tdd"', 'Test-driven, at every level')
       expect(response.body).to include('end-to-end', 'request specs', 'unit specs', 'red before green')
       expect(response.body).to include('failing tests first', 'builds it test-driven')
+    end
+
+    it 'says the agents are tested too: their rules on every change, their behaviour after a prompt edit' do
+      card = response.parsed_body.at_css('#principles #agent-specs')
+      expect(card.at_css('h3').text).to eq('The agents have tests too')
+      expect(card.text.squish).to include('on every pull request', 'planted problem', 'A script grades the answer',
+                                          'only after its prompt changes')
+      expect(card.css('a').pluck('href')).to include(a_string_ending_with('/docs/agent_specs.md'))
+      expect(Rails.root.join('docs/agent_specs.md')).to exist
+    end
+
+    it 'counts the design principles it lists' do
+      words = %w[zero one two three four five six seven eight nine ten]
+      count = words[response.parsed_body.css('#principles .af-principle').size]
+      expect(response.parsed_body.at_css('#principles .af-lede').text).to include("took #{count} rules")
     end
 
     it 'tells the recent production wins, with the flag rollout live' do
@@ -93,6 +109,61 @@ RSpec.describe 'Agentic flow page', type: :request do
 
       sensitive.compact_blank.each { |value| expect(response.body).not_to include(value) }
       expect(response.body).not_to match(/[\w.+-]+@(?!spot2fish)[\w-]+\.[a-z]{2,}/i)
+    end
+  end
+
+  describe 'view counts' do
+    let(:browser) { 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15' }
+    let(:headers) { { 'User-Agent' => browser } }
+
+    def seed_views(count)
+      BlogPageView.insert_all(Array.new(count) do |i|
+        { page: BlogPageView::AGENTIC_FLOW, viewed_on: Time.zone.today, visitor_digest: format('%064x', i),
+          created_at: Time.current }
+      end)
+    end
+
+    def shown_count
+      get agentic_flow_path
+      response.parsed_body.at_css('.af-hero__byline .af-views')&.text
+    end
+
+    it 'wires the beacon into the page' do
+      get agentic_flow_path
+      beacon = response.parsed_body.at_css('[data-controller="blog-view"]')
+      expect(beacon['data-blog-view-url-value']).to eq(agentic_flow_views_path)
+    end
+
+    it 'counts a signed-out reader once a day, with no CSRF token' do
+      2.times { post(agentic_flow_views_path, headers:) }
+
+      expect(response).to have_http_status(:no_content)
+      expect(BlogPageView.totals).to eq(BlogPageView::AGENTIC_FLOW => 1)
+    end
+
+    it 'does not count bots, admins or readers who ask not to be tracked' do
+      post agentic_flow_views_path, headers: { 'User-Agent' => 'Googlebot/2.1' }
+      post agentic_flow_views_path, headers: headers.merge('DNT' => '1')
+      post agentic_flow_views_path, headers: headers.merge('Sec-GPC' => '1')
+      sign_in create(:user, :admin)
+      post(agentic_flow_views_path, headers:)
+
+      expect(response).to have_http_status(:no_content)
+      expect(BlogPageView.count).to eq(0)
+    end
+
+    it 'shows the count in the hero only from the threshold' do
+      seed_views(BlogPageView::PUBLIC_THRESHOLD - 1)
+      expect(shown_count).to be_nil
+
+      BlogPageView.delete_all
+      seed_views(1_234)
+      expect(shown_count).to eq('1,234 views')
+    end
+
+    it 'shares the per-address beacon throttle with the blog' do
+      request = Rack::Attack::Request.new(Rack::MockRequest.env_for(agentic_flow_views_path, method: 'POST'))
+      expect(Rack::Attack.blog_view_request?(request)).to be(true)
     end
   end
 

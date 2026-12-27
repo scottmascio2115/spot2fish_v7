@@ -4,14 +4,17 @@
 # One dispatcher and one worker; every job in this app is short and I/O-bound,
 # and volume is low, so a single worker with a few threads is plenty.
 # config/database.yml sizes the connection pool from the same JOB_THREADS value.
+# JOB_THREADS and JOB_CONCURRENCY are whole numbers, 1 or more; anything else
+# falls back to the default (3 threads, 1 process) with a boot warning
+# (EnvNumber, lib/env_number.rb).
 default: &default
   dispatchers:
     - polling_interval: 1
       batch_size: 500
   workers:
     - queues: "*"
-      threads: <%= ENV.fetch("JOB_THREADS", 3) %>
-      processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
+      threads: <%= EnvNumber.integer(ENV.fetch("JOB_THREADS", nil), name: "JOB_THREADS", default: 3, min: 1) %>
+      processes: <%= EnvNumber.integer(ENV.fetch("JOB_CONCURRENCY", nil), name: "JOB_CONCURRENCY", default: 1, min: 1) %>
       polling_interval: 1
 
 development:

@@ -1,7 +1,7 @@
 ---
 id: S2F-071
 title: The switched-off trip-invite jobs and mailer are deleted, so nothing in the app can turn a typed address into an account
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-071-delete-dead-trip-invite-code
 depends_on: [S2F-070]   # must be merged before dev starts (ready_to_release on 2026-12-17): this card edits the flag-off contexts S2F-070 created in the trips specs

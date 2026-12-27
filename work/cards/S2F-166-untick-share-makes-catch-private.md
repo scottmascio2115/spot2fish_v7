@@ -2,7 +2,7 @@
 id: S2F-166
 title: Unticking "Share this catch with your crew" makes the catch private
 status: released
-idea: I-120
+idea: I-240
 branch: card/S2F-166-untick-share-makes-catch-private
 depends_on: []
 touches_schema: false
@@ -20,7 +20,7 @@ pr: 409
 ---
 
 ## Why
-I-120, a privacy bug live in production. An angler edits a shared catch, unticks "Share this catch
+I-240, a privacy bug live in production. An angler edits a shared catch, unticks "Share this catch
 with your crew" and saves. The page says "Catch was successfully updated." but the catch stays
 public: an unticked `md-checkbox` sends nothing, so `CatchesController#update` keeps the old value.
 

@@ -71,7 +71,7 @@ class MutationJob
            end
     $stdout.flush
     exit!(code.to_i.zero? ? 0 : [code.to_i, 1].max)
-  rescue Exception => e # rubocop:disable Lint/RescueException
+  rescue Exception => e # rubocop:disable Lint/RescueException -- forked child: any exception, even SystemExit, must end in exit!(1) so the parent's at_exit hooks never run here
     warn "#{e.class}: #{e.message}"
     exit!(1)
   end

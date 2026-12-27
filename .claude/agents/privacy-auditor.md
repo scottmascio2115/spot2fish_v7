@@ -1,6 +1,6 @@
 ---
 name: privacy-auditor
-description: Scans a diff, branch, or PR for Spot2Fish privacy leaks (raw spot lat/long, new public or crawlable surfaces not built on Spot.publicly_listed, untrusted spot_id or user ids from params, user data in public payloads) and reports findings with file:line. Read-only; never edits code. Spawned by the /privacy-audit skill or by the reviewer.
+description: Scans a diff, branch, or PR for Spot2Fish privacy leaks (raw spot lat/long, new public or crawlable surfaces not built on Spot.publicly_listed, untrusted spot_id or user ids from params, user data in public payloads) and reports findings with file:line. Read-only; never edits code. Spawned by the /privacy-audit skill or by the feature-loop orchestrator.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

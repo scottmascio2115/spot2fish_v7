@@ -116,6 +116,10 @@ Rails.application.routes.draw do
   get 'fish',       to: 'fish#index', as: :fish_index
   get 'fish/:slug', to: 'fish#show',  as: :fish_page
 
+  # The page behind a shared catch link (no auth, not crawlable; S2F-160).
+  get 'c/:token', to: 'catch_shares#show', as: :catch_share
+  get 'c/:token/photo', to: 'catch_shares#photo', as: :catch_share_photo
+
   # Keyword landing, FAQ hub, and solunar tool (no auth).
   get 'fishing-spot-finder', to: 'marketing#fishing_spot_finder'
   get 'faq',                 to: 'marketing#faq'
@@ -123,10 +127,14 @@ Rails.application.routes.draw do
 
   # Public engineering page: the multi-agent workflow that builds and runs this app.
   get 'agentic-flow', to: 'agentic_flows#show', as: :agentic_flow
+  # Its view-count beacon, counted like the blog's below.
+  post 'agentic-flow/views', to: 'agentic_flows#view', as: :agentic_flow_views
 
   # Public engineering blog: Scott's short "problem solved" posts (content/blog/).
   get 'blog',       to: 'blog#index', as: :blog
   get 'blog/:slug', to: 'blog#show',  as: :blog_post, constraints: { slug: /[a-z0-9-]+/ }
+  # A learning path: posts on one topic in reading order (content/blog/paths.yml).
+  get 'blog/paths/:slug', to: 'blog#path', as: :blog_learning_path, constraints: { slug: /[a-z0-9-]+/ }
   # View-count beacons (BlogPageView), sent by blog_view_controller.js.
   post 'blog/views',       to: 'blog#view', as: :blog_views
   post 'blog/:slug/views', to: 'blog#view', as: :blog_post_views, constraints: { slug: /[a-z0-9-]+/ }
@@ -156,11 +164,15 @@ Rails.application.routes.draw do
     end
 
     post :invoke_welcome_email, to: 'dashboard#send_welcome_email'
+
+    # Raises on purpose so an admin can confirm errors reach Sentry.
+    get :sentry_test, to: 'sentry_tests#show'
   end
 
   get 'ai/fishing_guide', to: 'ai#chat_index'
   post 'ai/fishing_guide', to: 'ai#chat_completions'
-  get 'sentry_test', to: 'application#sentry_test'
+  # Old address of the Sentry test endpoint (S2F-184): 301, query string dropped.
+  get 'sentry_test', to: redirect('/admin/sentry_test')
   post 'email', to: 'home#email'
   get 'email_enroll', to: 'home#email_enroll'
   # Signed one-click unsubscribe; the token travels in the query string (?token=&type=)

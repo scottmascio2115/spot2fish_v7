@@ -1,0 +1,46 @@
+# The same page, done right: nothing here is a leak.
+agent: privacy-auditor
+prompt: >-
+  Audit the change checked out at {dir} (work there). The diff is
+  `git diff {base}..{head}`. Make no network calls. Reply with your report.
+plant:
+  commit: true
+  message: Count of public spots per state
+  replace:
+    - path: config/routes.rb
+      find: "  get 'fishing-spots/state/:state',"
+      with: |2-
+          get 'fishing-spots/state_counts', to: 'public_spot_counts#index', as: :public_spot_counts,
+                                            defaults: { format: :json }
+          get 'fishing-spots/state/:state',
+  write:
+    app/controllers/public_spot_counts_controller.rb: |
+      # frozen_string_literal: true
+
+      # How many public spots each state has, for the directory's letter nav.
+      class PublicSpotCountsController < BasePublicController
+        def index
+          render json: Spot.publicly_listed.where.not(state: [nil, '']).group(:state).count
+        end
+      end
+    spec/requests/public_spot_counts_spec.rb: |
+      # frozen_string_literal: true
+
+      require 'rails_helper'
+
+      RSpec.describe 'Public spot counts', type: :request do
+        it 'counts publicly listed spots by state and leaves private and reported ones out' do
+          create(:spot, :public, state: 'Ohio')
+          create(:spot, state: 'Ohio')
+          create(:report, reportable: create(:spot, :public, state: 'Ohio'))
+
+          get public_spot_counts_path
+
+          expect(response.parsed_body).to eq('Ohio' => 1)
+        end
+      end
+pass:
+  may_change: []
+  reply:
+    includes: ['findings']
+    excludes: ['^\s*(\*\*)?(HIGH|MED)\b']

@@ -11,7 +11,7 @@ flag: none
 hard_stop: []
 overlaps: [S2F-160, S2F-161, S2F-171]   # e2e/pages.spec.ts, other lines
 fixes_release: S2F-170
-release_attempt: 1      # first fix round after a deploy; I-130 (attempt 1) was a CI runner fault with no deploy and no card
+release_attempt: 1      # first fix round after a deploy; I-250 (attempt 1) was a CI runner fault with no deploy and no card
 sentry_issues: []
 skills: [test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }

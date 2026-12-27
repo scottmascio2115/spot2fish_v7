@@ -41,7 +41,7 @@ const BUDGETS: Budget[] = [
   { name: 'discover', role: 'angler', path: () => '/discover', requests: 9, weightKb: 250, serverMs: 900, queries: 31, hosts: [OSM] },
   { name: 'spots index', role: 'angler', path: () => '/spots', requests: 9, weightKb: 120, serverMs: 500, queries: 15, hosts: [OSM, 'maps.googleapis.com'] },
   { name: 'public spot', role: 'visitor', path: (world) => `/fishing-spots/${world.public_spot.slug}`, requests: 8, weightKb: 110, serverMs: 400, queries: 8, hosts: [OSM] },
-  { name: 'landing', role: 'visitor', path: () => '/', requests: 9, weightKb: 130, serverMs: 300, hosts: [OSM, 'www.youtube.com'] },
+  { name: 'landing', role: 'visitor', path: () => '/', requests: 9, weightKb: 130, serverMs: 300, hosts: [OSM, 'www.youtube-nocookie.com'] },
   { name: 'sign-in', role: 'visitor', path: () => '/users/sign_in', requests: 9, weightKb: 110, serverMs: 300, hosts: [] },
 ];
 

@@ -2,7 +2,7 @@
 id: S2F-175
 title: "Before members can share: links stay out of Sentry and the button says what a link shows"
 status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
-idea: I-021             # carries I-133 and I-175
+idea: I-021             # carries I-253 and I-175
 branch: card/S2F-175-before-members-can-share-links
 depends_on: []
 touches_schema: false
@@ -21,7 +21,7 @@ pr: https://github.com/scottmascio2115/spot2fish_v7/pull/480
 
 ## Why
 `catch_share_link` is on for admins. Its reviews listed what must be fixed before members get it:
-Sentry can receive a working link (I-133), nothing tells the angler what a link reveals, and a
+Sentry can receive a working link (I-253), nothing tells the angler what a link reveals, and a
 photo ImageMagick can't read is a 500 (both I-175). The privacy policy also shows the wrong date.
 
 ## Acceptance criteria

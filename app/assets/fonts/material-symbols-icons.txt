@@ -54,6 +54,7 @@ schedule
 search
 set_meal
 settings
+share
 shield_person
 smart_toy
 touch_app

@@ -22,7 +22,8 @@ RSpec.describe 'Job retry policy', type: :job do
     WinbackEmailJob => [],
     TrophyBeatenNoticeJob => [1, 1]
   }
-  idempotent_jobs = [ModeratePhotoJob, GeocodeSpotJob, UnfurlLinkJob, QueueSmokeJob, ConnectNewAnglerJob]
+  idempotent_jobs = [ModeratePhotoJob, GeocodeSpotJob, UnfurlLinkJob, QueueSmokeJob, ConnectNewAnglerJob,
+                     ScrubPhotoLocationJob, DiscardPhotoVariantsJob]
 
   before { allow(Sentry).to receive(:capture_exception) }
 

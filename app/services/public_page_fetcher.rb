@@ -42,12 +42,16 @@ class PublicPageFetcher
   # carrier-grade NAT networks, link-local (cloud metadata lives there),
   # multicast and reserved space, and the IPv6 ranges that wrap an IPv4
   # address (NAT64, 6to4, Teredo), which could smuggle one of the above.
-  # IPv4-mapped IPv6 addresses are unwrapped and checked as IPv4.
+  # The deprecated IPv4-compatible (::/96, "::a.b.c.d") and IPv4-translated
+  # (::ffff:0:0:0/96, RFC 2765) forms also wrap an IPv4 address; both ranges
+  # are blocked whole, whatever address they wrap. ::/128 and ::1/128 sit
+  # inside ::/96 and stay listed as the named cases.
+  # IPv4-mapped IPv6 addresses (::ffff:0:0/96) are unwrapped and checked as IPv4.
   BLOCKED_RANGES = %w[
     0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12
     192.0.0.0/24 192.168.0.0/16 198.18.0.0/15 224.0.0.0/4 240.0.0.0/4
-    ::/128 ::1/128 64:ff9b::/96 64:ff9b:1::/48 100::/64 2001::/32 2002::/16
-    fc00::/7 fe80::/10 fec0::/10 ff00::/8
+    ::/128 ::1/128 ::/96 ::ffff:0:0:0/96 64:ff9b::/96 64:ff9b:1::/48 100::/64
+    2001::/32 2002::/16 fc00::/7 fe80::/10 fec0::/10 ff00::/8
   ].map { |range| IPAddr.new(range) }.freeze
 
   def self.fetch(url)

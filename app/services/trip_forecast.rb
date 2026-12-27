@@ -5,7 +5,10 @@
 #
 #   forecast = TripForecast.new(trip)
 #   forecast.window   # => :soon (fetch), :later (say when), :ended (no card)
-#   forecast.entries  # => [#<data TripForecast::Entry spot=..., status=:ok, lines=[...]>, ...]
+#   forecast.entries  # => [#<data TripForecast::Entry spot=..., status=:ok, lines=[#<data Line ...>]>, ...]
+#
+# It covers the first MAX_SPOTS spots by name (Trip#ordered_spots); the trip
+# page's spot cards use the same order.
 #
 # NWS forecasts about 7 days ahead, so the card only fetches for a trip under
 # way or starting within today + 6. Positions go to NWS through NwsForecast,
@@ -24,6 +27,12 @@ class TripForecast
   SEEN_THROTTLE = 1.hour
 
   Entry = Data.define(:spot, :status, :lines)
+
+  # One forecast period: its name ("Sunday Night") and the rest of the row
+  # ("68°F · NW 10 to 15 mph · Mostly Clear"). to_s is the full row.
+  Line = Data.define(:name, :details) do
+    def to_s = "#{name}: #{details}"
+  end
 
   attr_reader :trip
 
@@ -60,7 +69,7 @@ class TripForecast
   def beyond_forecast? = last_day > last_forecast_day
 
   def spots
-    @spots ||= trip.spots.order(:name, :id).limit(MAX_SPOTS).to_a
+    @spots ||= trip.ordered_spots.limit(MAX_SPOTS).to_a
   end
 
   def more_spots? = trip.spots.count > MAX_SPOTS
@@ -70,13 +79,16 @@ class TripForecast
   end
 
   # "Saturday: 41°F · NW 10 to 15 mph, gusts to 25 mph · 20% rain · Partly Sunny"
-  def line_for(period)
+  def line_for(period) = Line.new(name: period.name, details: details_for(period)).to_s
+
+  # Everything after "Saturday: ", leaving out a missing gust or rain chance.
+  def details_for(period)
     wind = "#{period.wind_direction} #{period.wind_speed}"
     wind += ", gusts to #{period.gust_mph} mph" if period.gust_mph
     parts = ["#{period.temperature_f}°F", wind]
     parts << "#{period.precip_pct}% rain" unless period.precip_pct.nil?
     parts << period.short_forecast
-    "#{period.name}: #{parts.join(' · ')}"
+    parts.join(' · ')
   end
 
   private
@@ -112,7 +124,8 @@ class TripForecast
     periods = result&.status == :ok ? result.periods.select { |period| days.cover?(period.starts_at.to_date) } : []
     return Entry.new(spot: spot, status: :unavailable, lines: []) if periods.empty?
 
-    Entry.new(spot: spot, status: :ok, lines: periods.map { |period| line_for(period) })
+    Entry.new(spot: spot, status: :ok,
+              lines: periods.map { |period| Line.new(name: period.name, details: details_for(period)) })
   end
 
   # The position NWS is asked for, as NwsForecast rounds it, or nil for a spot

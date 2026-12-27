@@ -88,7 +88,7 @@ end
 
 begin
   # One straight run per format; splitting it up would only hide the sequence.
-  fixtures.each do |content_type, path| # rubocop:disable Metrics/BlockLength
+  fixtures.each do |content_type, path| # rubocop:disable Metrics/BlockLength -- one straight run per format; splitting it would only hide the sequence
     name = File.basename(path)
     bytes = File.binread(path)
     puts "\n== #{content_type} (#{name}, #{bytes.bytesize} bytes)"

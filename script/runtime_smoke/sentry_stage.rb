@@ -12,12 +12,15 @@ module RuntimeSmoke
   # listener inside this script, so nothing leaves the machine; what arrives
   # there is exactly what Sentry would have been sent.
   #
-  # The failing request is the app's own admin-only /sentry_test, reached by
+  # The failing request is the app's own admin-only /admin/sentry_test, reached by
   # creating an admin in the throwaway database and signing in over HTTP.
   module SentryStage
     extend RuntimeSmoke
 
-    ALLOWED_ITEM_TYPES = %w[event transaction sessions client_report].freeze
+    # check_in: the OperationsCheck recurring task's cron monitor check-in, sent
+    # every 10 minutes by the Puma-hosted Solid Queue supervisor; it can land
+    # while this stage listens. The leak check below still scans it.
+    ALLOWED_ITEM_TYPES = %w[event transaction sessions client_report check_in].freeze
     LATITUDE = '27.951234'
     LONGITUDE = '-82.456789'
     FORWARDED_IP = '203.0.113.201'
@@ -150,15 +153,15 @@ module RuntimeSmoke
         runner(CREATE_ADMIN, stdin: "#{email}\n#{password}\n").include?('created')
       end
 
-      anonymous = server.get('/sentry_test')
-      check('/sentry_test is not reachable signed out') { %w[302 303 404].include?(anonymous.code) }
+      anonymous = server.get('/admin/sentry_test')
+      check('/admin/sentry_test is not reachable signed out') { %w[302 303 404].include?(anonymous.code) }
 
       cookie = sign_in(server, email, password)
-      response = server.get("/sentry_test?lat=#{LATITUDE}&lng=#{LONGITUDE}", headers: {
+      response = server.get("/admin/sentry_test?lat=#{LATITUDE}&lng=#{LONGITUDE}", headers: {
                               'Cookie' => cookie, 'X-Forwarded-For' => FORWARDED_IP,
                               'Referer' => "https://example.test/discover?lat=#{LATITUDE}&lng=#{LONGITUDE}"
                             })
-      check('the signed-in admin gets a 500 from /sentry_test') { response.code == '500' }
+      check('the signed-in admin gets a 500 from /admin/sentry_test') { response.code == '500' }
 
       events = wait_until(30) { error_events(listener).then { |found| found unless found.empty? } }
       check('an error envelope arrives at the DSN') { events }
@@ -191,9 +194,9 @@ module RuntimeSmoke
 
     def inspect_event(event, listener, secrets)
       exception = event.dig('exception', 'values').to_a.last.to_h
-      check('it is the RuntimeError raised by ApplicationController#sentry_test') do
+      check('it is the RuntimeError raised by Admin::SentryTestsController#show') do
         exception['type'] == 'RuntimeError' && exception['value'].to_s.include?('This is a test error for Sentry.') &&
-          event['transaction'] == 'ApplicationController#sentry_test'
+          event['transaction'] == 'Admin::SentryTestsController#show'
       end
       check('it is marked production, unhandled, with a stack trace and a request id tag') do
         event['environment'] == 'production' && exception.dig('mechanism', 'handled') == false &&
@@ -207,13 +210,13 @@ module RuntimeSmoke
         !request['url'].to_s.include?('?') && !request.key?('data') && !request.key?('query_string') &&
           request.dig('headers', 'Cookie') == '[Filtered]' && request['cookies'].to_h.empty?
       end
-      check('the Referer lost its query string and no user is attached') do
-        request.dig('headers', 'Referer') == 'https://example.test/discover' && event['user'].to_h.empty?
+      check('there is no Referer header and no user is attached') do
+        !request['headers'].to_h.key?('Referer') && event['user'].to_h.empty?
       end
 
       transactions = wait_until(20) do
         found = listener.items.select { |item| item[:type] == 'transaction' }
-        found if found.any? { |item| item[:payload]['transaction'] == 'ApplicationController#sentry_test' }
+        found if found.any? { |item| item[:payload]['transaction'] == 'Admin::SentryTestsController#show' }
       end
       check('with the sample rate at 1.0, transactions arrive too, the failing request among them') { transactions }
 
@@ -222,7 +225,8 @@ module RuntimeSmoke
       leaked = secrets.select { |secret| everything.include?(secret) }
       check('no envelope contains the email, password, session cookie, coordinates or client IP') { leaked.empty? }
       types = listener.items.map { |item| item[:type] }.uniq
-      check("only events, transactions, sessions and client reports were sent (#{types.sort.join(', ')})") do
+      sent = types.sort.join(', ')
+      check("only events, transactions, sessions, client reports and cron check-ins were sent (#{sent})") do
         (types - ALLOWED_ITEM_TYPES).empty?
       end
     end

@@ -209,12 +209,15 @@ RSpec.describe 'lookup-index and lock-timeout migrations', :without_transaction 
       stub_const('DbIntegrity::SafeConstraints::LOCK_TIMEOUT', '200ms')
       stub_const('DbIntegrity::SafeConstraints::LOCK_ATTEMPTS', 3)
       stub_const('DbIntegrity::SafeConstraints::LOCK_RETRY_SLEEP', 0)
+      # Read before it changes: `connection` is still on the scratch schema when
+      # `after` runs, and this connection goes back to the pool for other specs.
+      @other_path = other.schema_search_path
       other.schema_search_path = scratch
     end
 
     after do
       other.rollback_db_transaction # a no-op (with a notice) when the example already released the lock
-      other.schema_search_path = connection.schema_search_path
+      other.schema_search_path = @other_path
       ActiveRecord::Base.connection_pool.checkin(other)
     end
 

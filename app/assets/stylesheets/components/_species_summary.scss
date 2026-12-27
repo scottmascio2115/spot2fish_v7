@@ -1,0 +1,40 @@
+// "Your species" on the owner's logbook (S2F-151): a closed native <details>
+// above the catch list. Its own classes, not the catch form's
+// .m3-catch-details, so the form's "Add details" expander stays the only
+// .m3-catch-details__summary on the logbook (journeys and specs select it).
+.m3-species-summary {
+  margin: 0 0 0.75rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+    list-style: none;
+    user-select: none;
+
+    &::-webkit-details-marker { display: none; }
+
+    .material-symbols-outlined { color: var(--md-sys-color-primary); }
+  }
+
+  &[open] &__summary { border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+
+  &__list {
+    margin: 0;
+    padding: 0.75rem 1rem 0.25rem;
+    list-style: none;
+  }
+
+  &__row { margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+
+  &__count {
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 0.875rem;
+  }
+}

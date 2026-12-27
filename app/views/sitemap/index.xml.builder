@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 xml.instruct!
-xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do # rubocop:disable Metrics/BlockLength
+xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do # rubocop:disable Metrics/BlockLength -- the sitemap is one urlset block that lists each group of public pages
   # --- Static public pages ---------------------------------------------------
   add_url = lambda do |loc, changefreq:, priority:, lastmod: Time.current.to_date.iso8601|
     xml.url do
@@ -48,6 +48,9 @@ xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do # rubocop:dis
   end
 
   # --- Engineering blog posts -----------------------------------------------
+  @blog_paths.each do |path|
+    add_url.call(blog_learning_path_url(path.slug), changefreq: 'monthly', priority: 0.4)
+  end
   @blog_posts.each do |post|
     add_url.call(blog_post_url(post.slug), changefreq: 'yearly', priority: 0.4, lastmod: post.date.iso8601)
   end

@@ -1,7 +1,7 @@
 ---
 id: S2F-073
 title: The upgrade-path check accepts exactly one documented table drop (trip_emails), and the runbook's schema-rollback section stops naming a fixed baseline
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-073-upgrade-path-accepts-trip-emails-drop
 depends_on: []          # independent of the app code; must merge before S2F-074

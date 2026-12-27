@@ -101,7 +101,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-22 reviewer: `Diff identity: same` on `2d7a3a66` (was `6c89dc07`) after the clean catch-up with main `d7f2b7eb`; approve stands; `CI gate` must be green on this head
 - 2026-12-22 risk-scorer: `2d7a3a66` against main `d7f2b7eb`: auto_merge/medium, changed lines 14/14, 0 gaps; `CI gate` still running at 20:16Z (no failures), must be green before merge
 - 2026-12-22 releaser: merged PR 427 (squash, head `2d7a3a66`) as `6410a451` at 20:48:14Z; rollback target Heroku v274, `d7f2b7eb`. Re-checked: `CI gate` success, QA pass, Risk auto_merge, hard stops none, PR clean and up to date, slot free (`--cap 99`). No `## Visual` or `## Privacy` section: neither check ran. S2F-165 (PR 418) not live before 2026-12-23 02:48Z at the earliest
-- 2026-12-22 release-watcher: **not released**. Heroku held `6410a451`: `CI gate` on `main` failed at 21:20Z only because iOS UI got no macOS runner (both attempts). Production stays on v274 (`d7f2b7eb`), nothing rolled back, no code defect found. Fix idea I-130; needs Scott to re-run iOS UI and then `CI gate`
+- 2026-12-22 release-watcher: **not released**. Heroku held `6410a451`: `CI gate` on `main` failed at 21:20Z only because iOS UI got no macOS runner (both attempts). Production stays on v274 (`d7f2b7eb`), nothing rolled back, no code defect found. Fix idea I-250; needs Scott to re-run iOS UI and then `CI gate`
 - 2026-12-23 release-watcher: **released** as v277 (2026-12-22T23:55:21Z, merge S2F-174 (PR 434, `27ad1470`)); post-deploy gate 72 of 72 and health checks passed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51202687671), Sentry healthy for 30 minutes, live signal checks pass. PR 418 not before 2026-12-23T05:55:21Z
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
@@ -252,7 +252,7 @@ Old base `5fca45fa99854271efbf3f36592885b9bf35b838`, old head `6c89dc0764d496bb3
   - Live-site signal checks: **not done**. This session's network policy refuses `spot2fish.com` (HTTP 403 from the proxy), and the release is not live anyway.
   - Undone: nothing; production never ran the change.
   - `main` holds code production does not run: release freeze (workflow rule 8). A later merge that does not trigger iOS UI could pass `CI gate` and deploy this change with it.
-  - Fix idea: I-130 (release attempt 1).
+  - Fix idea: I-250 (release attempt 1).
   - Status: needs_scott.
 - 2026-12-22 v275 (`87f9f6b2`, with PR 417) went live at 22:26:49Z, failed the post-deploy gate on one browser test (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51186337065) and was rolled back as v276 at 22:30:20Z. This supersedes "never deployed" above.
 - **Released** with S2F-174 (release-watcher, 2026-12-23). The entries above about the failure, the freeze and needs_scott are history.

@@ -25,10 +25,10 @@ const html = ({ bait = "Wacky Senko", spotNote = true, baitNote = true } = {}) =
 `
 
 describe("catch_prefill_controller", () => {
-  let element, select, bait, note, spotNote, baitNote
+  let element, controller, select, bait, note, spotNote, baitNote
 
   async function setup(options) {
-    ;({ element } = await mount("catch-prefill", CatchPrefillController, html(options)))
+    ;({ element, controller } = await mount("catch-prefill", CatchPrefillController, html(options)))
     select = element.querySelector("select")
     bait = element.querySelector("#catch_bait_used")
     note = element.querySelector("[data-catch-prefill-target='note']")
@@ -129,5 +129,18 @@ describe("catch_prefill_controller", () => {
 
     expect(bait.value).toBe('Chatter "bait" <b>')
     expect(note.hidden).toBe(false)
+  })
+
+  it("clear empties the bait and the note, also one that was typed, and then follows the spot again", async () => {
+    for (const typed of [null, "Topwater Frog"]) {
+      await setup()
+      if (typed) bait.value = typed
+      controller.clear()
+      expect([bait.value, note.hidden]).toEqual(["", true])
+
+      choose("9")
+      expect(bait.value).toBe('Chatter "bait" <b>')
+      expect([note.hidden, spotNote.hidden, baitNote.hidden]).toEqual([false, true, false])
+    }
   })
 })
