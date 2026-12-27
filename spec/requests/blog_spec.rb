@@ -83,7 +83,8 @@ RSpec.describe 'Engineering blog' do
 
     it 'lists the most viewed first without printing counts below the threshold' do
       rows = Array.new(2) do |i|
-        { page: BlogPost.entries.last.view_key, viewed_on: Time.zone.today, visitor_digest: format('%064x', i), created_at: Time.current }
+        { page: BlogPost.entries.last.view_key, viewed_on: Time.zone.today, visitor_digest: format('%064x', i),
+          created_at: Time.current }
       end
       BlogPageView.insert_all(rows)
 
@@ -110,7 +111,8 @@ RSpec.describe 'Engineering blog' do
       tag = post_record.tags.first
       get blog_path(tag:, sort: 'oldest')
 
-      expect(listed).to eq(BlogPost.entries.select { |entry| entry.tags.include?(tag) }.map { |entry| address(entry) }.reverse)
+      tagged = BlogPost.entries.select { |entry| entry.tags.include?(tag) }
+      expect(listed).to eq(tagged.reverse.map { |entry| address(entry) })
       expect(page.at_css('nav.blog-tags [aria-current]').text).to include(BlogPost::TAGS.fetch(tag))
       expect(page.css('.blog-sort a').pluck('href')).to all(include("tag=#{tag}"))
       expect(page.at_css('.blog-find input[name=tag]')['value']).to eq(tag)
@@ -278,7 +280,7 @@ RSpec.describe 'Engineering blog' do
     end
 
     it 'offers another path after the last step, and to a post in no path' do
-      path, other = BlogPath.published.partition { |item| item.posts.last.is_a?(BlogPost) }.map(&:first)
+      other, path = BlogPath.published.partition { |item| item.posts.last.is_a?(BlogPage) }.map(&:first)
       get blog_post_path(path.posts.last.slug)
       expect(response.parsed_body.css('.blog-next a').pluck('href')).to include(blog_learning_path_path(other.slug))
 

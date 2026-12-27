@@ -32,7 +32,9 @@ RSpec.describe BlogPage do
   it 'is found by tag and by the words in its title, summary and tag names' do
     pages = [build(title: 'The Loop', summary: 'Hard stops')]
     found = ->(**filter) { BlogPost.filtered(pages, **filter).size }
-    expect([found.call(query: 'loop hard TESTING'), found.call(tag: 'testing'), found.call(tag: 'tdd')]).to eq([1, 1, 0])
+    expect(found.call(query: 'loop hard TESTING')).to eq(1)
+    expect(found.call(tag: 'testing')).to eq(1)
+    expect(found.call(tag: 'tdd')).to eq(0)
   end
 
   it 'sorts by the views of its own key' do
@@ -44,8 +46,9 @@ RSpec.describe BlogPage do
   it 'reports a bad slug, blank fields, a missing reading time, an unknown tag and an outside address' do
     page = build(slug: 'Bad Slug', title: '', summary: '', view_key: '', minutes: nil, tags: ['fishing'],
                  href: 'https://example.com')
-    expect(page.problems).to eq(['slug must be lowercase words joined by dashes', 'title is missing',
-                                 'summary is missing', 'view_key is missing', 'minutes must be a whole number above 0',
+    expect(page.problems).to eq(['title is missing', 'summary is missing', 'view_key is missing',
+                                 'slug must be lowercase words joined by dashes',
+                                 'minutes must be a whole number above 0',
                                  'href must be a page of this site, like /agentic-flow',
                                  'tag fishing is not in BlogPost::TAGS'])
   end
