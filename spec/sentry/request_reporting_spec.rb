@@ -377,13 +377,17 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
 
     it 'sends no shared catch token with an error, page or photo', :aggregate_failures do
       token
-      allow(CatchShare).to receive(:find!).and_raise(ArgumentError, 'boom')
+      allow(CatchShare).to receive(:find!) do |given, **|
+        raise ArgumentError, "cannot open http://www.example.com/c/#{given}/photo, nor /s/#{given}"
+      end
       ["/c/#{token}", "/c/#{token}/photo"].each do |path|
         expect { get path, headers: headers }.to raise_error(ArgumentError)
       end
 
       actions = %w[CatchSharesController#show CatchSharesController#photo]
       expect(sentry_error_events.map { |event| sent(event)['transaction'] }).to eq(actions)
+      expect(sentry_error_events.map { |event| sent(event)['exception']['values'].last['value'] })
+        .to all(start_with('cannot open http://www.example.com/c/[Filtered] nor /s/[Filtered]'))
       expect(transactions).to eq(actions)
       expect_no_token
     end
@@ -392,15 +396,18 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     it 'sends no shared catch token when the request is throttled or matches no route', :aggregate_failures do
       original = Rack::Attack.cache.store
       Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
-      get "/c/#{token}/more", headers: headers
-      expect(response).to have_http_status(:not_found)
+      ["/c/#{token}/more", "/%63/#{token}", "/c%252F#{token}", "/#{token}"].each do |path|
+        get path, headers: headers
+        expect(response).to have_http_status(:not_found), path
+      end
       119.times { get '/c/guess', headers: headers }
       ["/c/#{token}", "/c/#{token}/photo"].each do |path|
         get path, headers: headers
         expect(response).to have_http_status(:too_many_requests)
       end
 
-      expect(transactions.values_at(0, -2, -1)).to all(eq('/c/[Filtered]'))
+      expect(transactions.first(4)).to eq(%w[/c/[Filtered] /%63/[Filtered] /[Filtered] /[Filtered]])
+      expect(transactions.last(2)).to all(eq('/c/[Filtered]'))
       expect_no_token
     ensure
       Rack::Attack.cache.store = original

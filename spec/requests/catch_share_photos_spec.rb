@@ -217,14 +217,17 @@ RSpec.describe 'Shared catch photo', type: :request do
       expect { expect_no_photo }.not_to(change { blob.variant_records.pluck(:id) })
     end
 
-    # The header says PNG, the rest is broken. Uploads are not decoded, so an
-    # angler can have one, and only its verdict is made up here.
+    # The header says PNG, the rest is broken. Screening would not call it safe,
+    # so in production this is more likely a timeout or a full disk: one log line.
     it '404s a photo ImageMagick cannot read' do
       attach_screened_photo(shared_catch, bytes: file_fixture('corrupt.png').binread, filename: 'corrupt.png')
       expect { CatchShare.new(shared_catch).photo_jpeg }.to raise_error(MiniMagick::Error)
+      allow(Rails.logger).to receive(:warn).and_call_original
 
       expect_no_photo
       expect_no_photo("#{photo_link}.jpg")
+      expect(Rails.logger).to have_received(:warn).with('[catch_share] photo not readable: MiniMagick::Error').twice
+      expect(Rails.logger).not_to have_received(:warn).with(include(token))
     end
 
     it '404s a stored file of a type no picture can be made from, and leaves it off the page' do

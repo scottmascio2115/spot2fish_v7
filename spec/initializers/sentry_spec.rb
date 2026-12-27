@@ -272,6 +272,9 @@ RSpec.describe 'Sentry initializer' do
 
     # S2F-175: /c/<token> opens a catch for anyone who holds it.
     describe 'the address of a shared catch' do
+      # As the app signs one: two dashes, then 64 hex digits.
+      let(:signature) { 'a1B2' * 16 }
+
       def scrubbed(event)
         config.before_send.call(event, {})
       end
@@ -289,7 +292,10 @@ RSpec.describe 'Sentry initializer' do
         { '/c/tok--sig' => '/c/[Filtered]', '/c/tok--sig/photo.jpg' => '/c/[Filtered]',
           '/c/tok--sig/more' => '/c/[Filtered]', '//c//tok--sig/' => '//c//[Filtered]',
           '/C/tok--sig' => '/C/[Filtered]', '%2Fc%2ftok--sig%2Fphoto' => '%2Fc%2f[Filtered]',
-          "/c/tok\xFF--sig" => '/c/[Filtered]' }.each do |address, filtered|
+          "/c/tok\xFF--sig" => '/c/[Filtered]',
+          # A token anywhere else, by its own shape.
+          "/%63/tok--#{signature}" => '/%63/[Filtered]', "/c%252Ftok%2D%2d#{signature}" => '/[Filtered]',
+          "/tok--#{signature}/more" => '/[Filtered]/more' }.each do |address, filtered|
           event = scrubbed(event_at(address, message: "GET #{address} 200", data: { path: address, status: 200,
                                                                                     'to' => { url: [address] } }))
           expect(event.request.url).to eq("https://www.example.com#{filtered}")
@@ -308,7 +314,8 @@ RSpec.describe 'Sentry initializer' do
       end
 
       it 'leaves other addresses alone', :aggregate_failures do
-        ['/catches/12', '/c', '/c/', '/discover?type=c', '/spots/3/c-dock', '/abc/12', 'CatchSharesController#show']
+        ['/catches/12', '/c', '/c/', '/discover?type=c', '/spots/3/c-dock', '/abc/12', 'CatchSharesController#show',
+         '/blog/one--two', "/tok--#{signature[0, 63]}", "/assets/tok-#{signature}"]
           .each do |address|
           event = scrubbed(event_at(address, message: address, data: { path: address }))
           expect(event.request.url).to eq("https://www.example.com#{address}")
@@ -323,6 +330,8 @@ RSpec.describe 'Sentry initializer' do
 
       it 'never raises on an event with parts missing' do
         event = error_event
+        event.add_exception_interface(ArgumentError.new('boom'), mechanism: Sentry::Mechanism.new)
+        event.exception.values.sole.value = nil
         [[nil, nil, nil], [nil, :symbol, Sentry::BreadcrumbBuffer.new(2)], [12, 'name', [nil, 'crumb']]]
           .each do |url, name, crumbs|
           event.request.url = url
