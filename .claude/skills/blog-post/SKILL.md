@@ -37,6 +37,7 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 - Spawn the `blog-critic` with only the path of the post, never the writer's reasons. It says whether readers were impressed, what they learned, whether it sounds like Scott and not like AI, and which claims are wrong.
 - On `send back`, check each finding against the repo, because the critic can be wrong too. Have the `announcer` fix what holds up, and run the critic again, two rounds at most.
 - If it still isn't a pass, Scott gets the post with the open findings, and he decides.
+- Once the text is settled, spawn the `blog-ux-reviewer` with only the path of the post (Scott, 2026-12-27). It opens the page on a phone and a desktop and measures what gets in a reader's way. Have the `announcer` fix what holds up, and run it once more. Fixes are to layout, images and alt text; if one changes a sentence, the critic reads that part again. Problems in the template go in `work/ideas.md`, not in this post's PR.
 
 ## 5. Write the LinkedIn post
 
@@ -55,8 +56,8 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 
 ## 6. Give Scott both drafts
 
-1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it fits a learning path) on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
-2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, any critic finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
+1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it is the next step of a learning path, one at most) on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
+2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
 
 When he answers with changes, make them in both drafts where they apply, rerun the checks and send both again. If the voice check refuses wording he chose himself, his wording wins: tell him, and widen the check in a PR.
 

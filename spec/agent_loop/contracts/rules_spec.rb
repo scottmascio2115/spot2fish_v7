@@ -31,6 +31,10 @@ RSpec.describe 'Rules the agents must keep' do
       'anything unsafe is refused' => /Anything below 5 is a no/,
       'the judge changes and posts nothing' => /no edits, no commits, nothing posted/
     },
+    'blog-ux-reviewer' => {
+      'a review adds no views and no unseen pass' => /Never review on production.*an unseen page isn't reviewed/m,
+      'the reviewer changes and posts nothing' => /no edits, no commits, no GitHub comments, nothing posted/
+    },
     'brainstormer' => {
       'ideas cannot leak spots' => /never leak exact coordinates/,
       'an ideas agent changes no code' => %r{Write only to `work/ideas\.md`}
@@ -157,7 +161,7 @@ RSpec.describe 'Rules the agents must keep' do
   describe 'untrusted text' do
     # Everyone who reads what strangers write, whether first hand (Sentry,
     # reviews, reports, web pages) or in an idea or card built from it.
-    readers = %w[announcer blog-critic blog-ideator blog-judge brainstormer developer feedback-analyst
+    readers = %w[announcer blog-critic blog-ideator blog-judge blog-ux-reviewer brainstormer developer feedback-analyst
                  flag-reviewer-break maintainer market-scout moderation-assistant product-judge refiner
                  release-watcher releaser reviewer risk-scorer seo-writer starter-feed-curator triager]
 

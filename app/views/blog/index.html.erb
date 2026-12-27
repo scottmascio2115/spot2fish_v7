@@ -50,7 +50,7 @@
   <%# Tags, search and sort swap only this frame, so the reader keeps their place.
       Links to a post leave it (target _top). blog_list_controller.js keeps the
       scroll position and the keyboard focus, and reads the result out. %>
-  <div data-controller="blog-list">
+  <div data-controller="blog-list" data-action="turbo:before-frame-render->blog-list#remember turbo:frame-load->blog-list#restore">
   <p class="visually-hidden" role="status" data-blog-list-target="status"></p>
   <%= turbo_frame_tag 'blog_posts', target: '_top', class: 'blog-find' do %>
     <h2 id="posts" tabindex="-1" data-blog-list-result="<%= blog_list_announcement(@posts.size) %>">All posts</h2>

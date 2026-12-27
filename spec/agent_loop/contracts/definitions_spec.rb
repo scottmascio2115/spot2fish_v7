@@ -37,7 +37,8 @@ RSpec.describe 'Agent and skill definitions' do
 
     it 'keeps the read-only reviewers without a tool that writes files' do
       no_write = agents.reject { |a| a.tools.intersect?(%w[Edit Write]) }
-      expect(named(no_write)).to eq(%w[blog-critic blog-judge flag-reviewer-break privacy-auditor])
+      expect(named(no_write)).to eq(%w[blog-critic blog-judge blog-ux-reviewer flag-reviewer-break
+                                       privacy-auditor])
     end
 
     it 'keeps agents that only write reports or drafts without the tool that edits code' do

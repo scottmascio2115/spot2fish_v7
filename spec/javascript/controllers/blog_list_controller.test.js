@@ -5,12 +5,13 @@ import { mount, teardown } from "../test_helper.js"
 const list = (current, result) => `
   <h2 id="posts" tabindex="-1" data-blog-list-result="${result}">All posts</h2>
   <form><input type="search"></form>
-  <nav aria-label="Sort posts">
+  <nav class="blog-sort" aria-label="Sort posts">
     ${["Newest", "Oldest"].map((name) => `<a href="#" ${name === current ? 'aria-current="true"' : ""}>${name}</a>`).join("")}
   </nav>`
 
 const page = `
-  <div data-controller="blog-list">
+  <div data-controller="blog-list"
+    data-action="turbo:before-frame-render->blog-list#remember turbo:frame-load->blog-list#restore">
     <p role="status" data-blog-list-target="status"></p>
     <div id="frame">${list("Newest", "5 posts, sorted by Newest")}</div>
   </div>
