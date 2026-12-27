@@ -7,6 +7,9 @@ class User < ApplicationRecord
   include Blocking
   include EmailPreferences
 
+  # S2F-176 removed the code that used this column; a later card drops it.
+  self.ignored_columns += %w[share_recheck_done_at]
+
   # delete_all: UserSpot has no callbacks or children (destroy_solely_owned_spots
   # below runs first, prepended, while the memberships still exist).
   has_many :user_spots, dependent: :delete_all
