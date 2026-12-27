@@ -1886,6 +1886,20 @@ RSpec.describe 'Catches', type: :request do
       end
     end
 
+    # S2F-176: the "Your shared catches" list was removed, with no redirect.
+    it 'the old shared catches addresses are gone' do
+      record = create(:catch, :public, user: user)
+
+      get '/shared_catches'
+      expect(response).to have_http_status(:not_found)
+      patch "/shared_catches/#{record.id}"
+      expect(response).to have_http_status(:not_found)
+      delete '/shared_catches/note'
+      expect(response).to have_http_status(:not_found)
+
+      expect(record.reload).to be_public
+    end
+
     # QA (S2F-061): what the developer's examples do not reach.
     describe 'GET /catches/new?spot_id= edge cases' do
       def chosen_spot_ids
