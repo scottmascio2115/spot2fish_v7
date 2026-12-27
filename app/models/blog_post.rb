@@ -59,13 +59,17 @@ class BlogPost
 
   def self.published(dir = DIR) = all(dir).select(&:published?)
 
-  # `posts` in one of SORTS. `view_totals` is slug => views (BlogPageView.totals);
+  # What /blog lists and learning paths are made of: the published posts, and the
+  # pages that have an address of their own (BlogPage).
+  def self.entries = (published + BlogPage.all).sort_by(&:newest_first)
+
+  # `posts` in one of SORTS. `view_totals` is view_key => views (BlogPageView.totals);
   # posts with equally many views go newest first.
   def self.sorted(posts, sort, view_totals = {})
     newest = posts.sort_by(&:newest_first)
     case sort
     when 'oldest' then newest.reverse
-    when 'views' then newest.sort_by.with_index { |post, index| [-view_totals.fetch(post.slug, 0), index] }
+    when 'views' then newest.sort_by.with_index { |post, index| [-view_totals.fetch(post.view_key, 0), index] }
     else newest
     end
   end
@@ -129,6 +133,9 @@ class BlogPost
   end
 
   def published? = @published
+
+  # What BlogPageView counts its views under.
+  def view_key = slug
 
   def tags = Array(@meta['tags']).map(&:to_s)
 

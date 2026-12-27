@@ -7,6 +7,10 @@ module BlogHelper
   MARKDOWN_EXTENSIONS = { fenced_code_blocks: true, tables: true, autolink: true,
                           no_intra_emphasis: true, strikethrough: true }.freeze
 
+  # Where an entry of the list or a step of a path goes: a post, or a page with
+  # an address of its own (BlogPage).
+  def blog_entry_path(entry) = entry.is_a?(BlogPage) ? entry.href : blog_post_path(entry.slug)
+
   SORT_LABELS = { 'newest' => 'Newest', 'oldest' => 'Oldest', 'views' => 'Most viewed' }.freeze
 
   # The /blog address for the current tag, search and sort with some of them

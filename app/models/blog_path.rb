@@ -12,18 +12,26 @@ class BlogPath
   FILE = BlogPost::DIR.join('paths.yml')
   MINIMUM = 2
 
+  # Paths that were live and are gone => where their posts are now. Search
+  # results and shared links still point at the old address, so it redirects.
+  MOVED = { 'ship-safely' => 'run-a-team-of-ai-agents' }.freeze
+
   attr_reader :slug, :title, :icon, :summary, :description, :posts
 
   def self.all = YAML.safe_load_file(FILE).map { |meta| new(meta) }
 
-  # The paths a reader can follow, each holding its published posts.
-  def self.published(posts = BlogPost.published, paths = all)
+  # The paths a reader can follow, each holding its published posts
+  # and any page of its own (BlogPage).
+  def self.published(posts = BlogPost.entries, paths = all)
     paths.map { |path| path.with(posts) }.select { |path| path.posts.size >= MINIMUM }
   end
 
   def self.find_published!(slug)
     published.find { |path| path.slug == slug } || raise(ActiveRecord::RecordNotFound, "No blog path #{slug}")
   end
+
+  # Listed, but without enough published posts to show yet.
+  def self.waiting?(slug) = all.any? { |path| path.slug == slug } && published.none? { |path| path.slug == slug }
 
   # Posts that more than one path lists, which its spec refuses.
   def self.shared_posts(paths = all)
@@ -69,6 +77,6 @@ class BlogPath
   def post_problems
     listed = post_slugs.uniq
     out = listed == post_slugs ? [] : ['lists a post twice']
-    out + (listed - BlogPost.all.map(&:slug)).map { |post| "lists #{post}, which is not a post" }
+    out + (listed - (BlogPost.all + BlogPage.all).map(&:slug)).map { |post| "lists #{post}, which is not a post" }
   end
 end

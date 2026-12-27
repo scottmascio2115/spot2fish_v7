@@ -1432,6 +1432,7 @@ features:
       - app/controllers/concerns/counts_page_views.rb
       - app/helpers/blog_helper.rb
       - app/models/blog_post.rb
+      - app/models/blog_page.rb
       - app/models/blog_path.rb
       - app/models/concerns/blog_post_checks.rb
       - app/models/blog_page_view.rb
@@ -1444,8 +1445,10 @@ features:
       - content/blog/**
     specs:
       - spec/models/blog_post_spec.rb
+      - spec/models/blog_page_spec.rb
       - spec/models/blog_path_spec.rb
       - spec/models/blog_page_view_spec.rb
+      - spec/requests/blog_addresses_spec.rb
       - spec/requests/blog_spec.rb
       - spec/blog/examples_spec.rb
       - spec/agent_loop/blog_teaches_spec.rb
@@ -1465,7 +1468,10 @@ features:
       Paths live in content/blog/paths.yml (BlogPath): unpublished posts in one
       are never named, the page only says more is on the way, and a path shows
       from two published posts. A post is in one path at most, and each path has
-      an icon and a description (the path spec fails otherwise). Tags, search and sort swap the blog_posts Turbo
+      an icon and a description (the path spec fails otherwise). A page with an
+      address of its own can be listed and be a path step without becoming a post
+      (BlogPage, content/blog/pages.yml; /agentic-flow is one): BlogPost.entries is
+      posts plus pages, BlogPost.published only posts. Tags, search and sort swap the blog_posts Turbo
       frame; filtered pages keep /blog as their canonical URL.
       Its styles are a stylesheet of its own (blog.scss), linked by every view
       and tracked "dynamic", so Turbo visits in and out stay Turbo visits.
@@ -1481,7 +1487,8 @@ features:
       an hour stale behind cache_public. The most-views order uses every post's
       true total, so it shows the ranking, not the number, of posts below the
       threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
-      (AdminMetrics#blog_view_stats).
+      (AdminMetrics#blog_view_stats). BlogPageView.totals adds BEFORE_COUNTING, an
+      estimate of 20 for /agentic-flow before counting started (Scott 2026-12-27).
 
   - id: starter_feed
     name: Starter feed (house personas and seeded content)

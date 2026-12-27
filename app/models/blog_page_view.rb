@@ -20,6 +20,12 @@ class BlogPageView < ApplicationRecord
   INDEX = '_index' # can't clash with a post: slugs are [a-z0-9-] only
   AGENTIC_FLOW = '_agentic_flow'
   PUBLIC_THRESHOLD = 100
+
+  # An estimate, not a count (Scott, 2026-12-27): visits to a page before its
+  # views were counted. /agentic-flow went live on December 12 and has been
+  # counted since December 24. Added to the totals, never stored as a view.
+  BEFORE_COUNTING = { AGENTIC_FLOW => 20 }.freeze
+
   BOT_AGENT = /bot|crawl|spider|slurp|preview|fetch|scan|monitor|headless|lighthouse|
                curl|wget|python|ruby|java|go-http|axios|node|http/xi
 
@@ -41,8 +47,11 @@ class BlogPageView < ApplicationRecord
 
   def self.bot?(user_agent) = user_agent.blank? || BOT_AGENT.match?(user_agent)
 
-  # page => all-time views, one query.
-  def self.totals = group(:page).count
+  # page => all-time views, with BEFORE_COUNTING. One query.
+  def self.totals = group(:page).count.merge(BEFORE_COUNTING) { |_, counted, before| counted + before }
+
+  # The same for one page.
+  def self.total(page) = where(page:).count + BEFORE_COUNTING.fetch(page, 0)
 
   # The count to print on the page itself, or nil below the threshold.
   def self.public_count(total)

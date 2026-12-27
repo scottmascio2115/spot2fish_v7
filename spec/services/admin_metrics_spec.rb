@@ -1344,7 +1344,7 @@ RSpec.describe AdminMetrics do
       end)
 
       stats = described_class.new.blog_view_stats
-      expect(stats.first).to eq(label: 'Agentic workflow page (/agentic-flow)', total: 1, last_7d: 1, shown: false)
+      expect(stats.first).to eq(label: 'Agentic workflow page (/agentic-flow)', total: 21, last_7d: 1, shown: false)
       expect(stats.second).to eq(label: 'Blog index (/blog)', total: 1, last_7d: 1, shown: false)
       expect(stats.find { |row| row[:label] == post_record.title })
         .to eq(label: post_record.title, total: 2, last_7d: 1, shown: false)
