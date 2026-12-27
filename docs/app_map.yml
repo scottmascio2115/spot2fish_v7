@@ -1486,7 +1486,8 @@ features:
       an hour stale behind cache_public. The most-views order uses every post's
       true total, so it shows the ranking, not the number, of posts below the
       threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
-      (AdminMetrics#blog_view_stats).
+      (AdminMetrics#blog_view_stats). BlogPageView.totals adds BEFORE_COUNTING, an
+      estimate of 20 for /agentic-flow before counting started (Scott 2026-12-27).
 
   - id: starter_feed
     name: Starter feed (house personas and seeded content)

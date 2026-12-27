@@ -33,7 +33,7 @@ class BlogController < BasePublicController
     mine, others = BlogPath.published.partition { |path| path.include?(@post) }
     @path = mine.first
     @next_path = others.first
-    @view_total = BlogPageView.where(page: @post.slug).count
+    @view_total = BlogPageView.total(@post.slug)
     cache_public 1.hour
   end
 

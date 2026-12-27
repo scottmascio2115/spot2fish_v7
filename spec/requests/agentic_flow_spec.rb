@@ -138,7 +138,7 @@ RSpec.describe 'Agentic flow page', type: :request do
       2.times { post(agentic_flow_views_path, headers:) }
 
       expect(response).to have_http_status(:no_content)
-      expect(BlogPageView.totals).to eq(BlogPageView::AGENTIC_FLOW => 1)
+      expect(BlogPageView.where(page: BlogPageView::AGENTIC_FLOW).count).to eq(1)
     end
 
     it 'does not count bots, admins or readers who ask not to be tracked' do
@@ -153,12 +153,12 @@ RSpec.describe 'Agentic flow page', type: :request do
     end
 
     it 'shows the count in the hero only from the threshold' do
-      seed_views(BlogPageView::PUBLIC_THRESHOLD - 1)
+      seed_views(BlogPageView::PUBLIC_THRESHOLD - 1 - BlogPageView::BEFORE_COUNTING[BlogPageView::AGENTIC_FLOW])
       expect(shown_count).to be_nil
 
       BlogPageView.delete_all
       seed_views(1_234)
-      expect(shown_count).to eq('1,234 views')
+      expect(shown_count).to eq('1,254 views')
     end
 
     it 'shares the per-address beacon throttle with the blog' do

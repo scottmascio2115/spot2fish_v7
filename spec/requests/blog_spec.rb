@@ -82,14 +82,14 @@ RSpec.describe 'Engineering blog' do
     end
 
     it 'lists the most viewed first without printing counts below the threshold' do
-      rows = Array.new(2) do |i|
+      rows = Array.new(30) do |i|
         { page: BlogPost.entries.last.view_key, viewed_on: Time.zone.today, visitor_digest: format('%064x', i),
           created_at: Time.current }
       end
       BlogPageView.insert_all(rows)
 
       get blog_path(sort: 'views')
-      expect(listed).to eq([newest.last, *newest[0..-2]])
+      expect(listed).to eq([newest.last, agentic_flow_path, *(newest[0..-2] - [agentic_flow_path])])
       expect(active_sort).to eq(['Most viewed'])
       expect(response.parsed_body.css('.blog-views')).to be_empty
     end
@@ -208,7 +208,7 @@ RSpec.describe 'Engineering blog' do
     end
 
     it 'shows its own view count in the list from the threshold' do
-      rows = Array.new(BlogPageView::PUBLIC_THRESHOLD) do |i|
+      rows = Array.new(BlogPageView::PUBLIC_THRESHOLD - 20) do |i|
         { page: BlogPageView::AGENTIC_FLOW, viewed_on: Time.zone.today, visitor_digest: format('%064x', i),
           created_at: Time.current }
       end
@@ -314,7 +314,7 @@ RSpec.describe 'Engineering blog' do
         post(blog_views_path, headers:)
       end.to change(BlogPageView, :count).by(2)
       expect(response).to have_http_status(:no_content)
-      expect(BlogPageView.totals).to eq(post_record.slug => 1, BlogPageView::INDEX => 1)
+      expect(BlogPageView.group(:page).count).to eq(post_record.slug => 1, BlogPageView::INDEX => 1)
     end
 
     it 'does not count bots, admins or readers who ask not to be tracked' do
@@ -381,7 +381,7 @@ RSpec.describe 'Engineering blog' do
           post(blog_post_views_path(post_record.slug), headers:)
           expect(response).to have_http_status(:no_content)
         end
-        expect(BlogPageView.totals).to eq(post_record.slug => 1)
+        expect(BlogPageView.group(:page).count).to eq(post_record.slug => 1)
 
         # The index has not been counted for this reader yet, so had the beacon
         # reached the app it would have stored a row.
