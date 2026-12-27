@@ -1420,7 +1420,8 @@ features:
       schedules from .github/workflows crons; agent-run schedules live in
       config/agentic_flow.yml (update it when a scheduled task changes). The
       case study and copy describe the workflow in docs/agent_workflow.md: keep
-      them in step when the loop changes. View counts use the blog's
+      them in step when the loop changes, and the agent-specs principle in step
+      with docs/agent_specs.md. View counts use the blog's
       BlogPageView (page AGENTIC_FLOW), beacon and rules: see the blog notes.
 
   - id: blog
