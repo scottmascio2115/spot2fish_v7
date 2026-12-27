@@ -1,7 +1,7 @@
 ---
 id: S2F-072
 title: The trip form has no Emails field for anyone, and no code reads or writes trip_emails any more
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released
 idea: I-043
 branch: card/S2F-072-stop-using-trip-emails
 depends_on: [S2F-070, S2F-071]   # both must be merged before dev starts (neither is on 2026-12-17). Merge gate as well: trip_form_without_emails is `on` and `bin/flag cleanup` lists it as `retire` (on for everyone 3+ days, docs/feature_flags.yml retire_after_days)
@@ -129,36 +129,51 @@ Fixed choices the developer must follow. Do not invent alternatives.
   - Heroku `FEATURE_TRIP_FORM_WITHOUT_EMAILS` untouched (orchestrator, after the release watch).
 
 ## Conflicts
-- History: 2026-12-22 merged main 5fca45fa (merge b23a7a35; app_map, feature_flags, journeys.spec.ts, backdoor commands combined; resolved, catch-up not clean).
-- 2026-12-23 resolver: merged origin/main a428f581 (includes #431 S2F-172 share recheck, #444 S2F-200 additive catches migration) into the branch, merge commit 8821060f, no rebase, no force-push.
-- e2e/support/backdoor/commands.rb (COMMANDS), the only conflict: branch removed trip_invites (its command method is gone, trip_emails has no model); main (#431, S2F-172) added old_shared_catch. Combined: old_shared_catch kept, trip_invites still gone. Main's old_shared_catch method auto-merged.
-- db/schema.rb: not conflicted; branch has no migration, so the merged schema is main's (with 20261223100000_add_client_uuid_and_sent_late_to_catches); test DB migrated cleanly, no schema diff.
-- docs/app_map.yml: auto-merged; the card's own +/- lines against main are identical to its diff before the merge (main's S2F-172/S2F-200 catches entries all kept). docs/feature_flags.yml and e2e/journeys.spec.ts auto-merged.
-- No use of TripEmail/trip_emails/trip_invites reintroduced by main (grep; remaining mentions are the card's raw-SQL cleanup, specs, upgrade-path/rollback scripts and docs).
-- Quick checks: trip model/request/controller, trips_query_growth, flag_registry, factories, rollback_roundtrip specs 97 examples 0 failures; `bin/verify --fast` passed (3532 examples, 0 failures, 63 pending; vitest 181 passed). spec/system/trips_spec.rb could not run locally (ChromeDriver/Chrome version mismatch in this container); system spec and Playwright: CI.
-- Catch-up: not clean (old base 98afacbf, old head d3679e35, new main a428f581, new head 8821060f). bin/catch-up-check reasons: merging the old head with the new main conflicts; main changed docs/feature_flags.yml, e2e/journeys.spec.ts, e2e/support/backdoor/commands.rb, which the card's diff touches; the card's diff of e2e/support/backdoor/commands.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed).
+- History: 2026-12-22 merged main 5fca45fa (merge b23a7a35; app_map, feature_flags, journeys.spec.ts, backdoor commands combined; resolved, not clean). 2026-12-23 merged main a428f581 (merge 8821060f; backdoor COMMANDS combined with old_shared_catch; resolved, not clean). 2026-12-24 merged main 1b987bb3 (merge 35cea790; backdoor COMMANDS combined with trophy_catch; resolved, not clean).
+- 2026-12-26 resolver: merged origin/main 1c46f673 (fetched; main had moved past the expected f1b168de; 40 commits incl. #462 S2F-202, #466 S2F-220, #468 S2F-221, #470 S2F-203, S2F-160 catch_share_link) into the branch in /home/user/wt/S2F-072, merge commit ed3a1bb1, pushed. No rebase, no force-push. Not merged (gate_integrity: Scott merges).
+- e2e/support/backdoor/commands.rb (COMMANDS), the only conflict: branch removed trip_invites; main added shared_catch (method in backdoor/shared_catch.rb, required from backdoor.rb). Combined: main's shared_catch (and trophy_catch, old_shared_catch) kept, only trip_invites removed.
+- Auto-merged: docs/feature_flags.yml (main's new offline_catch_queue and catch_share_link entries kept; trip_form_without_emails still removed), e2e/journeys.spec.ts, docs/app_map.yml. db/schema.rb not conflicted (branch has no migration). Diff vs main still 17 files, +200/-257.
+- Re-grep outside work/ and docs/history: main's 1b987bb3..1c46f673 changes add or remove no line naming TripEmail, trip_emails, trip_form_without_emails or trip_invites; tree-wide match count is 129 both before and after the merge (the card's own cleanup, raw-SQL specs, upgrade-path/rollback scripts, old migrations, db/schema.rb).
+- Quick checks: trip model/request/controller, trips_query_growth, flag_registry, factories, rollback_roundtrip, db_integrity_preflight specs 109 examples 0 failures; `bin/app-map --check` OK; `bin/verify --fast` passed (2802 examples, 0 failures, 64 pending; vitest 75 passed). spec/system/trips_spec.rb could not start Chrome here (driver download host blocked); system spec and Playwright: CI.
+- Catch-up: not clean (old base 1b987bb3, old head 35cea790, new main 1c46f673, new head ed3a1bb1). bin/catch-up-check reasons: merging the old head with the new main conflicts; main changed docs/feature_flags.yml, e2e/journeys.spec.ts, e2e/support/backdoor/commands.rb, which the card's diff touches; the card's diff of docs/feature_flags.yml and of e2e/support/backdoor/commands.rb differs after the catch-up (registry docs/app_map.yml changed on both sides: allowed). By hand for the reviewer: the card's +/- lines in feature_flags.yml, commands.rb and journeys.spec.ts are identical before and after; only context lines changed (commands.rb's COMMANDS now carries shared_catch, feature_flags.yml's neighbouring entries).
 - Verdict: resolved
 
 ## Review
-History: round 1 (head b23a7a35, unclean catch-up onto 5fca45fa): approve, 0 findings. Round 2 (head d3679e35, unclean catch-up onto 98afacbf): full re-review, approve, 0 findings. This is round 3, a re-review after the unclean catch-up onto a428f581.
+History: round 1 (head b23a7a35, catch-up onto 5fca45fa): approve, 0 findings. Round 2 (head d3679e35, onto 98afacbf): approve, 0 findings. Round 3 (head 8821060f, onto a428f581): approve, 0 findings. Round 4 (head 35cea790, onto 1b987bb3): approve, 0 findings. This is round 5: a full re-review after the unclean catch-up merge of main 1c46f673 (merge ed3a1bb1).
 
 Verdict: approve
 
-Re-review of head 8821060f (PR 334) against main a428f581, which is also the merge-base. `git diff a428f581 8821060f` is 17 files, +200/-257, the same as round 2. `bin/catch-up-check --old-base 98afacbf --old-head d3679e35 --new-main a428f581 --new-head 8821060f` reports not clean. The causes are the merge conflict in e2e/support/backdoor/commands.rb and main touching docs/feature_flags.yml, e2e/journeys.spec.ts and commands.rb. So I compared the card's added and removed lines file by file: in all 17 files they are identical to the approved round-2 diff (98afacbf..d3679e35), commands.rb included.
+I re-reviewed head ed3a1bb1 (PR 334) against main 1c46f673, which is also the merge-base. `git diff 1c46f673 ed3a1bb1` has 17 files, +200/-257, the same as round 4.
 
-The orchestrator asked for three checks:
-- **The card still only removes trip_emails uses and the one flag entry.** docs/feature_flags.yml drops only the 10-line `trip_form_without_emails` entry. commands.rb drops only `trip_invites`, from `COMMANDS` and its method. journeys.spec.ts has only the test rename, the removed invitee, wait and backdoor lines, and two comments. I grepped head for TripEmail, trip_emails, the flag name, `add_emails_to_trip`, `trip_invites` and `participant_emails`. Every match is one of the round-2 expected matches, or main's own upgrade-path and sql_audit work for the S2F-073/074 drop. Nothing in main's new code (S2F-172 share recheck, S2F-200 client catch uuid) reads TripEmail or the flag.
-- **No main change is lost.** Main's `old_shared_catch` is still in `COMMANDS` (commands.rb:7), and its method in e2e/support/backdoor/old_shared_catch.rb is required from backdoor.rb:25; the card does not touch either file. Since the merge-base is a428f581, every main hunk outside the card's lines is in head unchanged.
-- **CI.** `CI gate` on 8821060f is completed/success. Every other check run succeeded, except the "Already passed on its pull request?" fast-path jobs, which were skipped and are not tests.
+`bin/catch-up-check --old-base 1b987bb3 --old-head 35cea790 --new-main 1c46f673 --new-head ed3a1bb1` says the catch-up is not clean, for these reasons:
+- the commands.rb conflict;
+- main touched docs/feature_flags.yml, e2e/journeys.spec.ts and commands.rb;
+- the card's diff of feature_flags.yml and of commands.rb differs from round 4.
 
-Checks 1-11 carry over from round 2 unchanged, because the card's diff is line-identical.
+I compared the card's added and removed lines with round 4's approved diff (1b987bb3..35cea790), one file at a time. All 17 files are identical. Only context lines moved:
+- in commands.rb, the `COMMANDS` line now carries main's `shared_catch`;
+- in feature_flags.yml, the neighbouring entries changed.
+
+What the orchestrator asked me to confirm:
+- **The conflict resolution in e2e/support/backdoor/commands.rb is correct.** `COMMANDS` loses only `trip_invites`, and the `trip_invites` method is deleted. `shared_catch`, `trophy_catch` and `old_shared_catch` stay. Their methods are in backdoor/shared_catch.rb:10, trophy_catch.rb:12 and old_shared_catch.rb:13, all required from backdoor.rb:25-27. `trip_member` stays.
+- **The docs/feature_flags.yml diff still removes only the 10-line `trip_form_without_emails` entry.** Main's new `offline_catch_queue`, `catch_share_link` and `spot_light_times` entries are kept. This meets the judge's condition.
+- **Nothing on main reads TripEmail, trip_emails, trip_form_without_emails or trip_invites.** I ran `git grep` over the tree, excluding work/ and docs/history. It matches the same 25 files at 1b987bb3 and at 1c46f673, and no added or removed line in 1b987bb3..1c46f673 names these terms. At ed3a1bb1, the only matches in app, lib, config, e2e, db/seeds.rb and docs/feature_flags.yml are:
+  - the card's `Trip#delete_stored_invite_emails` (trip.rb:12, 45, 48);
+  - the journey's absence assertion (journeys.spec.ts:730).
+- **`bin/flag cleanup` still lists `trip_form_without_emails` as `retire`** (stage `on` since 2026-12-18T09:56:46Z, "on for everyone for 8 days").
+  - The orchestrator checkout's docs/feature_flags.yml is not identical to main's. That checkout's HEAD is b12f416f, and its registry lacks main's `offline_catch_queue`, `catch_share_link` and `spot_light_times`. Its `trip_form_without_emails` entry is byte-identical to main's, and it gave the same result.
+  - To be sure, I also ran `bin/flag cleanup` on 1c46f673's exact `bin/flag`, `script/agent_loop` and registry, extracted with git archive into a temp dir. The result was the same: `retire`. The merge gate holds.
+- **Verify specs.** Run locally on ed3a1bb1 (TEST_DATABASE_NAME=spot2fish_test_s2f072rv): spec/models/trip_spec.rb, spec/requests/trips_spec.rb, spec/controllers/trips_controller_spec.rb, spec/requests/trips_query_growth_spec.rb, spec/agent_loop/flag_registry_spec.rb, spec/factories_spec.rb, spec/migrations/rollback_roundtrip_spec.rb and spec/tasks/db_integrity_preflight_spec.rb gave 109 examples, 0 failures. `bin/app-map --check` is OK. The system spec and Playwright did not run here; CI ran them.
+- **CI.** `CI gate` completed with **success** on ed3a1bb1 at 2026-12-26T14:40:54Z. Of 35 check runs, 28 succeeded, none failed, and these ran and passed: RSpec (non-system), RSpec (system), Playwright e2e, Old release on the new schema, Deployed schema migrates to this commit, Mutants (1-4/4) and Tests accompany code. The 7 skipped runs are all "Already passed on its pull request?" fast-path jobs, not tests. The diff touches nothing under .github/, script/ci/ or bin/ci-*.
+
+Checks 1-11 carry over from round 4 unchanged, because the card's diff is line-identical. gate_integrity is still the hard stop (the removal of the feature_flags.yml entry, which the judge approved as that one entry only), so Scott merges.
 
 Findings: none.
 
 Optional:
-- Unchanged from earlier rounds: `to_regclass` logs an "unknown OID 2205" warning once per connection. `::text` would silence it, and the callback goes away with S2F-074.
+- Unchanged from earlier rounds: `to_regclass` logs "unknown OID 2205" once per connection. Adding `::text` would silence it, and the callback goes away after S2F-074.
 
-Review-only principles: 1 ok · 2 n/a · 3 ok (no disabled checks) · 4 n/a · 5 ok (no new failure path) · 6 n/a · 7 n/a · 8 n/a (no backfill or migration) · 9 ok · 10 ok · 11 n/a (markup removed only; journeys run on desktop and mobile) · 12 ok
+Review-only principles: 1 ok · 2 n/a · 3 ok (no disabled checks) · 4 n/a · 5 ok (no new failure path) · 6 n/a · 7 n/a · 8 n/a (no backfill or migration) · 9 ok · 10 ok · 11 n/a (markup removed only; journeys run desktop and mobile) · 12 ok
 
 ## QA
 History: first QA round (2026-12-22, head b23a7a35, after review approved the unclean catch-up).
@@ -187,13 +202,23 @@ Verdict: pass
 
 ## Risk
 Verdict: hard_stop
-History: round 1, head b23a7a35, hard_stop/low; round 2, head 0c456047, hard_stop/low; this is round 3 (head d3679e35).
+History: round 1, head b23a7a35, hard_stop/low; round 2, head 0c456047, hard_stop/low; round 3, head d3679e35, hard_stop/low; this is round 4 (head 35cea790).
 
-- Head d3679e35 (PR 334), scored against origin/main 98afacbf (also the merge-base) after a not-clean catch-up that the full re-review approved.
+- Re-score 2026-12-24: head 35cea790 (PR 334) against origin/main 1b987bb3 (also the merge base), after a not-clean catch-up that the full re-review approved: hard_stop/low.
 - Tier low, 12 structural points: size +12 (17 files, 457 lines). Script exit 2.
-- Changed-line coverage 100% (5 of 5), tier needs 80%.
+- Changed-line coverage 100% (5/5), tier needs 80%.
 - Gaps: none.
-- Hard stops: gate_integrity, docs/feature_flags.yml. The diff against main removes only the 10-line `trip_form_without_emails` entry and adds nothing, which meets the condition of the judge's approval in Design decisions. The approval does not change the script's verdict, so Scott merges.
-- CI: `CI gate` completed success on d3679e35, RSpec (system) included; no failed check runs (only the "Already passed on its pull request?" jobs are skipped).
-- Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, 6220 examples, 0 failures, 63 pending. System specs cannot start Chrome in a cloud session and rest on `CI gate`.
-- Sanity check of the script: no raise. The app diff only removes the old Emails path and adds the card's sanitized, trip-scoped delete callback; no new route, page or coordinate output.
+- Hard stop: gate_integrity, `docs/feature_flags.yml`. The diff against main removes only the `trip_form_without_emails` entry, as the judge's approval in Design decisions requires. The approval does not change the script's verdict, so Scott merges.
+- CI: `CI gate` completed success on 35cea790 (RSpec, RSpec (system) and Playwright e2e included); no failed check runs.
+- Local specs: full suite not re-run this round (per the orchestrator; `CI gate` is the full run). Coverage comes from the trip model, trips request and trips controller specs: 80 examples, 0 failures.
+- Re-score 2026-12-26 (round 5, reviewer): head ed3a1bb1 against origin/main 1c46f673 (also the merge base), after the not-clean catch-up that review round 5 approved: `bin/risk-score --base origin/main` gives hard_stop/low (unchanged). Tier low, 12 structural points (size +12; 17 files, 457 lines). Changed-line coverage 100% (5/5), the tier needs 80%. Hard stop: gate_integrity, docs/feature_flags.yml (only the trip_form_without_emails entry is removed). `CI gate` succeeded on ed3a1bb1. Scott merges.
+
+## Release
+- Status: released (healthy; nothing rolled back). Main's `CI gate` on the merge commit is red, see below: needs Scott to re-run a job.
+- Merge: 30650664532e9b39f70624d569ac1bee7fbbc314 (PR 334, merged by Scott 2026-12-27T00:11:58Z). The release also carries PR 476 (d30c349e).
+- Heroku: v320, live 2026-12-27T00:15:47Z. Previous (rollback target): v319 (8fa5d5f2). No migration in this card.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52030260617
+- Sentry watch: healthy, four foreground windows (8 + 8 + 8 + 7 min; 5, 5, 5, 5 checks), verdicts at 00:24:28Z, 00:32:40Z, 00:40:51Z, 00:49:01Z; no regression reasons (trip pages, trip summary, add-user-to-trip included: all project issues are read). monitor.yml has not run since the release (latest 2026-12-26T16:57Z, green).
+- CI on main: red. Run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52029796322 : `Playwright e2e` was cancelled at its 15-minute job timeout (328 of 353 passed, 1 skipped, 0 failures reported, both trips journeys desktop and mobile passed; 24 had not reported), so `CI gate` (run 52029796301) failed. Every other CI job and workflow passed. Not rolled back: no test failed and production checks are green. The suite is close to the limit (13m46s on d30c349e, about 14m on PR 334's head), so a re-run can time out again.
+- Heroku released before CI finished: `CI` and `CI gate` for 30650664 were queued behind d30c349e's runs (concurrency group on main) until 00:26, and Heroku released at 00:15:47. "Wait for CI to pass" did not hold this deploy.
+- Undone: nothing. `FEATURE_TRIP_FORM_WITHOUT_EMAILS` not touched (orchestrator, after this watch). Fix idea: none (no failed release).
