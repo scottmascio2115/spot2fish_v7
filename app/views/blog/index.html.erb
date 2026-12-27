@@ -21,7 +21,7 @@
     the product and the code. The workflow behind it is on <%= link_to 'the agentic flow page', agentic_flow_path %>.
   </p>
   <% if @latest %>
-    <p class="blog-latest">Latest: <%= link_to @latest.title, blog_post_path(@latest.slug) %></p>
+    <p class="blog-latest">Latest: <%= link_to @latest.title, blog_entry_path(@latest) %></p>
     <p class="blog-latest"><%= link_to 'See all posts', '#posts' %></p>
   <% end %>
 </section>

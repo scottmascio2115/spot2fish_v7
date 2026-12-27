@@ -1,6 +1,6 @@
 # Pages with an address of their own that /blog lists next to its posts and a
 # learning path can have as a step (BlogPage). The page itself stays as it is:
-# this is only its entry. `date` is the day the page went live, `minutes` its
+# this is only its entry. `date` is the day the blog lists it from, `minutes` its
 # reading time, and `view_key` what BlogPageView counts its views under.
 - slug: agentic-flow
   href: /agentic-flow
@@ -10,6 +10,6 @@
     The whole workflow on one page, with diagrams: every agent and what it's for, the loop from idea to
     production, the merge gate, the hard stops where the agents have to ask me, and how a failed release
     gets rolled back.
-  date: 2026-12-12
+  date: 2026-12-27
   minutes: 24
   tags: [ai-agents, releases, testing]

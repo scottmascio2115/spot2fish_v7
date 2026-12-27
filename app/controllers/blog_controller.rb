@@ -22,7 +22,7 @@ class BlogController < BasePublicController
     load_filter
     entries = BlogPost.entries
     @view_totals = BlogPageView.totals
-    @latest = BlogPost.published.min_by(&:newest_first)
+    @latest = entries.first
     @tag_counts = entries.flat_map(&:tags).tally
     @paths = BlogPath.published(entries)
     @posts = BlogPost.sorted(BlogPost.filtered(entries, tag: @tag, query: @query), @sort, @view_totals)

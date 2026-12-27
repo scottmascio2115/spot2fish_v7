@@ -157,15 +157,15 @@ RSpec.describe 'Engineering blog' do
     end
   end
 
-  it 'links the newest post at the top, whatever the list below is filtered by' do
+  it 'links the newest entry at the top, whatever the list below is filtered by' do
     get blog_path(sort: 'oldest', q: 'nothing matches this')
-    expect(response.parsed_body.at_css('.blog-latest a')['href']).to eq(blog_post_path(post_record.slug))
+    expect(response.parsed_body.at_css('.blog-latest a')['href']).to eq(address(BlogPost.entries.first))
   end
 
   it 'says who writes it, with a photo no larger than stays sharp' do
     get blog_path
     about = response.parsed_body.at_css('.blog-about')
-    expect(about.text).to include('Scott Mascio is')
+    expect(about.text).to include('Scott Mascio is', 'Director of Software Engineering')
     photo = about.at_css('img')
     pixels = BlogPost.image_size(photo['src'])
     expect(pixels.min).to be >= photo['width'].to_i * 2

@@ -114,7 +114,7 @@ test.describe('every public page, as a guest', () => {
 
   test('a blog post renders from the blog index', async ({ page }) => {
     await expectPage(page, '/blog', h1(/engineering blog/i));
-    const href = await page.locator('.blog-list__title a').first().getAttribute('href');
+    const href = await page.locator('.blog-list__title a[href^="/blog/"]').first().getAttribute('href');
     expect(href, 'the blog index links to at least one post').toBeTruthy();
     await expectPage(page, href!, (p) => p.locator('article.blog-post h1'));
     await expect(page.getByRole('heading', { level: 2, name: 'Technical lesson learned' })).toBeVisible();
@@ -136,7 +136,7 @@ test.describe('every public page, as a guest', () => {
     await expect(sheet).toHaveCount(1);
     await expect(page.locator('.blog-list')).toHaveCSS('list-style-type', 'none');
 
-    await page.locator('.blog-list__title a').first().click();
+    await page.locator('.blog-list__title a[href^="/blog/"]').first().click();
     await expect(page.locator('article.blog-post h1')).toBeVisible();
     await expect(sheet).toHaveCount(1);
     await expect(page.locator('.blog-post__footer')).toHaveCSS('border-top-style', 'solid');
@@ -219,7 +219,7 @@ test.describe('every public page, as a guest', () => {
     const place = await page.evaluate(() => window.scrollY);
     expect(place).toBeGreaterThan(200);
     // Clicked by script: Playwright's own click would scroll first.
-    await page.locator('.blog-list__title a').first().evaluate((link: HTMLElement) => link.click());
+    await page.locator('.blog-list__title a[href^="/blog/"]').first().evaluate((link: HTMLElement) => link.click());
     await expect(page.locator('article.blog-post h1')).toBeVisible();
     await page.goBack();
     await expect(page.locator('.blog-list')).toBeVisible();
