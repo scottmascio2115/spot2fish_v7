@@ -31,6 +31,30 @@ RSpec.describe CatchesHelper do
     end
   end
 
+  describe '#share_button? and #share_photo_pending?' do
+    let(:record) { create(:catch, :public, user: user, fish: fish) }
+
+    it 'are false and query nothing where the page set no ids' do
+      record
+
+      expect(count_queries do
+        expect(helper.share_button?(record)).to be(false)
+        expect(helper.share_photo_pending?(record)).to be(false)
+      end).to eq(0)
+    end
+
+    it 'read the ids the page set' do
+      other = create(:catch, :public, user: user, fish: fish)
+      assign(:shareable_ids, Set[record.id])
+      assign(:share_photo_pending_ids, Set[other.id])
+
+      expect(helper.share_button?(record)).to be(true)
+      expect(helper.share_button?(other)).to be(false)
+      expect(helper.share_photo_pending?(record)).to be(false)
+      expect(helper.share_photo_pending?(other)).to be(true)
+    end
+  end
+
   describe '#personal_best_replacements' do
     it 'is empty without @personal_bests' do
       expect(helper.personal_best_replacements).to eq([])

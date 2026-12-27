@@ -1,0 +1,21 @@
+// The Share button on an angler's own catch card (S2F-162), with what it says
+// after a tap: "Link copied", or the link itself where copying failed. Its
+// parts are items of the card's row of buttons, and those two are as wide as
+// the card (w-100), so they take a line of their own and move no button.
+.m3-share { display: contents; }
+
+// Takes no room while empty, but never hidden: a live region has to be there
+// before it speaks.
+.m3-share__status:empty { position: absolute; }
+
+.m3-share__link {
+  min-height: 40px;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: transparent;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface);
+
+  &[hidden] { display: none; }
+}

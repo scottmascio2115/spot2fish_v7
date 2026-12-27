@@ -197,6 +197,25 @@ RSpec.describe 'Shared catches', type: :request do
       expect_record_not_found
     end
 
+    # The link an angler sent (S2F-160) and its photo (S2F-161): both ask again on
+    # every request, so the button is enough to take them back.
+    it 'closes the share page and its photo at once' do
+      shared = log_catch('snook')
+      attach_screened_photo(shared)
+      link = catch_share_path(CatchShare.token_for(shared))
+      visitor = open_session
+      statuses = -> { [link, "#{link}/photo"].map { |path| visitor.get(path) } }
+      expect(statuses.call).to eq([200, 200])
+      sign_in angler
+
+      patch shared_catch_path(shared), as: :turbo_stream
+
+      expect(statuses.call).to eq([404, 404])
+      # The angler, too.
+      get link
+      expect(response).to have_http_status(:not_found)
+    end
+
     it 'hands on its trophy' do
       fish = create(:fish, name: 'snook')
       best = create(:catch, :spotless, :public, :with_photo, user: angler, fish: fish, weight: 9, length: 30)

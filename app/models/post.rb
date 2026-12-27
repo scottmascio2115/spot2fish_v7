@@ -34,6 +34,12 @@ class Post < ApplicationRecord
     link_url.present?
   end
 
+  # A web page the app may fetch and keep a preview of. Not a shared catch: the
+  # post would still tell of it after the catch turned private (S2F-167).
+  def previewable_link?
+    link_provider == 'web' && !CatchShare.link?(link_url)
+  end
+
   def embeddable_link
     @embeddable_link ||= EmbeddableLink.new(link_url)
   end

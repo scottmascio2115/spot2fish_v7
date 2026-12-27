@@ -30,7 +30,8 @@ require_relative '../../lib/us_states'
 module UpgradePath
   class DataCheck
     # Tables the migrations create. They must be new, and empty.
-    NEW_TABLE = /\A(solid_queue_.+|photo_screenings|skipper_daily_reports|spot_reports|blog_page_views)\z/
+    NEW_TABLE = /\A(solid_queue_.+|photo_screenings|skipper_daily_reports|spot_reports|blog_page_views|
+                    deleted_catch_uuids)\z/x
     # Columns the migrations add to existing tables, with the value every
     # existing row must have afterwards.
     NEW_COLUMNS = {
@@ -38,6 +39,7 @@ module UpgradePath
                      'sent_late' => false },
       'spots' => { 'want_to_try' => false },
       'trips' => { 'creator_id' => nil },
+      'user_spots' => { 'light_times_seen_at' => nil },
       'users' => { 'failed_attempts' => 0, 'locked_at' => nil, 'email_opt_outs' => [],
                    'winback_email_sent_at' => nil, 'welcome_back_seen_at' => nil,
                    'trophy_beaten_notified_at' => nil, 'spot_patterns_seen_at' => nil,

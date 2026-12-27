@@ -2,7 +2,8 @@
 #
 # agent_runs: Claude Code sessions that start on a schedule (cloud scheduled
 # tasks; their schedules live outside the repo, so they are written here).
-# Update this list when a scheduled task is added, moved or dropped.
+# Update this list when a scheduled task is added, moved or dropped. The blog
+# workflow (Mondays and Thursdays) is left out on purpose: AgentCatalog::UNLISTED.
 #
 # workflows: the copy for each scheduled GitHub Actions workflow. The schedule
 # itself is read from the workflow's `on.schedule` cron, so it never drifts; a

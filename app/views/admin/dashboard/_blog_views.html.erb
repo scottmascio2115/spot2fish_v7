@@ -1,9 +1,9 @@
-<%# Counts per blog page only: no visitor rows, IPs or browsers (BlogPageView
-    stores none). Posts show their count publicly from
+<%# Counts per page only: no visitor rows, IPs or browsers (BlogPageView
+    stores none). Posts and /agentic-flow show their count publicly from
     BlogPageView::PUBLIC_THRESHOLD views. %>
 <section class="admin-section" id="blog-views">
-  <h2 class="admin-section__title">Blog views</h2>
-  <p class="admin-chart__hint">Visitors to the engineering blog, each counted once a day per page, signed in or not. Bots and admins are not counted. A post's count shows under its title once it reaches <%= BlogPageView::PUBLIC_THRESHOLD %>.</p>
+  <h2 class="admin-section__title">Blog and agentic workflow views</h2>
+  <p class="admin-chart__hint">Visitors to the engineering blog and the agentic workflow page, each counted once a day per page, signed in or not. Bots and admins are not counted. The count shows on a post, or on the agentic workflow page, once it reaches <%= BlogPageView::PUBLIC_THRESHOLD %>.</p>
   <div class="m3-table-wrap">
     <table class="m3-table">
       <thead>

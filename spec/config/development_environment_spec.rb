@@ -45,7 +45,9 @@ RSpec.describe 'config/environments/development.rb' do
       'raise_on_missing_callback_actions' => config.action_controller.raise_on_missing_callback_actions,
       'dev_login' => dev_login.transform_keys(&:to_s).transform_values(&:to_s),
       'prosopite_rails_logger' => Prosopite.instance_variable_get(:@rails_logger),
-      'prosopite_logger' => Prosopite.instance_variable_get(:@prosopite_logger)
+      'prosopite_logger' => Prosopite.instance_variable_get(:@prosopite_logger),
+      'variant_processor' => ActiveStorage.variant_processor.to_s,
+      'variant_transformer' => ActiveStorage.variant_transformer.to_s
     }
   RUBY
 
@@ -97,5 +99,12 @@ RSpec.describe 'config/environments/development.rb' do
 
   it 'logs N+1 warnings in development' do
     expect(boot(:default)).to include('prosopite_rails_logger' => true, 'prosopite_logger' => true)
+  end
+
+  # The Rails default (:vips) needs a gem that is not bundled, so a HEIC photo or
+  # a shared catch's photo would raise instead of showing.
+  it 'makes image variants with mini_magick, as production does' do
+    expect(boot(:default)).to include('variant_processor' => 'mini_magick',
+                                      'variant_transformer' => 'ActiveStorage::Transformers::ImageMagick')
   end
 end

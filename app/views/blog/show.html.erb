@@ -1,6 +1,8 @@
 <% content_for :title, "#{@post.title} | Spot2Fish Engineering" %>
 <% content_for :meta_description, @post.summary %>
 <% content_for :canonical, blog_post_url(@post.slug) %>
+<%# Tracked "dynamic" for the reason given in index. %>
+<% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
 <% content_for :og_title, @post.title %>
 <% content_for :og_image, "#{root_url.chomp('/')}#{@post.cover}" if @post.cover %>
 <% content_for :head_json_ld do %>
@@ -25,11 +27,34 @@
       <% end %>
     </p>
     <p class="blog-post__summary"><%= @post.summary %></p>
+    <%= render 'blog/tags', post: @post %>
   </header>
 
   <div class="blog-post__body">
     <%= blog_markdown(@post.body) %>
   </div>
+
+  <% if @paths.any? %>
+    <aside class="blog-next" aria-labelledby="next-heading">
+      <h2 id="next-heading">Keep reading</h2>
+      <ul>
+        <% @paths.each do |path| %>
+          <li>
+            <p class="blog-meta">
+              Post <%= path.part(@post) %> of <%= path.posts.size %> in <%= link_to path.title, blog_learning_path_path(path.slug) %>
+            </p>
+            <% if (following = path.after(@post)) %>
+              <p>Next: <%= link_to following.title, blog_post_path(following.slug) %></p>
+            <% elsif path.more_coming? %>
+              <p>That's the latest one. More posts are on the way.</p>
+            <% else %>
+              <p>That's the last one in this path.</p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </aside>
+  <% end %>
 
   <footer class="blog-post__footer">
     <p>

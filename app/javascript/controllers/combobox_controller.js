@@ -82,6 +82,12 @@ export default class extends Controller {
     this.valueTarget.dispatchEvent(new Event("change", { bubbles: true }))
   }
 
+  clear() {
+    this.inputTarget.value = ""
+    this.filter() // offers every option again
+    this.commit({ dataset: { value: "", label: "" } })
+  }
+
   navigate(event) {
     switch (event.key) {
       case "ArrowDown":

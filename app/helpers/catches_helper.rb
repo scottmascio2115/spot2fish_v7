@@ -10,6 +10,13 @@ module CatchesHelper
     @personal_bests&.pb?(record) || false
   end
 
+  # Whether the catch card shows the Share button (S2F-162), and with it the
+  # line about a photo the link does not show yet. Like the PB chip: only what
+  # the page set (CatchCards#offer_share), never a lookup.
+  def share_button?(record) = @shareable_ids&.include?(record.id) || false
+
+  def share_photo_pending?(record) = @share_photo_pending_ids&.include?(record.id) || false
+
   # The cards a create/update/destroy stream replaces because their PB status
   # changed, other than the one the stream already renders.
   def personal_best_replacements

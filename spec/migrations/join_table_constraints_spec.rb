@@ -4,6 +4,7 @@ require 'rails_helper'
 
 Rails.root.glob('db/migrate/2026121119000*.rb').each { |file| require file }
 require Rails.root.join('db/migrate/20261212120000_index_catches_and_user_spots_on_user_id_and_created_at.rb')
+require Rails.root.join('db/migrate/20261225100000_add_light_times_seen_at_to_user_spots.rb')
 
 # The constraint migrations must run unattended on a database that still holds
 # the rows the constraints forbid. Nobody inspects the data first, so this spec
@@ -519,7 +520,7 @@ RSpec.describe 'join-table constraint migrations', :without_transaction do
   it 'ends with the same columns, indexes and constraints as db/schema.rb' do
     migrate(:up)
     connection.execute('CREATE TABLE catches (id bigserial PRIMARY KEY, user_id bigint, created_at timestamp(6))')
-    migrate(:up, only: [IndexCatchesAndUserSpotsOnUserIdAndCreatedAt])
+    migrate(:up, only: [IndexCatchesAndUserSpotsOnUserIdAndCreatedAt, AddLightTimesSeenAtToUserSpots])
 
     expect(shape(scratch)).to eq(shape('public'))
   end

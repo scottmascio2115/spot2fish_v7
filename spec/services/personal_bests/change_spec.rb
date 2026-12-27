@@ -6,6 +6,7 @@ require 'rails_helper'
 # delete (S2F-150): which catches changed PB status, and the notice line.
 RSpec.describe PersonalBests::Change do
   include ActiveSupport::Testing::TimeHelpers
+  include QueryCounter
 
   let(:user) { create(:user) }
   let(:crappie) { create(:fish, name: 'Black Crappie') }
@@ -80,6 +81,24 @@ RSpec.describe PersonalBests::Change do
 
     expect(change.changed_catches(except: best)).to eq([runner_up])
     expect(change.pb?(runner_up)).to be(true)
+  end
+
+  # The controller asks before the stream does (S2F-162).
+  it 'loads the changed cards once, until the next capture' do
+    old = log(length: 12)
+    best = log(length: 10)
+    change = around_save([crappie.id]) { best.update!(length: 15) }
+
+    first = nil
+    expect(count_queries { first = change.changed_catches(except: best) }).to be_positive
+    expect(first).to eq([old])
+    expect(count_queries { expect(change.changed_catches(except: best)).to eq([old]) }).to eq(0)
+    # Another `except` is another list.
+    expect(change.changed_catches).to eq([old, best])
+
+    best.update!(length: 9)
+    change.capture_after
+    expect(change.changed_catches(except: best)).to eq([])
   end
 
   # S2F-154: the notice and the chip follow the mixed-measures rule.

@@ -59,7 +59,11 @@ module AgentLoop
                 %r{\Adocs/(untrusted_input|engineering_principles|ci|deploy_runbook)\.md\z}, /\A\.mcp\.json\z/,
                 %r{\Adocs/feature_flags\.yml\z},
                 %r{\Abin/(flag|sentry-sync|release-watch|untrusted-scan|changed-lines-coverage|tests-accompany-code|
-                         mutation-test|post-deploy-check|app-map)\z}x, %r{\Aconfig/mutation\.yml\z}]
+                         mutation-test|post-deploy-check|app-map|catch-up-check|linkedin-post|test-hygiene|
+                         agent-scenarios)\z}x,
+                %r{\Aconfig/mutation\.yml\z}, %r{\Ascript/test_reliability/},
+                # The specs that hold the agents' prompts to their rules.
+                %r{\Aspec/agent_loop/(contracts/|scenarios)}]
       }
     }.freeze
 

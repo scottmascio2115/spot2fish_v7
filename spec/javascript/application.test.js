@@ -475,3 +475,26 @@ describe("application.js Skipper chat auto-scroll", () => {
     expect(body.scroll).not.toHaveBeenCalled()
   })
 })
+
+describe("the offline catch queue (S2F-201)", () => {
+  afterEach(() => {
+    localStorage.clear()
+    document.head.innerHTML = ""
+  })
+
+  it("sends what waits on the phone from any signed-in page", async () => {
+    document.head.innerHTML = '<meta name="angler-id" content="7">'
+    localStorage.setItem("s2f:catch-queue:7:0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11", JSON.stringify({
+      uuid: "0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11", fish_id: "1", spot_id: "3", bait: "", caught_at: "2026-06-01T06:00:00.000Z",
+    }))
+    const fetched = vi.fn(async (_url, { body }) => new Response(JSON.stringify(
+      { client_uuid: JSON.parse(body).client_uuid, result: "saved" })))
+    vi.stubGlobal("fetch", fetched)
+
+    fire("turbo:load")
+
+    await vi.waitFor(() => expect(localStorage.length).toBe(0))
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(fetched.mock.calls[0][0]).toBe("/catches/bite")
+  })
+})

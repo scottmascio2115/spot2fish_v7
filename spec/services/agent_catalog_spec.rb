@@ -9,10 +9,10 @@ RSpec.describe AgentCatalog do
 
   it 'splits each description into purpose, limits and who spawns it, loop agents first in pipeline order' do
     Dir.mktmpdir do |dir|
-      write_agent(dir, 'announcer', <<~MD)
+      write_agent(dir, 'release-notes-writer', <<~MD)
         ---
-        name: announcer
-        description: Drafts a LinkedIn post about a shipped feature. Never posts anything. Spawned by the /announce skill.
+        name: release-notes-writer
+        description: Drafts release notes for shipped features. Never tags anything. Spawned by the /release-notes skill.
         tools: Read, Write
         model: sonnet
         ---
@@ -31,12 +31,12 @@ RSpec.describe AgentCatalog do
 
       agents = described_class.all(dir)
 
-      expect(agents.map(&:name)).to eq(%w[developer reviewer announcer])
-      announcer = agents.last
-      expect(announcer).to have_attributes(title: 'Announcer',
-                                           purpose: 'Drafts a LinkedIn post about a shipped feature.',
-                                           guardrails: ['Never posts anything'], command: '/announce',
-                                           tools: %w[Read Write], model_label: 'Sonnet', in_loop?: false)
+      expect(agents.map(&:name)).to eq(%w[developer reviewer release-notes-writer])
+      writer = agents.last
+      expect(writer).to have_attributes(title: 'Release notes writer',
+                                        purpose: 'Drafts release notes for shipped features.',
+                                        guardrails: ['Never tags anything'], command: '/release-notes',
+                                        tools: %w[Read Write], model_label: 'Sonnet', in_loop?: false)
       expect(agents[1]).to have_attributes(stage: 'Review', model_label: 'Orchestrator model', in_loop?: true,
                                            command: nil)
       expect(agents.first.model).to eq('inherit')
@@ -58,10 +58,21 @@ RSpec.describe AgentCatalog do
     end
   end
 
+  # The page is public, and Scott asked that nobody be told who writes the blog
+  # posts (2026-12-26). Every agent the blog workflow spawns stays off it.
+  it 'leaves the blog agents off the public page' do
+    shown = described_class.all.map(&:name)
+    skill = Rails.root.join('.claude/skills/blog-post/SKILL.md').read
+    blog_agents = skill.scan(/`(announcer|blog-[a-z]+)`/).flatten.uniq - ['blog-post']
+
+    expect(blog_agents).to match_array(described_class::UNLISTED)
+    expect(shown & blog_agents).to eq([])
+  end
+
   it 'reads the agents the repo ships' do
     agents = described_class.all
 
-    expect(agents.size).to eq(Rails.root.glob('.claude/agents/*.md').size)
+    expect(agents.size).to eq(Rails.root.glob('.claude/agents/*.md').size - described_class::UNLISTED.size)
     expect(agents.map(&:title)).to include('QA', 'SEO writer')
   end
 

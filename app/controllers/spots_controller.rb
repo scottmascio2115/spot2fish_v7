@@ -18,9 +18,12 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   end
 
   # "What works here" (S2F-062): an owner shown the panel is recorded for the
-  # admin count (at most one UPDATE, hourly).
+  # admin count (at most one UPDATE, hourly). "Light and moon" (S2F-221): the
+  # same for an owner shown the card at this spot (one UPDATE, which matches a
+  # row at most every 48 hours).
   def show
     SpotPatterns.mark_shown!(current_user, @spot)
+    LightTimes.mark_shown!(current_user, @spot)
   end
 
   def new

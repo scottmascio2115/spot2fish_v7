@@ -276,10 +276,10 @@ describe("combobox_controller with group headings", () => {
       </ul>
     </div>
   `
-  let element, input, hidden, list
+  let element, current, input, hidden, list
 
   beforeEach(async () => {
-    ;({ element } = await mount("combobox", ComboboxController, grouped))
+    ;({ element, controller: current } = await mount("combobox", ComboboxController, grouped))
     input = element.querySelector("[data-combobox-target='input']")
     hidden = element.querySelector("[data-combobox-target='value']")
     list = element.querySelector("[data-combobox-target='list']")
@@ -325,5 +325,20 @@ describe("combobox_controller with group headings", () => {
     press("Enter")
     expect(hidden.value).toBe("4")
     expect(headings().every((h) => !h.classList.contains("is-active"))).toBe(true)
+  })
+
+  it("clear empties the field, takes the mark off the option and offers every option again", () => {
+    type("walleye")
+    press("ArrowDown")
+    press("Enter")
+    expect(hidden.value).toBe("3")
+
+    const changes = []
+    hidden.addEventListener("change", () => changes.push(hidden.value))
+    current.clear()
+    expect([hidden.value, input.value, list.hidden]).toEqual(["", "", true])
+    expect(list.querySelector(".is-selected, .is-active, [aria-selected=true]")).toBeNull()
+    expect(list.querySelector("li[hidden]")).toBeNull()
+    expect(changes).toEqual([""])
   })
 })

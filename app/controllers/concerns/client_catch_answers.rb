@@ -8,10 +8,14 @@
 # Never coordinates or a spot name.
 #
 # Order of checks: signed in, terms, CSRF (ApplicationController), then the
-# sender, then "is it already saved?", and only then suspension, spot, species
-# and time, so a catch that landed is always confirmed.
+# sender, then "is it already saved?", then "was it deleted?" (S2F-205), and
+# only then suspension, spot, species and time, so a catch that landed is
+# always confirmed. A deleted one is "already_saved" too, and no JSON answer
+# says that it was deleted. Both questions are asked again under a lock when
+# the catch is saved (ClientCatch.once).
 #
-# The including controller defines answer_already_saved(saved_catch).
+# The including controller defines answer_already_saved(saved_catch), given nil
+# when that catch was deleted.
 module ClientCatchAnswers
   extend ActiveSupport::Concern
 
@@ -21,6 +25,7 @@ module ClientCatchAnswers
 
   included do
     rescue_from ClientCatch::Refused, with: :refuse_catch
+    rescue_from(ClientCatch::Repeated) { |repeated| answer_already_saved(repeated.saved) }
     rescue_from ActiveRecord::RecordNotUnique, with: :confirm_lost_race
   end
 
@@ -40,12 +45,13 @@ module ClientCatchAnswers
   end
 
   def confirm_saved_catch
-    saved = ClientCatch.find(current_user, client_uuid)
-    answer_already_saved(saved) if saved
+    repeated = ClientCatch.repeat(current_user, client_uuid)
+    answer_already_saved(repeated.saved) if repeated
   end
 
-  # Two requests with one UUID at the same moment: the unique index refused
-  # this one, and its transaction is over, so the other's catch is there.
+  # The unique index refused a second catch with this UUID, and that
+  # transaction is over, so the first one is there. ClientCatch.once keeps two
+  # requests from getting this far; the index is the last line.
   def confirm_lost_race(error)
     confirm_saved_catch
     raise error unless performed?

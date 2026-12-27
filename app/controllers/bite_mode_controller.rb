@@ -65,11 +65,11 @@ class BiteModeController < ApplicationController
   end
 
   # Only the angler's own bite-mode catch, wherever it was logged. Nothing to
-  # remove is the same answer, so a lost reply can be asked for again.
+  # remove is the same answer, so a lost reply can be asked for again, and an
+  # undo that overtakes its create stops it (S2F-205).
   def undo_named_by_phone
-    named = current_user.catches.find_by(client_uuid:, logged_via: 'bite_mode')
-    named&.destroy!
-    answer_with_tally(:removed, named && 'Removed the last catch.')
+    removed = ClientCatch.undo(current_user, client_uuid)
+    answer_with_tally(:removed, removed && 'Removed the last catch.')
   end
 
   def answer_already_saved(_saved) = answer_with_tally(:already_saved)
@@ -88,9 +88,11 @@ class BiteModeController < ApplicationController
   end
 
   # Saves the catch and returns the line that confirms it.
-  def log_catch(fish, **)
-    new_catch = current_user.catches.create!(spot: @spot, fish: fish, public: false, bait_used: bait,
-                                             logged_via: 'bite_mode', **)
+  def log_catch(fish, client_uuid: nil, **)
+    new_catch = ClientCatch.once(current_user, client_uuid) do
+      current_user.catches.create!(spot: @spot, fish: fish, public: false, bait_used: bait,
+                                   logged_via: 'bite_mode', client_uuid:, **)
+    end
     notice = "Logged #{fish.name}."
     # S2F-084: the first fish at a spot from the "Want to try" list takes it
     # off the list; undo never puts it back.

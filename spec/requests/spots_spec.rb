@@ -291,6 +291,36 @@ RSpec.describe 'Spots', type: :request do
         expect(coords).to include(exact)
         expect(seen_at(owner)).to be_nil
       end
+
+      # "Light and moon" (S2F-221): kept per angler and spot, on user_spots.
+      describe 'recording who was shown the Light and moon card' do
+        def showings(spot) = UserSpot.where(spot: spot).pluck(:user_id, :light_times_seen_at)
+
+        def card = response.parsed_body.at_css('#light_times')
+
+        it 'records the owner who opened the page, not their co-owner' do
+          spot = make_spot
+          spot.users << user
+          sign_in owner
+
+          get spot_path(spot)
+
+          expect(response).to have_http_status(:ok)
+          expect(card).to be_present
+          expect(showings(spot)).to contain_exactly([owner.id, now], [user.id, nil])
+        end
+
+        it 'records nobody when a non-owner is shown the card on a public spot' do
+          spot = make_spot(:public)
+
+          get spot_path(spot)
+
+          expect(response).to have_http_status(:ok)
+          expect(card).to be_present
+          expect(response.body).not_to include(exact)
+          expect(showings(spot)).to eq([[owner.id, nil]])
+        end
+      end
     end
 
     describe 'GET /spots/new' do

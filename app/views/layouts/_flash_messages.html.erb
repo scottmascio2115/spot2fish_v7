@@ -1,7 +1,10 @@
+<%# data-account-deleted tells the phone that an account deletion went through, so
+    it can drop that angler's waiting catches (S2F-202, offline_queue/sign_out.js).
+    It says nothing about whose. %>
 <% flash.each do |type, message| %>
   <%# A failure interrupts (role="alert"); anything else waits its turn (role="status"). %>
   <div class="m3-snackbar m3-snackbar--<%= flash_css_class(type) %>" data-controller="removals"
-       role="<%= flash_css_class(type) == 'error' ? 'alert' : 'status' %>">
+       role="<%= flash_css_class(type) == 'error' ? 'alert' : 'status' %>"<%= ' data-account-deleted' if message == t('devise.registrations.destroyed') %>>
     <%= message %>
   </div>
 <% end %>

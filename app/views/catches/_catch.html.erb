@@ -40,7 +40,23 @@
             <% else %>
               <%= render 'shared/report_button', reportable: catch %>
             <% end %>
+            <% if share_button?(catch) %>
+              <%# S2F-162. The address stays in data: no link to /c/ here, a Turbo
+                  visit into a dead one would show it to analytics (S2F-167). %>
+              <%= tag.div class: 'm3-share', data: { controller: 'share',
+                                                     share_title_value: CatchShare.new(catch).share_title,
+                                                     share_url_value: catch_share_url(CatchShare.token_for(catch)) } do %>
+                <button type="button" class="m3-btn m3-btn--outlined" data-action="share#share"
+                        aria-label="Share <%= capitalize_name(catch.fish.name) %>"><%= m3_icon('share') %> Share</button>
+                <span class="m3-spot-card__meta m3-share__status w-100 mb-0" role="status" data-share-target="status"></span>
+                <input type="text" class="m3-share__link w-100" readonly hidden autocomplete="off"
+                       aria-label="Link to this catch" data-share-target="field">
+              <% end %>
+            <% end %>
           </div>
+          <% if share_photo_pending?(catch) %>
+            <p class="m3-spot-card__meta mt-2">The link shows your photo only after it passes an automatic check.</p>
+          <% end %>
         </div>
         <div class="col-md-8">
           <% if catch.photo.attached? %>

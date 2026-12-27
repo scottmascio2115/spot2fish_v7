@@ -1,6 +1,8 @@
 ---
 source: blog:agents-write-github-checks
-status: draft
+status: posted
+urn: urn:li:ugcPost:7541692207465095168
+approved_by: scott
 blog: content/blog/2026-12-23-agents-write-github-checks.md
 images:
   - path: work/announcements/images/2026-12-23-agents-write-github-checks/02-judgment-or-not.jpg
@@ -27,7 +29,6 @@ Most viewed Spot2Fish Engineering Blog posts
 1. Keeping a team of AI agents out of each other's way
 2. Running a team of AI agents without a supercomputer
 3. Why and how I built a team of AI agents for my side project
-
 
 #aiagents #githubactions #buildinpublic
 

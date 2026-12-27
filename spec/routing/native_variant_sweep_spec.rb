@@ -31,6 +31,11 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
     'spots#edit' => -> { [edit_spot_path(honey_hole), edit_spot_path(private_spot)] },
     'catches#index' => -> { [catches_path] },
     'catches#show' => -> { [catch_path(public_catch), catch_path(private_catch)] },
+    'catch_shares#show' => -> { [catch_share_path(CatchShare.token_for(public_catch))] },
+    'catch_shares#photo' => lambda {
+      attach_screened_photo(public_catch)
+      [catch_share_photo_path(CatchShare.token_for(public_catch))]
+    },
     'catches#new' => -> { [new_catch_path] },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
     'shared_catches#index' => -> { [shared_catches_path] },
@@ -74,6 +79,7 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
     'marketing#best_times_to_fish' => -> { [best_times_to_fish_path] },
     'agentic_flows#show' => -> { [agentic_flow_path] },
     'blog#index' => -> { [blog_path] },
+    'blog#path' => -> { BlogPath.published.map { |path| blog_learning_path_path(path.slug) } },
     'blog#show' => -> { BlogPost.published.map { |post| blog_post_path(post.slug) } },
     'sitemap#index' => -> { ['/sitemap.xml'] },
     'revisions#show' => -> { [app_revision_path] },

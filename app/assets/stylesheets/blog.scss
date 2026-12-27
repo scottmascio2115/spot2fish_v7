@@ -1,0 +1,4 @@
+// Stylesheet for the public blog only (linked from app/views/blog/*.html.erb),
+// so every other page's application.css doesn't carry it. Shares the design
+// tokens, which application.css defines on :root and the page loads first.
+@use 'components/blog';

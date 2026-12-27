@@ -49,7 +49,7 @@ class UnfurlLinkJob < ApplicationJob
   end
 
   def unfurlable?(post)
-    return false unless post&.link? && post.link_provider == 'web'
+    return false unless post&.previewable_link?
 
     uri = parse_uri(post.link_url)
     uri.present? && PublicPageFetcher.public_host?(uri.hostname)
@@ -59,7 +59,8 @@ class UnfurlLinkJob < ApplicationJob
   # and connects only to the address it checked.
   def fetch_metadata(url)
     page = PublicPageFetcher.fetch(url)
-    return {} if page.nil?
+    # The link may have redirected to a shared catch, which no post may copy.
+    return {} if page.nil? || CatchShare.link?(page.url)
 
     extract_open_graph(page.body, page.url)
   end

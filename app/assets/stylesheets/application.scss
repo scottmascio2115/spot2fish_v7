@@ -39,6 +39,7 @@
 @use 'components/combobox';
 @use 'components/admin';
 @use 'components/public';
+@use 'components/share';
 @use 'components/hotwire_native';
 @use 'components/menu';
 @use 'components/fab';
@@ -57,4 +58,3 @@
 @use 'leaflet.markercluster/dist/MarkerCluster.Default' as marker-cluster-default;
 @use 'components/spot-map';
 @use 'components/us-map';
-@use 'components/blog';

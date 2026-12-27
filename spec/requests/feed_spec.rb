@@ -52,6 +52,20 @@ RSpec.describe 'Feed', type: :request do
       expect(response.body).not_to include('Stranger post')
     end
 
+    # S2F-162: the button is the logbook's; the shared card adds none elsewhere.
+    it 'own catches in the feed have no Share' do
+      own = create(:catch, :public, user: user, fish: create(:fish, name: 'Walleye'))
+
+      [feed_path, feed_path(type: 'catches'), profile_path(user, type: 'catches')].each do |path|
+        get path
+        expect(response.body).to include("edit_catch_#{own.id}"), path
+        expect(response.body).not_to include('data-controller="share"'), path
+        expect(response.body).not_to include('/c/'), path
+      end
+      get catches_path
+      expect(response.body).to include('data-controller="share"')
+    end
+
     it 'shows public spots from followed anglers and spots shared with the user' do
       user.follow(followed)
       create(:spot, :public, users: [followed], name: 'Followed Public Reef')

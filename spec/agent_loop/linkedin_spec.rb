@@ -97,6 +97,8 @@ RSpec.describe AgentLoop::LinkedIn do
       expect(tells.call(quoted)).to include('employer')
       expect(tells.call(quoted)).not_to include('stock AI phrase')
       expect(tells.call("#{quoted}\nA deep dive.")).to include('stock AI phrase: deep dive')
+      expect(tells.call('Not only Part 2: A deep dive into my day job but also more'))
+        .to include('stock AI phrase: Not only')
     end
 
     context 'with the real voice check' do
@@ -180,6 +182,12 @@ RSpec.describe AgentLoop::LinkedIn do
     it 'keeps to one post a week' do
       log({ 'source' => 'other', 'posted_at' => (now - (3 * 86_400)).iso8601 })
       expect(poster.publish(draft, scott_approved: true)['verdict']).to eq('wait')
+    end
+
+    # Tuesday 8 AM to the next Tuesday 8 AM is seven days, give or take a minute.
+    it 'counts calendar days, so last Tuesday is out of the way this Tuesday' do
+      log({ 'source' => 'other', 'posted_at' => (now - (7 * 86_400) + 120).iso8601 })
+      expect(poster.publish(draft, scott_approved: true)['verdict']).not_to eq('wait')
     end
 
     it 'dry-runs without uploading or posting' do

@@ -1,8 +1,8 @@
 # Scott's LinkedIn posting settings (read by bin/linkedin-post).
-# Posts go out on Scott's personal profile, once a week on Tuesday morning,
-# only after he says "post it" about the draft (linkedin-weekly skill).
+# Posts go out on Scott's personal profile, on Tuesday and Friday mornings
+# (Scott, 2026-12-26), only after he says "post it" about the draft (blog-post skill).
 posts_per_day: 1
-posts_per_week: 1
+posts_per_week: 2
 # The access token lasts 60 days. Renew with bin/linkedin-auth (or the
 # developer portal's token tool), update LINKEDIN_ACCESS_TOKEN in the cloud
 # environment, then this date.

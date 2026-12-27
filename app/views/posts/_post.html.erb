@@ -41,7 +41,7 @@
         <div id="<%= dom_id(post, :link) %>">
           <%= render 'posts/link', post: post %>
         </div>
-        <% if post.link_provider == 'web' && post.link_title.blank? %>
+        <% if post.previewable_link? && post.link_title.blank? %>
           <%= turbo_stream_from post %>
         <% end %>
       <% end %>

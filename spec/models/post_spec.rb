@@ -63,6 +63,15 @@ RSpec.describe Post, type: :model do
       expect(post.link_provider).to eq('web')
       expect(post.video_embed_url).to be_nil
     end
+
+    it 'may take a preview only from a web link that is not a shared catch' do
+      share = "https://spot2fish.com/c/#{CatchShare.token_for(create(:catch))}"
+
+      expect(create(:post, link_url: 'https://example.com/blog/post')).to be_previewable_link
+      expect(create(:post, link_url: share)).not_to be_previewable_link
+      expect(create(:post, link_url: 'https://youtu.be/dQw4w9WgXcQ')).not_to be_previewable_link
+      expect(create(:post, link_url: nil)).not_to be_previewable_link
+    end
   end
 
   describe '.videos / .non_videos' do

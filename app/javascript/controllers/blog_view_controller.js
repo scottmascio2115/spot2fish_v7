@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Counts a blog page view (BlogPageView): once the page is on screen it posts
-// an empty beacon to `url`. The server counts each visitor once a day and
+// Counts a view of a blog page or /agentic-flow (BlogPageView): once the
+// page is on screen it posts an empty beacon to `url`. The server counts each visitor once a day and
 // skips bots and admins, so a repeat send (back button, Turbo restore) is
 // harmless. Turbo's cached preview of a page doesn't send one, and neither does
 // a browser driven by automation (navigator.webdriver: Playwright, Selenium),
