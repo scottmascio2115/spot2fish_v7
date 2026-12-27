@@ -1,7 +1,7 @@
 ---
 id: S2F-176
 title: Remove the killed share re-check note
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-173
 branch: card/S2F-176-remove-share-recheck-note
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: hard_stop/high
 pr: https://github.com/scottmascio2115/spot2fish_v7/pull/479
 ---
 
@@ -134,9 +134,65 @@ Screenshots: `/tmp/qa176/unset`, `/tmp/qa176/on` (temporary). The walk script wa
 
 Verdict: pass
 
+## Visual
+2026-12-27, head 991a3920 against main e120b3e6, `FEATURE_SHARE_RECHECK_NOTE=off` on both sides, same seeded database, dev login.
+
+Covered, desktop (1280 px) and phone (Pixel 7, 412 px), light theme: feed All (two seeds), feed Catches, logbook, a public and a private own catch, another angler's catch, Edit catch, landing, plus Discover, Spots, Trophy Case, Trips, Anglers, Edit profile and `/admin`. 32 captures per run.
+
+Result: two comparison runs, 32 of 32 passed each time (1% limit). The limit can hide small changes, so a third branch capture was also compared pixel by pixel with two main captures. Compiled JS and CSS are byte-identical to main.
+
+| Page | Difference | Class |
+| --- | --- | --- |
+| Logbook, Edit catch, landing, feed Catches (both sizes) | none, 0 pixels | - |
+| Feed All, recent seed | 285 px or fewer in one line: "1 minute ago" against "2 minutes ago" on a post | noise: clock; main differs from itself in the same line |
+| Catch pages, phone | 4 px, one colour step, at the card's top edge | noise: rendering; main differs from itself the same way on `/catches/1` |
+| Anglers | order of the cards | noise: the order is seeded per sign-in; main also reorders between runs; not touched by the card |
+| Trips, desktop | 1 px, against one of the two main captures only | noise: rendering |
+
+No gap where the note was rendered, and no overlap, clipping or lost styling that main does not have.
+
+Already on main, not from this card: on Edit catch the Trophy Case hint breaks into three narrow columns around its link, worst on the phone.
+
+Not checked: map tiles and embedded videos (masked, and blocked here), dark theme, the iOS app.
+Screenshots (temporary): `/tmp/visual176/a/baseline` and `a2/baseline` (main), `/tmp/visual176/b/baseline` (branch).
+
+Verdict: pass
+
+## Risk
+Verdict: hard_stop
+
+2026-12-27, head 991a3920 against main e120b3e6 (not moved; merge base f2fc6adc, main's one newer commit changes only `work/`).
+
+- Tier high, 60 structural points: auth 20 (`app/models/user.rb`), feed 10 (`app/views/feed/index.html.erb`), routes 5 (`config/routes.rb`), size 25 (1077 lines, 29 files).
+- Changed-line coverage 100% (1/1); tier needs 95%. The script lists no gaps, and I add none.
+- `CI gate`: success on 991a3920 (completed 04:45 UTC).
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`, 7249 examples, 0 failures, 64 pending. System specs cannot start Chrome here; CI's "RSpec (system)" is green on this head.
+
+Hard stops: one category, `gate_integrity` (Scott merges). The script names five files:
+1. `docs/feature_flags.yml`: removes only the `share_recheck_note` entry; no other line changes.
+2. `spec/helpers/share_recheck_helper_spec.rb`: deleted.
+3. `spec/requests/share_recheck_note_spec.rb`: deleted.
+4. `spec/requests/shared_catches_spec.rb`: deleted.
+5. `spec/services/share_recheck_spec.rb`: deleted.
+
+Test removals the script does not list, same category, all for the removed note or list and all named in the card's notes: the "shared catch check" journey (`e2e/journeys.spec.ts`), the note's axe tests in both themes (`e2e/gates/accessibility.spec.ts`), the `shared_catches#update` ownership rule (`spec/routing/ownership_sweep_spec.rb`), the `shared_catches` entries in the location privacy and native variant sweeps, `e2e/support/gates.ts` and `e2e/route_coverage.yml`, and the `old_shared_catch` backdoor. No skipped or focused test is added. Nothing under `.github/`, `.claude/`, `bin/`, `script/`, `db/`, `lib/` or lint and security config is in the diff.
+
+Other pre-merge checks (`docs/agent_workflow.md` step 6):
+- Visual: required, the diff touches `app/views` (the render line in the feed and logbook, and the deleted note and list views). `## Visual` records `pass` on 991a3920.
+- Privacy: no spots, maps, public or SEO pages or `api/` change. The trigger also names params, and the deleted code read `params[:id]` and `params[:page]`; the rule does not say whether removals count, so by its wording run it. The card has no `## Privacy` section yet.
+- Migrations: not required (`touches_schema: false`, nothing under `db/`).
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: approve (gate 1). Read against f2fc6adc: every file to delete belongs to the note or its list, and the unticking fix and its tests stay as they are. Search widened to catch `share-recheck`. `gate_integrity` stands: Scott merges
 - 2026-12-27 developer: PR 479 opened, head 991a3920, CI gate green
 - 2026-12-27 reviewer: approve, 0 findings (head 991a3920)
 - 2026-12-27 qa: pass, all 4 criteria, head 991a3920, flag unset and on, phone and desktop; no commits
+- 2026-12-27 visual-reviewer: pass, no visible difference from main with the flag off, head 991a3920, phone and desktop
+- 2026-12-27 risk-scorer: hard_stop (gate_integrity only), tier high, changed lines 100%, 0 gaps, CI gate green, head 991a3920; visual pass recorded, privacy check still to run (by the wording of step 6)
+- 2026-12-27 orchestrator: every check passed on `991a3920`; waits for Scott to merge PR 479 (gate_integrity)
+
+## Privacy
+Verdict: pass, 0 findings (privacy-auditor, 2026-12-27, `f2fc6adc..991a3920`, by reading the code).
+- No shared guard went away; unticking Share still makes a catch private; the ignored column reaches no payload.
+- Note: the removed list could hide an old catch that fails a newer validation; the edit form asks to fix that field first. Not checked whether any such catch exists. Only admins ever saw the list.

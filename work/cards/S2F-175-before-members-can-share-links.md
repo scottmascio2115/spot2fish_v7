@@ -27,7 +27,7 @@ photo ImageMagick can't read is a 500 (both I-175). The privacy policy also show
 ## Acceptance criteria
 Each one is observable and has a Verify line naming the test that proves it.
 
-1. When a shared catch page or photo is opened, or fails with an error, nothing sent to Sentry (error or trace) contains the link's token. This holds for every spelling `CatchShare.link?` knows, for a throttled request (429), and for a near miss that answers 404 but still carries a working token (`/c/<token>/more`). The event still says which action ran.
+1. When a shared catch page or photo is opened, or fails with an error, nothing sent to Sentry (error or trace) contains the link's token. This holds for every spelling `CatchShare.link?` knows, for a throttled request (429), and for a near miss that answers 404 but still carries a working token: anything after `/c/` (`/c/<token>/more`), and at any other address the token as the app writes it, its dashes plain or as `%2D` (`/%63/<token>`, `/c%252F<token>`, `/<token>`). It also holds for an exception message that quotes such an address. The event still says which action ran.
    Verify: integration: `spec/sentry/request_reporting_spec.rb` "sends no shared catch token in a trace, page or photo, at any spelling", "sends no shared catch token with an error, page or photo", "sends no shared catch token when the request is throttled or matches no route" (all fail before the fix) · unit: `spec/initializers/sentry_spec.rb` "filters what follows /c/ in the request URL, transaction name, breadcrumbs and spans", "leaves other addresses alone"
 2. Where the browser has a share sheet, every tap on Share opens it, the first one too. The same tap puts "Anyone with the link can see this catch. Private spots stay secret." below the buttons, before the sheet is asked to open, and the line is still there when the sheet closes, whether or not anything was sent. No button of that card moves.
    Verify: e2e: `e2e/journeys.spec.ts` "share a catch: the owner shares a public catch and the link opens signed out" · unit: `spec/javascript/controllers/share_controller.test.js` "says what the link shows as the sheet opens" (new, fails before the change), "opens the share sheet", "ignores a dismissed sheet"
@@ -44,6 +44,9 @@ Fixed choices the developer must follow. Do not invent alternatives.
 **Sentry**
 - Extend `scrub_event` in `config/initializers/sentry.rb`; it already serves errors and traces. Do not use `CatchShare::LINK_PATH`: it is private, matches a bare path only, and misses `/c/<token>/more`.
 - Pattern: `%r{((?:/|%2f)c(?:/|%2f)+)[^?#\s]+}i`, replaced by `\1[Filtered]`. Everything after `/c/` goes, `/photo` too: the action name already tells page from photo.
+- Judge (2026-12-27, review finding 1): widen, don't narrow. The token opens the catch whatever stands in front of it, and one more pattern covers that. After the pattern above, in the same `filter_link`, also replace `%r{(?<![^/?#\s])[^/?#\s]*(?:-|%2D){2}\h{64}}i` with `[Filtered]`: the reviewer's pattern, plus a look-behind so a long run of dashes is not scanned again from every character. Any other signed value of that shape is filtered too; that is fine. Spellings beyond criterion 1 (a token with its own letters percent-encoded outside `/c/`) are an accepted limit.
+- Judge: filter exception messages too (each `event.exception.values` entry's `value`, with `filter_link`, skipping what is missing). Criterion 1 says nothing sent carries the token, so the code should make that true. Then `docs/operations.md` near line 130 only needs to say how: what follows `/c/` in an address, and the token wherever it stands, are sent as `[Filtered]`, exception messages included.
+- Judge: tests go into the examples criterion 1 names, no new ones: `/%63/<token>`, `/c%252F<token>` and `/<token>` in "matches no route"; an error whose message quotes the address in "with an error, page or photo"; in the unit spec the shape pattern, and in "leaves other addresses alone" a `--` without 64 hex digits and 64 hex digits without `--`.
 - Apply it to `event.request.url`, `event.transaction`, each breadcrumb's message and string data values, and each span's description and string data values (nested hashes too). Keep the existing query, Referer and cache-key rules.
 - The hook must not raise: the SDK would drop the event. Skip anything that is not a string, and `scrub` invalid UTF-8 before matching.
 - `event.transaction` matters: Sentry names a request by its raw path until a controller runs, so throttled and unrouted requests carry the token there.
@@ -59,7 +62,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - The words are true of `CatchShare`: `open_to?` needs no account, and `place` says "a secret spot" for any spot that is not publicly listed. A listed public spot shows city and state only.
 
 **Photo**
-- Add `MiniMagick::Error` to `NO_PHOTO_ERRORS` and update its comment. Only that class: its `TimeoutError` is a subclass. Nothing extra is reported to Sentry; the screening job already reports files it can't read.
+- Rescue `MiniMagick::Error` (how: next line). Only that class: its `TimeoutError` is a subclass. Nothing extra is reported to Sentry.
+- Judge (2026-12-27, review optional): log it. The first reason for silence ("the screening job already reports files it can't read") does not hold here: only a photo that screening decoded and called safe gets this far, so a failure more likely means a timeout or a full disk. Rescue `MiniMagick::Error` on its own, before the shared rescue, with one `Rails.logger.warn("[catch_share] photo not readable: #{error.class}")` and the same empty 404. Class name only: no message (it holds the command line), token, address or catch id. `NO_PHOTO_ERRORS` then goes back to what it was, comment too. The existing example in `catch_share_photos_spec.rb` also expects the line, without the token.
 
 **Flag file**
 - Do not edit `docs/feature_flags.yml`. No flag is added, every path in the entry still exists, and an edit to an existing entry is a `gate_integrity` stop.
@@ -86,15 +90,26 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Invariants: spot privacy (never name the spot in these texts); no `<a>` to `/c/`.
 
 ## Dev
-PR: https://github.com/scottmascio2115/spot2fish_v7/pull/480, head 4e7f3492ed5568256e3903639811c2053cc66b1e (main e120b3e6 merged in).
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/480, head 7d32420a7e6fca3afad75fd394df5abba561de25 (round 2; main e120b3e6 merged in, still the latest).
 
-**Blocker: bundle size budget.** `application.js` is 166,783 B gzipped, the budget is 166,700 (`script/bundle_budget.mjs`). Main is at 166,697, so 3 B were free; this card adds 86, mostly the approved text. A tighter rewrite of `share_controller.js` still came to 166,743. Not raised: the script is outside the card's file list, the developer was told to touch no gate file, and the judge's ruling of 2026-12-25 on S2F-202/203 sends more to the judge. `e2e/gates/bundle_budget.spec.ts` stays red until the limit is raised (166,800 fits) or 83 B are saved elsewhere.
+Answers to the review of round 1:
+1. Near misses: done as the judge ruled. `filter_link` also removes the token by its own shape. "matches no route" now asks for `/c/<token>/more`, `/%63/<token>`, `/c%252F<token>` and `/<token>`; the unit examples cover the shape, a `--` without 64 hex digits and 64 hex digits without `--`.
+2. CI: `CI gate` green on 7d32420a, with Playwright (352 passed, 1 skipped) and XCUITest. The phone trips journey passed in 17.9 s, so there was no new failure to trace: the cause of the round 1 stall is still unknown (I-081).
+- Optional, exception messages: filtered with `filter_link`; "with an error, page or photo" raises an error that quotes the address and the bare token. `docs/operations.md` says what is filtered.
+- Optional, log line: `MiniMagick::Error` has its own rescue with the one warning line; `NO_PHOTO_ERRORS` and its comment are as on main.
+- Budget: `application.js` limit 166,700 to 166,800, with the judge's comment. Measured 166,783 B with the latest main.
+- UTF-16 strings and screen readers: nothing changed.
 
-Quick checks, 2026-12-27: `bin/verify --fast` 3472 examples, 0 failures, 64 pending, vitest 73; `bin/lint`, `bin/tests-accompany-code`, `bin/app-map --check`, `bin/test-hygiene` pass; `yarn test` 551 pass; changed JS lines 8 of 8, arms 2 of 2; the four Ruby spec files pass under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. `yarn budget` fails (above). After those runs only main's records commit and the date check in `home_spec.rb` (rerun, 26 pass) were added.
-`bin/e2e e2e/journeys.spec.ts -g "share a catch|shared catch"`: 26 passed, phone and desktop. An earlier run failed 4 photo journeys because the content-safety stub was not on port 4010, which `bin/e2e` hard-codes; it passed with the stub there.
-CI gate: red on 4e7f3492: only `Playwright e2e` failed (350 passed, 2 failed; job 160963396817). (1) `bundle_budget.spec.ts`, the blocker above. (2) journeys-mobile "trips: create with spots, no emails field, only the creator can delete", 2-minute timeout at `chooseSpot(1, ...)`: the same stall as I-081 (seen on PR #337). This card touches no trip code and the test passed 8 of 8 locally on this head (`--repeat-each 4`), so it looks like that flake; cause not found, job not re-run. `XCUITest (app + dev server)` was still queued.
+Quick checks on this head, 2026-12-27: `bin/verify --fast` 3472 examples, 0 failures, 64 pending, vitest 73; `bin/lint`, `bin/tests-accompany-code`, `bin/test-hygiene` and `yarn budget` pass; changed Ruby lines 2 of 2; the three changed spec files pass under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day.
+`bin/e2e` with the share and shared-catch journeys and the budget check: 27 passed, 1 skipped (the budget check runs on desktop only).
 
-Red first:
+Red first, round 2 (committed on their own before the code):
+- `bin/rspec spec/sentry/request_reporting_spec.rb`, throttled or no route: `expected: ["/c/[Filtered]", "/%63/[Filtered]", "/[Filtered]", "/[Filtered]"] got: ["/c/[Filtered]", "/%63/eyJfcmFpbHMi...`
+- same file, error: `expected ["cannot open http://www.example.com/c/eyJfcmFpbHMi... to all start with "cannot open http://www.example.com/c/[Filtered]...`
+- `bin/rspec spec/initializers/sentry_spec.rb`, filters what follows /c/: `expected: "https://www.example.com/%63/[Filtered]" got: "https://www.example.com/%63/tok--a1B2...`
+- `bin/rspec spec/requests/catch_share_photos_spec.rb`, 404s a photo ImageMagick cannot read: `expected: 2 times with arguments: ("[catch_share] photo not readable: MiniMagick::Error") received: 0 times`
+
+Red first, round 1:
 - `bin/rspec spec/sentry/request_reporting_spec.rb`, trace: `expected "[{"event_id"...` `not to include "eyJfcmFpbHMi..."` (the token)
 - same file, error: the same failure
 - same file, throttled or no route: `expected ["/c/eyJfcmFpbHMi.../more", ...] to all eq "/c/[Filtered]"`
@@ -106,7 +121,7 @@ Red first:
 - `bin/e2e`, copies the link: `Expected: "Link copied. Anyone with..." Received: "Link copied"`
 - Passed before the change too, as guards: "leaves other addresses alone", "never raises on an event with parts missing".
 
-Files: `config/initializers/sentry.rb`, `share_controller.js`, `catch_shares_controller.rb`, `privacy_policy.html.erb`, `docs/app_map.yml`, `docs/operations.md`, the six test files.
+Files: `config/initializers/sentry.rb`, `share_controller.js`, `catch_shares_controller.rb`, `privacy_policy.html.erb`, `docs/app_map.yml`, `docs/operations.md`, `script/bundle_budget.mjs`, the six test files.
 
 For the reviewer:
 - The Sentry filter also covers strings inside arrays; the card names strings and nested hashes.
@@ -138,3 +153,5 @@ Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9
 - 2026-12-27 developer: PR #480 opened; blocked on the application.js size budget (83 B over)
 - 2026-12-27 judge: raise the `application.js` limit to 166,800 B (from 166,700), text stays in the script: moving it to the HTML still measures at least 166,722 B, needs the same limit, and repeats the sentence on every card with a Share button. Comment wording and ceiling under Design decisions, "Script size budget"
 - 2026-12-27 reviewer: changes (round 1, 4e7f3492): 2 findings: near-miss addresses still send the token to Sentry (needs the judge, the card fixes the pattern); CI gate red
+- 2026-12-27 judge: review round 1. (1) Widen: also filter the token by its own shape; criterion 1 now says which near misses count. (2) Filter exception messages too, and make `docs/operations.md` say so. (3) One warning log line with the error class only when a safe photo can't be read. All in files and examples the card already names; details under Design decisions, Sentry and Photo
+- 2026-12-27 developer: review round 1 answered, head 7d32420a
