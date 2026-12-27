@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Planted problems for the real agents, run after a prompt changes
+# (docs/agent_specs.md). This script never calls a model: it says which
+# scenarios are due, sets one up, and grades what the agent did.
+require_relative '../script/agent_loop/scenarios'
+exit AgentLoop::Scenarios.cli(ARGV.dup)
