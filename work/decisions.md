@@ -928,3 +928,4 @@ the bottom. Format:
 - 2026-12-27 orchestrator: v323 (db2311fa: 480, 479, 478) healthy at 16:58Z; S2F-175 and S2F-176 released. S2F-177 / PR 481 auto_merge/medium at 76fb1d37, CI gate green: ready_to_release, next slot. PR 482 (blog thread) after it.
 - 2026-12-27 releaser: merged PR 481 (S2F-177) as 6967d9ce at 2026-12-27T16:59:39Z after its own checks (no hard stops, CI gate green, slot free); rollback target v323 db2311fa; release watch pending.
 - 2026-12-27 orchestrator: caught this records branch up with main. Ids that clashed with other threads were renumbered: our I-120..133 are now I-240..253, and our I-150..152 are I-254..256. I-173..179 are unchanged. Shipped commits and PRs still say the old numbers.
+- 2026-12-27 orchestrator: v324 (6967d9ce, S2F-177 / PR 481) healthy at 17:37Z. Every card of I-021 is released. `catch_share_link` stays at admins until Scott has tried it on an iPhone and says yes to members. Slot goes to PR 482, then this records PR.

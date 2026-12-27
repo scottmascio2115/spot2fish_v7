@@ -1,7 +1,7 @@
 ---
 id: S2F-177
 title: "The app's JSON log and Sentry messages carry no working shared-catch link"
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-177             # feature I-021
 branch: card/S2F-177-no-share-token-in-the-log
 depends_on: [S2F-175]   # its Sentry patterns move to the shared file
@@ -242,3 +242,4 @@ Verdict: pass, no blocking findings (privacy-auditor, 7d32420a..5fca1adc, 2026-1
 - 2026-12-27 qa: pass (76fb1d37, PR 481): all four criteria; production boot leaked the token on 572 JSON lines with main's code and on none here, answers unchanged; `CI gate` green; no tests added
 - 2026-12-27 risk-scorer: auto_merge (76fb1d37, PR 481): medium tier, 27 points, changed lines 27/27, no gaps, no hard stops, `CI gate` green
 - 2026-12-27 releaser: merged PR 481 (76fb1d37) as 6967d9cebb55add29076b13faf94251fd1969888 at 2026-12-27T16:59:39Z; rollback target v323 db2311fa; watch not started
+- 2026-12-27 orchestrator: released, v324 at 17:03:24Z, healthy at 17:37Z.

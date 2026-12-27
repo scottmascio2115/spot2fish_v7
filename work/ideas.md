@@ -234,7 +234,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-021: Share a catch outside the app with a public brag link
 - Kind: feature
 - Source: brainstormer
-- Status: carded (S2F-160 to S2F-165, S2F-167 to S2F-169, S2F-172, 2026-12-21; picked by Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
+- Status: done (every card released 2026-12-27, flag catch_share_link at admins; S2F-160 to S2F-177, 2026-12-21; picked by Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: catch pages need a login (`CatchesController#set_viewable_catch`), and every page shares the same logo as its preview image (`SeoHelper#og_image_url`). When an angler texts or posts a big fish, the people who see it get a login wall and no picture, so the best word-of-mouth moment brings in no signups.
 - Why anglers would use it: you land a personal best and tap "Share", and your crew chat gets a link that previews the fish photo with "24 in walleye, caught by Dan in Lake County, MN". Non-members who open it see the catch and a "Log your own catches on Spot2fish" sign-up button.
 - Evidence: creative bet. Strategy theme 5 (fit 4) growth playbook: "Share loops. Make a catch, trophy or trip worth sharing outside the app: a public share link with a good preview image and an 'open in Spot2Fish / sign up' landing". No signup-source tracking exists today (no `signup_source`/UTM in the schema).
@@ -2140,7 +2140,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-177: The app log can carry a working shared-catch link
 - Kind: health
 - Source: privacy-auditor (S2F-175, PR 480, 2026-12-27), seen under the test logger; the production formatter read, not run
-- Status: carded
+- Status: done (S2F-177, released)
 - Evidence: a GET to an altered share address (`/c/<token>/more`, `/<token>`) answers 404 and Rails logs `RoutingError (No route matches ...)` with the whole token. `lib/structured_log.rb` filters request paths (line 132) but not plain messages (line 59). Only people with log access see it. Heroku's router log also records full paths.
 - Proposal: run the same token filter over log messages, and over `Sentry.capture_message`, tags and extra. Check whether a log drain keeps the router log. Do it before `catch_share_link` goes past admins.
 
