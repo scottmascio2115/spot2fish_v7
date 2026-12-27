@@ -242,6 +242,16 @@ test.describe('every public page, as a guest', () => {
     await expect(page.locator('article.blog-post h1')).toHaveText(second);
   });
 
+  test('the blog lists the agentic flow page and ends a learning path with it', async ({ page }) => {
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    await page.locator('.blog-list__title a[href="/agentic-flow"]').click();
+    await expect(page).toHaveURL(/\/agentic-flow$/);
+    await expect(h1(/autonomous software team/i)(page)).toBeVisible();
+
+    await expectPage(page, '/blog/paths/run-a-team-of-ai-agents', h1(/run a team of ai agents/i));
+    await expect(page.locator('.blog-steps a').last()).toHaveAttribute('href', '/agentic-flow');
+  });
+
   test('the blog finder fits a phone screen', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await expectPage(page, '/blog', h1(/engineering blog/i));
