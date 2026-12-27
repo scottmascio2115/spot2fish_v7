@@ -30,8 +30,9 @@
 # Shared catch links: whoever holds /c/<token> can open that catch. The raw path
 # is the request URL and a span's `path`, and Sentry also names a request by it
 # until a controller runs (a throttled or unrouted request). ShareLinkFilter
-# (lib/share_link_filter.rb) takes the token out of those, and out of messages,
-# exception messages, tags and extra.
+# (lib/share_link_filter.rb) takes the token out of those, and out of request
+# headers (a client can send one as its X-Request-Id), messages, exception
+# messages, tags and extra.
 #
 # From sentry-ruby 7.1 an exception raised in these hooks drops the event
 # instead of propagating, so they only ever touch values that are present.
@@ -51,7 +52,10 @@ end
 
 scrub_event = lambda do |event, _hint|
   headers = event.request&.headers
-  headers.delete('Referer') if headers.is_a?(Hash)
+  if headers.is_a?(Hash)
+    headers.delete('Referer')
+    event.request.headers = filter_link.call(headers)
+  end
   event.request.url = filter_link.call(event.request.url) if event.request
   event.transaction = filter_link.call(event.transaction) if event.respond_to?(:transaction)
 
