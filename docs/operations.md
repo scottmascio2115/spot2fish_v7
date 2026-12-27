@@ -128,8 +128,9 @@ search writes the angler's position into its SQL.
 No event carries the page the visitor came from: the hooks remove the
 `Referer` header, and a redirect breadcrumb has its status but not its target
 (which can be that page). We do not store that address (S2F-168). Nor does one
-carry a shared catch link: whatever follows `/c/` in an address is sent as
-`[Filtered]` (S2F-175).
+carry a working shared catch link: what follows `/c/` in an address, and the
+link's token wherever it stands (its dashes plain or as `%2D`), are sent as
+`[Filtered]`, exception messages included (S2F-175).
 
 To go from an alert to the log lines of the request that raised it: take the
 event's `request_id` tag and filter the logs for it.
