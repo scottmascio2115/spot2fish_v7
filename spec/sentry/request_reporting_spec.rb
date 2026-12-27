@@ -339,6 +339,81 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     end
   end
 
+  # S2F-175: the token in /c/<token> opens the catch for whoever holds it.
+  describe 'a shared catch link', sentry_traces: 1.0 do
+    include_context 'at the start of a throttle window'
+
+    let(:token) do
+      record = create(:catch, :public, spot: nil)
+      attach_screened_photo(record)
+      CatchShare.token_for(record)
+    end
+    let(:transactions) { sentry_transactions.map { |transaction| sent(transaction)['transaction'] } }
+
+    # Each half of the token by itself, in the events and in the envelopes that
+    # carry them (their headers name the transaction too).
+    def expect_no_token
+      headers = JSON.generate(sentry_envelopes.map(&:headers))
+      token.split('--').each do |part|
+        expect(everything_sent).not_to include(part)
+        expect(headers).not_to include(part)
+      end
+    end
+
+    it 'sends no shared catch token in a trace, page or photo, at any spelling', :aggregate_failures do
+      pages = ["/c/#{token}", "/c/#{token}/", "/c/#{token}.html", "/c/#{token.sub('--', '%2D%2D')}",
+               "http://www.example.com//c//#{token}"]
+      photos = ["/c/#{token}/photo", "/c/#{token}/photo.jpg", "/c/#{token}/photo/", "/c/#{token}//photo"]
+      (pages + photos).each do |path|
+        expect(CatchShare.link?(path)).to be(true), path
+        get path, headers: headers
+        expect(response).to have_http_status(:ok), path
+      end
+
+      expect(transactions).to eq((['CatchSharesController#show'] * pages.size) +
+                                 (['CatchSharesController#photo'] * photos.size))
+      expect_no_token
+    end
+
+    it 'sends no shared catch token with an error, page or photo', :aggregate_failures do
+      token
+      allow(CatchShare).to receive(:find!) do |given, **|
+        raise ArgumentError, "cannot open http://www.example.com/c/#{given}/photo, nor /s/#{given}"
+      end
+      ["/c/#{token}", "/c/#{token}/photo"].each do |path|
+        expect { get path, headers: headers }.to raise_error(ArgumentError)
+      end
+
+      actions = %w[CatchSharesController#show CatchSharesController#photo]
+      expect(sentry_error_events.map { |event| sent(event)['transaction'] }).to eq(actions)
+      expect(sentry_error_events.map { |event| sent(event)['exception']['values'].last['value'] })
+        .to all(start_with('cannot open http://www.example.com/c/[Filtered] nor /s/[Filtered]'))
+      expect(transactions).to eq(actions)
+      expect_no_token
+    end
+
+    # Sentry names a request by its raw path until a controller runs.
+    it 'sends no shared catch token when the request is throttled or matches no route', :aggregate_failures do
+      original = Rack::Attack.cache.store
+      Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+      ["/c/#{token}/more", "/%63/#{token}", "/c%252F#{token}", "/#{token}"].each do |path|
+        get path, headers: headers
+        expect(response).to have_http_status(:not_found), path
+      end
+      119.times { get '/c/guess', headers: headers }
+      ["/c/#{token}", "/c/#{token}/photo"].each do |path|
+        get path, headers: headers
+        expect(response).to have_http_status(:too_many_requests)
+      end
+
+      expect(transactions.first(4)).to eq(%w[/c/[Filtered] /%63/[Filtered] /[Filtered] /[Filtered]])
+      expect(transactions.last(2)).to all(eq('/c/[Filtered]'))
+      expect_no_token
+    ensure
+      Rack::Attack.cache.store = original
+    end
+  end
+
   describe 'errors Rails turns into a response' do
     it 'does not report a missing page or a missing record' do
       get '/no-such-page'

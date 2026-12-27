@@ -30,6 +30,11 @@ class CatchSharesController < BasePublicController
     return head(:not_found) if jpeg.nil?
 
     send_data jpeg, type: 'image/jpeg', disposition: 'inline', filename: 'catch.jpg'
+  rescue MiniMagick::Error => e
+    # Screening decoded this file, so more likely a timeout or a full disk. The
+    # class only: the message holds the command line.
+    Rails.logger.warn("[catch_share] photo not readable: #{e.class}")
+    head :not_found
   rescue *NO_PHOTO_ERRORS
     head :not_found
   end

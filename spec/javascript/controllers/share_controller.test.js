@@ -4,6 +4,8 @@ import { mount, teardown } from "../test_helper.js"
 
 const URL_VALUE = "https://example.com/c/token--signature"
 const TITLE = "24 in walleye on Spot2fish"
+const NOTE = "Anyone with the link can see this catch. Private spots stay secret."
+const COPIED = `Link copied. ${NOTE}`
 const HTML = `
   <div data-controller="share" data-share-url-value="${URL_VALUE}" data-share-title-value="${TITLE}">
     <button type="button" aria-label="Share Walleye" data-action="share#share">Share</button>
@@ -39,6 +41,11 @@ describe("share_controller", () => {
     expect(field.hidden).toBe(true)
   }
 
+  const expectNote = () => {
+    expect(status.textContent).toBe(NOTE)
+    expect(field.hidden).toBe(true)
+  }
+
   beforeEach(async () => {
     sheet = vi.fn().mockResolvedValue(undefined)
     writeText = vi.fn().mockResolvedValue(undefined)
@@ -60,7 +67,24 @@ describe("share_controller", () => {
     expect(sheet).toHaveBeenCalledTimes(1)
     expect(sheet).toHaveBeenCalledWith({ title: TITLE, url: URL_VALUE })
     expect(writeText).not.toHaveBeenCalled()
-    expectNothingShown()
+    expectNote()
+  })
+
+  it("says what the link shows as the sheet opens", async () => {
+    const said = []
+    sheet.mockImplementation(() => {
+      said.push(status.textContent)
+      return new Promise(() => {}) // still open
+    })
+    offer("share", sheet)
+    // In the same tick as the tap: a browser opens the sheet only then.
+    button.click()
+    expect(said).toEqual([NOTE])
+    expectNote()
+
+    // Every tap opens it, with nothing remembered from the one before.
+    button.click()
+    expect(said).toEqual([NOTE, NOTE])
   })
 
   it("ignores a dismissed sheet", async () => {
@@ -69,22 +93,25 @@ describe("share_controller", () => {
 
     expect(sheet).toHaveBeenCalledTimes(1)
     expect(writeText).not.toHaveBeenCalled()
-    expectNothingShown()
+    expectNote()
   })
 
   it("copies when the sheet refuses to open", async () => {
     offer("share", sheet.mockRejectedValue(failure("NotAllowedError")))
+    let whileCopying
+    writeText.mockImplementation(async () => { whileCopying = status.textContent })
     await tap()
 
+    expect(whileCopying).toBe("")
     expect(writeText).toHaveBeenCalledWith(URL_VALUE)
-    expect(status.textContent).toBe("Link copied")
+    expect(status.textContent).toBe(COPIED)
   })
 
   it("copies and confirms", async () => {
     await tap()
 
     expect(writeText).toHaveBeenCalledWith(URL_VALUE)
-    expect(status.textContent).toBe("Link copied")
+    expect(status.textContent).toBe(COPIED)
     expect(field.hidden).toBe(true)
   })
 
@@ -97,14 +124,14 @@ describe("share_controller", () => {
 
     finish()
     await tap()
-    expect(status.textContent).toBe("Link copied")
+    expect(status.textContent).toBe(COPIED)
   })
 
   it("shows the link when copying fails", async () => {
     writeText.mockRejectedValue(failure("NotAllowedError"))
     await tap()
 
-    expect(status.textContent).toBe("")
+    expect(status.textContent).toBe(NOTE)
     expect(field.hidden).toBe(false)
     expect(field.value).toBe(URL_VALUE)
     expect(document.activeElement).toBe(field)
@@ -124,7 +151,7 @@ describe("share_controller", () => {
     await tap()
     await tap()
 
-    expect(status.textContent).toBe("Link copied")
+    expect(status.textContent).toBe(COPIED)
     expect(field.hidden).toBe(true)
   })
 

@@ -3195,6 +3195,17 @@ test.describe('angler journeys', () => {
   const shareCard = (page: Page, id: number) => page.locator(`turbo-frame#catch_${id}`);
   const shareButton = (card: Locator, species: string) => card.getByRole('button', { name: `Share ${species}`, exact: true });
 
+  const linkNote = 'Anyone with the link can see this catch. Private spots stay secret.';
+  // Where each button of the card sits, measured from the card's own corner:
+  // what a tap shows must not move one from under the finger.
+  const buttonPlaces = (card: Locator) => card.evaluate((frame) => {
+    const corner = frame.querySelector('.m3-spot-card')!.getBoundingClientRect();
+    return [...frame.querySelectorAll('.m3-spot-card__actions .m3-btn')].map((button) => {
+      const box = button.getBoundingClientRect();
+      return { text: button.textContent!.trim(), left: Math.round(box.left - corner.left), top: Math.round(box.top - corner.top) };
+    });
+  });
+
   test('share a catch: the owner shares a public catch and the link opens signed out', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
@@ -3206,12 +3217,14 @@ test.describe('angler journeys', () => {
     angler.on('pageerror', (error) => { errors.push(error.message); });
     // No headless browser has a share sheet: this stands in for it, and keeps
     // what the page handed over.
-    type SheetWindow = Window & { handedOver: { title: string; url: string }[]; dismiss?: boolean };
+    type SheetWindow = Window & { handedOver: { title: string; url: string }[]; said: string[]; dismiss?: boolean };
     await angler.addInitScript(() => {
       const page = window as unknown as SheetWindow;
       page.handedOver = [];
+      page.said = []; // what the card says at the moment it asks for the sheet
       Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: (data: { title: string; url: string }) => {
         page.handedOver.push(data);
+        page.said.push([...document.querySelectorAll('.m3-share__status')].map((status) => status.textContent).join(''));
         return page.dismiss ? Promise.reject(new DOMException('Share canceled', 'AbortError')) : Promise.resolve();
       } });
     });
@@ -3224,17 +3237,26 @@ test.describe('angler journeys', () => {
       await expect(button).toBeVisible();
       // Nothing is wider than the screen, on a phone too.
       await expectFitsScreen(angler);
+      await fontsReady(angler);
+      const before = await buttonPlaces(card);
+      expect(before).toHaveLength(3);
 
+      // One tap: the sheet, and what the link shows.
       await button.click();
       const url = new URL(path, angler.url()).href;
       await expect.poll(handedOver).toEqual([{ title: `24 in ${fish!.name.toLowerCase()} on Spot2fish`, url }]);
+      await expect(card.getByRole('status')).toHaveText(linkNote);
+      expect(await buttonPlaces(card), 'the line moves no button').toEqual(before);
+      await expectFitsScreen(angler);
 
       // Closing the sheet without choosing anything is not an error.
       await angler.evaluate(() => { (window as unknown as SheetWindow).dismiss = true; });
       await button.click();
       await expect.poll(async () => (await handedOver()).length).toBe(2);
-      await expect(card.getByRole('status')).toHaveText('');
+      await expect(card.getByRole('status')).toHaveText(linkNote);
+      expect(await buttonPlaces(card), 'a dismissed sheet moves no button').toEqual(before);
       await expect(card.getByRole('textbox')).toHaveCount(0);
+      expect(await angler.evaluate(() => (window as unknown as SheetWindow).said)).toEqual([linkNote, linkNote]);
     }
     expect(errors).toEqual([]);
 
@@ -3258,22 +3280,13 @@ test.describe('angler journeys', () => {
     await angler.goto('/catches');
     const card = shareCard(angler, id);
     const link = new URL(path, angler.url()).href;
-    // Where each button of the card sits, measured from the card's own corner:
-    // what a tap shows must not move one from under the finger.
-    const buttonPlaces = () => card.evaluate((frame) => {
-      const corner = frame.querySelector('.m3-spot-card')!.getBoundingClientRect();
-      return [...frame.querySelectorAll('.m3-spot-card__actions .m3-btn')].map((button) => {
-        const box = button.getBoundingClientRect();
-        return { text: button.textContent!.trim(), left: Math.round(box.left - corner.left), top: Math.round(box.top - corner.top) };
-      });
-    });
     await fontsReady(angler);
-    const before = await buttonPlaces();
+    const before = await buttonPlaces(card);
     expect(before).toHaveLength(3);
 
     await shareButton(card, fish!.name).click();
-    await expect(card.getByRole('status')).toHaveText('Link copied');
-    expect(await buttonPlaces(), '"Link copied" moves no button').toEqual(before);
+    await expect(card.getByRole('status')).toHaveText(`Link copied. ${linkNote}`);
+    expect(await buttonPlaces(card), '"Link copied" moves no button').toEqual(before);
     expect(await angler.evaluate(() => navigator.clipboard.readText())).toBe(link);
     await expect(card.getByRole('textbox')).toHaveCount(0);
 
@@ -3285,11 +3298,11 @@ test.describe('angler journeys', () => {
     const field = card.getByRole('textbox', { name: 'Link to this catch' });
     await expect(field).toBeVisible();
     await expect(field).toBeFocused();
-    expect(await buttonPlaces(), 'the link field moves no button').toEqual(before);
+    expect(await buttonPlaces(card), 'the link field moves no button').toEqual(before);
     await expect(field).toHaveValue(link);
     await expect(field).not.toBeEditable();
     expect(await field.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0))).toBe(link);
-    await expect(card.getByRole('status')).toHaveText('');
+    await expect(card.getByRole('status')).toHaveText(linkNote);
     await expectFitsScreen(angler);
   });
 
