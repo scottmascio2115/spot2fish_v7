@@ -23,7 +23,7 @@ class AgenticFlowsController < BasePublicController
     @autopilot = @agent_runs.find { |run| run.command == AUTOPILOT_COMMAND }
     @workflows = ScheduledRuns.workflows
     @stats = stats
-    @view_total = BlogPageView.where(page: BlogPageView::AGENTIC_FLOW).count
+    @view_total = BlogPageView.total(BlogPageView::AGENTIC_FLOW)
   end
 
   # POST /agentic-flow/views

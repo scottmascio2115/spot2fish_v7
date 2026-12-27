@@ -5,6 +5,9 @@ require 'rails_helper'
 RSpec.describe 'Engineering blog' do
   let(:post_record) { BlogPost.published.first }
 
+  # Where an entry of the list or a path goes: a post, or a page of its own.
+  def address(entry) = entry.is_a?(BlogPage) ? entry.href : blog_post_path(entry.slug)
+
   it 'lists the published posts for a signed-out visitor' do
     get blog_path
     expect(response).to have_http_status(:ok)
@@ -58,9 +61,9 @@ RSpec.describe 'Engineering blog' do
   end
 
   describe 'sorting the index' do
-    let(:newest) { BlogPost.published.map(&:slug) }
+    let(:newest) { BlogPost.entries.map { |entry| address(entry) } }
 
-    def listed = response.parsed_body.css('.blog-list__title a').map { |link| link['href'].delete_prefix('/blog/') }
+    def listed = response.parsed_body.css('.blog-list__title a').pluck('href')
     def active_sort = response.parsed_body.css('.blog-sort [aria-current]').map { |link| link.text.strip }
 
     it 'offers newest (the default, at plain /blog), oldest and most viewed' do
@@ -79,13 +82,14 @@ RSpec.describe 'Engineering blog' do
     end
 
     it 'lists the most viewed first without printing counts below the threshold' do
-      rows = Array.new(2) do |i|
-        { page: newest.last, viewed_on: Time.zone.today, visitor_digest: format('%064x', i), created_at: Time.current }
+      rows = Array.new(30) do |i|
+        { page: BlogPost.entries.last.view_key, viewed_on: Time.zone.today, visitor_digest: format('%064x', i),
+          created_at: Time.current }
       end
       BlogPageView.insert_all(rows)
 
       get blog_path(sort: 'views')
-      expect(listed).to eq([newest.last, *newest[0..-2]])
+      expect(listed).to eq([newest.last, agentic_flow_path, *(newest[0..-2] - [agentic_flow_path])])
       expect(active_sort).to eq(['Most viewed'])
       expect(response.parsed_body.css('.blog-views')).to be_empty
     end
@@ -101,22 +105,23 @@ RSpec.describe 'Engineering blog' do
 
   describe 'finding a post' do
     def page = response.parsed_body
-    def listed = page.css('.blog-list__title a').map { |link| link['href'].delete_prefix('/blog/') }
+    def listed = page.css('.blog-list__title a').pluck('href')
 
     it 'filters by tag, keeping the search and the sort in the links' do
       tag = post_record.tags.first
       get blog_path(tag:, sort: 'oldest')
 
-      expect(listed).to eq(BlogPost.published.select { |post| post.tags.include?(tag) }.map(&:slug).reverse)
+      tagged = BlogPost.entries.select { |entry| entry.tags.include?(tag) }
+      expect(listed).to eq(tagged.reverse.map { |entry| address(entry) })
       expect(page.at_css('nav.blog-tags [aria-current]').text).to include(BlogPost::TAGS.fetch(tag))
       expect(page.css('.blog-sort a').pluck('href')).to all(include("tag=#{tag}"))
       expect(page.at_css('.blog-find input[name=tag]')['value']).to eq(tag)
       expect(page.at_css('link[rel=canonical]')['href']).to eq(blog_url)
     end
 
-    it 'offers only tags that a published post has, with how many' do
+    it 'offers only tags that something listed has, with how many' do
       get blog_path
-      counts = BlogPost.published.flat_map(&:tags).tally
+      counts = BlogPost.entries.flat_map(&:tags).tally
       labels = page.css('nav.blog-tags a').map { |link| link.text.squish }
       expect(labels).to eq(['All', *BlogPost::TAGS.filter_map { |tag, name| "#{name} #{counts[tag]}" if counts[tag] }])
     end
@@ -126,13 +131,13 @@ RSpec.describe 'Engineering blog' do
       word = (record.body.downcase.scan(/[a-z]{6,}/) - record.title.downcase.split).first
       [record.summary, BlogPost::TAGS.fetch(record.tags.first), word].each do |query|
         get blog_path(q: query.first(100))
-        expect(listed).to include(record.slug)
+        expect(listed).to include(blog_post_path(record.slug))
       end
     end
 
     it 'searches titles' do
       get blog_path(q: post_record.title.upcase)
-      expect(listed).to eq([post_record.slug])
+      expect(listed).to eq([blog_post_path(post_record.slug)])
       expect(page.at_css('.blog-find input[type=search]')['value']).to eq(post_record.title.upcase)
     end
 
@@ -147,20 +152,20 @@ RSpec.describe 'Engineering blog' do
       ['/blog?tag=nope', '/blog?tag[]=testing', '/blog?q[a]=x', '/blog?q=%20'].each do |url|
         get url
         expect(response).to have_http_status(:ok)
-        expect(listed).to eq(BlogPost.published.map(&:slug))
+        expect(listed).to eq(BlogPost.entries.map { |entry| address(entry) })
       end
     end
   end
 
-  it 'links the newest post at the top, whatever the list below is filtered by' do
+  it 'links the newest entry at the top, whatever the list below is filtered by' do
     get blog_path(sort: 'oldest', q: 'nothing matches this')
-    expect(response.parsed_body.at_css('.blog-latest a')['href']).to eq(blog_post_path(post_record.slug))
+    expect(response.parsed_body.at_css('.blog-latest a')['href']).to eq(address(BlogPost.entries.first))
   end
 
   it 'says who writes it, with a photo no larger than stays sharp' do
     get blog_path
     about = response.parsed_body.at_css('.blog-about')
-    expect(about.text).to include('Scott Mascio is')
+    expect(about.text).to include('Scott Mascio is', 'Director of Software Engineering')
     photo = about.at_css('img')
     pixels = BlogPost.image_size(photo['src'])
     expect(pixels.min).to be >= photo['width'].to_i * 2
@@ -183,6 +188,53 @@ RSpec.describe 'Engineering blog' do
     expect(html).not_to include('blog-image', '<i>')
   end
 
+  # Scott, 2026-12-27: the page stays as it is, and the blog lists it.
+  describe 'the agentic flow page' do
+    let(:flow) { BlogPage.all.find { |page| page.href == agentic_flow_path } }
+
+    it 'is in the list with its title, summary and tags, and links to the page itself' do
+      get blog_path
+      item = response.parsed_body.css('.blog-list__item').find { |node| node.at_css("a[href='#{agentic_flow_path}']") }
+      expect(item.at_css('.blog-list__title').text).to eq(flow.title)
+      expect(item.at_css('.blog-list__summary').text).to eq(flow.summary)
+      expect(item.css('.blog-tags a').map(&:text)).to eq(BlogPost::TAGS.values_at(*flow.tags))
+    end
+
+    it 'has one address, not a second one under /blog' do
+      get blog_post_path(flow.slug)
+      expect(response).to have_http_status(:not_found)
+      get '/sitemap.xml'
+      expect(response.body.scan(agentic_flow_path).size).to eq(1)
+    end
+
+    it 'shows its own view count in the list from the threshold' do
+      rows = Array.new(BlogPageView::PUBLIC_THRESHOLD - 20) do |i|
+        { page: BlogPageView::AGENTIC_FLOW, viewed_on: Time.zone.today, visitor_digest: format('%064x', i),
+          created_at: Time.current }
+      end
+      BlogPageView.insert_all(rows)
+      get blog_path
+      expect(response.parsed_body.css('.blog-views').map { |node| node.text.strip }).to eq(['100 views'])
+    end
+
+    it 'is the last step of one learning path, and the step before points at it' do
+      path = BlogPath.published.find { |item| item.include?(flow) }
+      expect(path.after(flow)).to be_nil
+
+      get blog_post_path(path.posts[-2].slug)
+      following = response.parsed_body.at_css('.blog-next p:last-child')
+      expect(following.text.squish).to eq("Next: #{flow.title}")
+      expect(following.at_css('a')['href']).to eq(agentic_flow_path)
+    end
+
+    it 'takes about as long to read as the list says' do
+      get agentic_flow_path
+      article = response.parsed_body.at_css('article.af')
+      article.css('script, style, svg').remove
+      expect(flow.minutes).to be_within(3).of(article.text.split.size / BlogPost::WORDS_PER_MINUTE)
+    end
+  end
+
   describe 'learning paths' do
     let(:path) { BlogPath.published.first }
 
@@ -200,7 +252,7 @@ RSpec.describe 'Engineering blog' do
       expect(response).to have_http_status(:ok)
       page = response.parsed_body
       expect(page.at_css('h1').text).to eq(path.title)
-      expect(page.css('.blog-steps a').pluck('href')).to eq(path.posts.map { |post| blog_post_path(post.slug) })
+      expect(page.css('.blog-steps a').pluck('href')).to eq(path.posts.map { |entry| address(entry) })
       expect(page.at_css('link[rel=canonical]')['href']).to eq(blog_learning_path_url(path.slug))
       get '/sitemap.xml'
       expect(response.body).to include(blog_learning_path_url(path.slug))
@@ -228,8 +280,8 @@ RSpec.describe 'Engineering blog' do
     end
 
     it 'offers another path after the last step, and to a post in no path' do
+      other, path = BlogPath.published.partition { |item| item.posts.last.is_a?(BlogPage) }.map(&:first)
       get blog_post_path(path.posts.last.slug)
-      other = BlogPath.published.second
       expect(response.parsed_body.css('.blog-next a').pluck('href')).to include(blog_learning_path_path(other.slug))
 
       allow(BlogPath).to receive(:published).and_return([other])
@@ -262,7 +314,7 @@ RSpec.describe 'Engineering blog' do
         post(blog_views_path, headers:)
       end.to change(BlogPageView, :count).by(2)
       expect(response).to have_http_status(:no_content)
-      expect(BlogPageView.totals).to eq(post_record.slug => 1, BlogPageView::INDEX => 1)
+      expect(BlogPageView.group(:page).count).to eq(post_record.slug => 1, BlogPageView::INDEX => 1)
     end
 
     it 'does not count bots, admins or readers who ask not to be tracked' do
@@ -329,7 +381,7 @@ RSpec.describe 'Engineering blog' do
           post(blog_post_views_path(post_record.slug), headers:)
           expect(response).to have_http_status(:no_content)
         end
-        expect(BlogPageView.totals).to eq(post_record.slug => 1)
+        expect(BlogPageView.group(:page).count).to eq(post_record.slug => 1)
 
         # The index has not been counted for this reader yet, so had the beacon
         # reached the app it would have stored a row.

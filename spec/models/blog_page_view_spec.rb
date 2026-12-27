@@ -14,7 +14,7 @@ RSpec.describe BlogPageView do
       described_class.record(page: 'a-post', ip: '203.0.113.5', user_agent: browser, on: day + 1)
       described_class.record(page: 'a-post', ip: '198.51.100.7', user_agent: browser, on: day)
 
-      expect(described_class.totals).to eq('a-post' => 3, BlogPageView::INDEX => 1)
+      expect(described_class.totals).to include('a-post' => 3, BlogPageView::INDEX => 1)
     end
 
     it 'stores no IP address or browser string, and a different code each day' do
@@ -25,6 +25,27 @@ RSpec.describe BlogPageView do
       expect(digests.uniq.size).to eq(2)
       expect(digests).to all(match(/\A\h{64}\z/))
       expect(described_class.all.map(&:attributes).to_s).not_to include('203.0.113.5', 'iPhone')
+    end
+  end
+
+  # Scott, 2026-12-27: 20 stand in for /agentic-flow's visits from Dec 12, when it
+  # went live, to Dec 24, when counting started.
+  describe 'the visits before counting started' do
+    it 'adds the estimate once, on top of the real count, and stores nothing' do
+      flow = BlogPageView::AGENTIC_FLOW
+      expect(described_class.totals).to eq(flow => 20)
+      expect(described_class.total(flow)).to eq(20)
+
+      %w[203.0.113.5 198.51.100.7].each { |ip| described_class.record(page: flow, ip:, user_agent: browser, on: day) }
+      expect(described_class.totals).to eq(flow => 22)
+      expect(described_class.total(flow)).to eq(22)
+      expect(described_class.count).to eq(2)
+    end
+
+    it 'gives no other page an estimate' do
+      described_class.record(page: 'a-post', ip: '203.0.113.5', user_agent: browser, on: day)
+      expect(described_class.total('a-post')).to eq(1)
+      expect(described_class.total(BlogPageView::INDEX)).to eq(0)
     end
   end
 

@@ -6,7 +6,7 @@
 # `description` is the paragraph readers see, `summary` the line search engines
 # show, and `icon` a name from app/assets/fonts/material-symbols-icons.txt.
 # Listing an unpublished post is fine: it stays hidden, and the page says more
-# is on the way.
+# is on the way. A page in pages.yml can be a step too.
 - slug: run-a-team-of-ai-agents
   title: Run a team of AI agents
   icon: groups
@@ -14,12 +14,14 @@
   description: >-
     Start with why I built a team of AI agents and how it grew in ten days, from me approving every step to
     a loop that runs on its own. Then see what breaks when several agents share one database and one main
-    branch, and what happens when a release goes wrong overnight. By the end you'll know which decisions to
+    branch, and what happens when a release goes wrong overnight. The last step is the whole workflow on one
+    page, with every agent and diagram. By the end you'll know which decisions to
     keep for yourself, what agents can't share, and why I roll back before I debug.
   posts:
     - how-i-built-my-ai-agent-workflow
     - agents-out-of-each-others-way
     - roll-back-first-debug-second
+    - agentic-flow
 
 - slug: ai-agents-without-a-supercomputer
   title: AI agents without a supercomputer

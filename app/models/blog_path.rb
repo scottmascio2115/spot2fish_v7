@@ -20,8 +20,9 @@ class BlogPath
 
   def self.all = YAML.safe_load_file(FILE).map { |meta| new(meta) }
 
-  # The paths a reader can follow, each holding its published posts.
-  def self.published(posts = BlogPost.published, paths = all)
+  # The paths a reader can follow, each holding its published posts
+  # and any page of its own (BlogPage).
+  def self.published(posts = BlogPost.entries, paths = all)
     paths.map { |path| path.with(posts) }.select { |path| path.posts.size >= MINIMUM }
   end
 
@@ -76,6 +77,6 @@ class BlogPath
   def post_problems
     listed = post_slugs.uniq
     out = listed == post_slugs ? [] : ['lists a post twice']
-    out + (listed - BlogPost.all.map(&:slug)).map { |post| "lists #{post}, which is not a post" }
+    out + (listed - (BlogPost.all + BlogPage.all).map(&:slug)).map { |post| "lists #{post}, which is not a post" }
   end
 end

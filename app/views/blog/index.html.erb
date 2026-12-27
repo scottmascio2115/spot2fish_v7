@@ -21,7 +21,7 @@
     the product and the code. The workflow behind it is on <%= link_to 'the agentic flow page', agentic_flow_path %>.
   </p>
   <% if @latest %>
-    <p class="blog-latest">Latest: <%= link_to @latest.title, blog_post_path(@latest.slug) %></p>
+    <p class="blog-latest">Latest: <%= link_to @latest.title, blog_entry_path(@latest) %></p>
     <p class="blog-latest"><%= link_to 'See all posts', '#posts' %></p>
   <% end %>
 </section>
@@ -84,8 +84,8 @@
           <li class="blog-list__item">
             <article>
               <p class="blog-meta"><time datetime="<%= post.date.iso8601 %>"><%= post.date.strftime('%B %-d, %Y') %></time></p>
-              <h2 class="blog-list__title"><%= link_to post.title, blog_post_path(post.slug) %></h2>
-              <% if (views = blog_view_count(@view_totals[post.slug])) %>
+              <h2 class="blog-list__title"><%= link_to post.title, blog_entry_path(post) %></h2>
+              <% if (views = blog_view_count(@view_totals[post.view_key])) %>
                 <p class="blog-meta blog-views"><%= views %></p>
               <% end %>
               <p class="blog-list__summary"><%= post.summary %></p>

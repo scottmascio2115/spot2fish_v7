@@ -20,12 +20,12 @@ class BlogController < BasePublicController
   def index
     cache_public 1.hour
     load_filter
-    published = BlogPost.published
+    entries = BlogPost.entries
     @view_totals = BlogPageView.totals
-    @latest = published.min_by(&:newest_first)
-    @tag_counts = published.flat_map(&:tags).tally
-    @paths = BlogPath.published(published)
-    @posts = BlogPost.sorted(BlogPost.filtered(published, tag: @tag, query: @query), @sort, @view_totals)
+    @latest = entries.first
+    @tag_counts = entries.flat_map(&:tags).tally
+    @paths = BlogPath.published(entries)
+    @posts = BlogPost.sorted(BlogPost.filtered(entries, tag: @tag, query: @query), @sort, @view_totals)
   end
 
   def show
@@ -33,7 +33,7 @@ class BlogController < BasePublicController
     mine, others = BlogPath.published.partition { |path| path.include?(@post) }
     @path = mine.first
     @next_path = others.first
-    @view_total = BlogPageView.where(page: @post.slug).count
+    @view_total = BlogPageView.total(@post.slug)
     cache_public 1.hour
   end
 
