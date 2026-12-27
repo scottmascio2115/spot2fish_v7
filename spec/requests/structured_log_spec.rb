@@ -156,6 +156,33 @@ RSpec.describe 'Structured request log', type: :request do
     expect_clean_log
   end
 
+  # S2F-177: whoever holds the token in /c/<token> can open that catch. The
+  # altered addresses match no route, and Rails logs the path in the error.
+  it 'keeps a shared catch token out, at right and altered addresses', :aggregate_failures do
+    record = create(:catch, :public, spot: nil)
+    attach_screened_photo(record)
+    token = CatchShare.token_for(record)
+    encoded = token.sub('--', '%2D%2D')
+
+    ["/c/#{token}", "/c/#{encoded}", "/c/#{token}/photo"].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+    end
+    expect(request_lines.pluck('route')).to eq(%w[catch_shares#show catch_shares#show catch_shares#photo])
+    expect(request_lines.pluck('path')).to all(eq('/c/[FILTERED]'))
+
+    altered = ["/c/#{token}/more", "/#{token}", "/%63/#{token}", "/c%252F#{token}", "/#{encoded}"]
+    altered.each do |path|
+      get path
+      expect(response).to have_http_status(:not_found)
+    end
+    not_found = entries.pluck('message').compact.grep(/RoutingError/)
+    expect(not_found.size).to eq(altered.size)
+    expect(not_found).to all(include('ActionController::RoutingError (No route matches [GET] ', '[FILTERED]'))
+    token.split('--').each { |part| expect(io.string).not_to include(part) }
+    expect_clean_log
+  end
+
   it 'logs the status and the error class of a request that fails, not its message' do
     sign_in create(:user, :admin)
 
