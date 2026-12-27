@@ -27,9 +27,25 @@
 # is, any other object as its class name, and every string, float, hash and
 # array as "[Filtered]".
 #
+# Shared catch links: whoever holds /c/<token> can open that catch. The raw path
+# is the request URL and a span's `path`, and Sentry also names a request by it
+# until a controller runs (a throttled or unrouted request). Everything after
+# /c/ is filtered, wherever an address can be; the action name still tells the
+# page from its photo.
+#
 # From sentry-ruby 7.1 an exception raised in these hooks drops the event
 # instead of propagating, so they only ever touch values that are present.
-strip_query = ->(url) { url.to_s.split('?').first }
+strip_query = ->(url) { url.to_s.scrub.split('?').first }
+
+share_link = %r{((?:/|%2f)c(?:/|%2f)+)[^?#\s]+}i
+filter_link = lambda do |value|
+  case value
+  when String then value.scrub.gsub(share_link, '\1[Filtered]')
+  when Hash then value.transform_values(&filter_link)
+  when Array then value.map(&filter_link)
+  else value
+  end
+end
 
 context_shape = lambda do |value|
   case value
@@ -44,6 +60,17 @@ end
 scrub_event = lambda do |event, _hint|
   headers = event.request&.headers
   headers.delete('Referer') if headers.is_a?(Hash)
+  event.request.url = filter_link.call(event.request.url) if event.request
+  event.transaction = filter_link.call(event.transaction) if event.respond_to?(:transaction)
+
+  crumbs = event.respond_to?(:breadcrumbs) ? event.breadcrumbs : nil
+  crumbs = [] unless crumbs.respond_to?(:each)
+  crumbs.each do |crumb|
+    next unless crumb.is_a?(Sentry::Breadcrumb)
+
+    crumb.message = filter_link.call(crumb.message)
+    crumb.data = filter_link.call(crumb.data)
+  end
 
   contexts = event.respond_to?(:contexts) ? event.contexts : nil
   if contexts.is_a?(Hash) && contexts['rails.error'].is_a?(Hash)
@@ -52,11 +79,15 @@ scrub_event = lambda do |event, _hint|
 
   spans = event.respond_to?(:spans) ? event.spans : nil
   Array(spans).each do |span|
-    data = span[:data] if span.is_a?(Hash)
+    next unless span.is_a?(Hash)
+
+    span[:description] = filter_link.call(span[:description]) if span.key?(:description)
+    data = span[:data]
     next unless data.is_a?(Hash)
 
     data[:path] = strip_query.call(data[:path]) if data.key?(:path)
     data.delete('cache.key')
+    span[:data] = filter_link.call(data)
   end
 
   event

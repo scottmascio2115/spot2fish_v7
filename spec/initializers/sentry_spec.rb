@@ -291,7 +291,7 @@ RSpec.describe 'Sentry initializer' do
           '/C/tok--sig' => '/C/[Filtered]', '%2Fc%2ftok--sig%2Fphoto' => '%2Fc%2f[Filtered]',
           "/c/tok\xFF--sig" => '/c/[Filtered]' }.each do |address, filtered|
           event = scrubbed(event_at(address, message: "GET #{address} 200", data: { path: address, status: 200,
-                                                                                   'to' => { url: [address] } }))
+                                                                                    'to' => { url: [address] } }))
           expect(event.request.url).to eq("https://www.example.com#{filtered}")
           expect(event.transaction).to eq(filtered)
           crumb = event.breadcrumbs.peek
