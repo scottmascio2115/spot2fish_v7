@@ -1397,10 +1397,12 @@ features:
       (S2F-175). Never make it an <a>. Whatever follows /c/ in an address, and
       the token by its own shape anywhere else, is filtered by ShareLinkFilter
       (lib/share_link_filter.rb, the one definition) out of Sentry events
-      (config/initializers/sentry.rb: addresses, messages, exception messages,
-      tags, extra) and of every JSON log line (lib/structured_log.rb), so a
-      throttled or unrouted request carries no working token either. Heroku's
-      router log still has the token of every visit (docs/operations.md, Logs).
+      (config/initializers/sentry.rb: addresses, request headers, messages,
+      exception messages, string values of tags and extra) and out of the text of
+      JSON log values (lib/structured_log.rb), a throttled or unrouted request's
+      included. Not filtered: hash keys and symbols, Puma's own error lines,
+      LOG_FORMAT=plain, and Heroku's router log, which has the token of every
+      visit (docs/operations.md, Logs).
 
   - id: agentic_flow
     name: Agentic workflow showcase page
