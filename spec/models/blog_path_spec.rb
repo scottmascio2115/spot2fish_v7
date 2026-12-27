@@ -9,7 +9,8 @@ RSpec.describe BlogPath do
   end
 
   def path(slug, posts, **meta)
-    defaults = { 'slug' => slug, 'title' => slug, 'summary' => 's', 'posts' => posts }
+    defaults = { 'slug' => slug, 'title' => slug, 'summary' => 's', 'description' => 'd', 'icon' => 'bolt',
+                 'posts' => posts }
     described_class.new(defaults.merge(meta.stringify_keys))
   end
 
@@ -18,6 +19,11 @@ RSpec.describe BlogPath do
       problems = described_class.all.to_h { |item| [item.slug, item.problems] }
       expect(problems.reject { |_, list| list.empty? }).to eq({})
       expect(described_class.all.map(&:slug)).to eq(described_class.all.map(&:slug).uniq)
+    end
+
+    # Scott, 2026-12-27: a path is a journey, step 1 then 2 then 3.
+    it 'puts no post in two paths' do
+      expect(described_class.shared_posts).to eq([])
     end
 
     it 'shows at least one path' do
@@ -41,6 +47,10 @@ RSpec.describe BlogPath do
     expect(described_class.published(posts, paths).map(&:slug)).to eq(%w[two])
   end
 
+  it 'names a post that two paths list' do
+    expect(described_class.shared_posts([path('one', %w[a b]), path('two', %w[b c])])).to eq(%w[b])
+  end
+
   it 'finds the next post, and none after the last' do
     item = path('p', %w[a b]).with([blog_post('a'), blog_post('b')])
     expect(item.after(item.posts.first).slug).to eq('b')
@@ -57,9 +67,10 @@ RSpec.describe BlogPath do
     expect { described_class.find_published!('nope') }.to raise_error(ActiveRecord::RecordNotFound)
   end
 
-  it 'reports an unknown post, a post listed twice, a bad slug and missing text' do
-    item = path('Bad Slug', %w[no-such-post no-such-post], title: '', summary: '')
-    expect(item.problems).to eq(['slug must be lowercase words joined by dashes', 'title is missing',
-                                 'summary is missing', 'lists a post twice', 'lists no-such-post, which is not a post'])
+  it 'reports an unknown post, a post listed twice, a bad slug, an unknown icon and missing text' do
+    item = path('Bad Slug', %w[no-such-post no-such-post], title: '', summary: '', description: '', icon: 'nope')
+    expect(item.problems).to eq(['slug must be lowercase words joined by dashes', 'icon is not in the icon font',
+                                 'title is missing', 'summary is missing', 'description is missing',
+                                 'lists a post twice', 'lists no-such-post, which is not a post'])
   end
 end

@@ -1,28 +1,47 @@
-# Learning paths on /blog (BlogPath): posts about one topic, in the order to
-# read them. A post can be in more than one. Listing an unpublished post is
-# fine: it stays hidden, and the page says more is on the way.
-- slug: tdd-and-testing
-  title: TDD and testing
-  summary: How I test Spot2Fish, and how I check that a green run really means something.
+# Learning paths on /blog (BlogPath): a journey through one topic, step 1, then
+# 2, then 3, each step building on the one before (Scott, 2026-12-27). A post is
+# in one path at most, and a post that isn't a step of a journey is in none.
+# `description` is the paragraph readers see, `summary` the line search engines
+# show, and `icon` a name from app/assets/fonts/material-symbols-icons.txt.
+# Listing an unpublished post is fine: it stays hidden, and the page says more
+# is on the way.
+- slug: run-a-team-of-ai-agents
+  title: Run a team of AI agents
+  icon: groups
+  summary: How to go from one AI coding assistant to a team of agents that builds, ships and watches its own work.
+  description: >-
+    Start with why I built a team of AI agents and how it grew in ten days, from me approving every step to
+    a loop that runs on its own. Then see what breaks when several agents share one database and one main
+    branch, and what happens when a release goes wrong overnight. By the end you'll know which decisions to
+    keep for yourself, what agents can't share, and why I roll back before I debug.
   posts:
+    - how-i-built-my-ai-agent-workflow
+    - agents-out-of-each-others-way
     - roll-back-first-debug-second
+
+- slug: ai-agents-without-a-supercomputer
+  title: AI agents without a supercomputer
+  icon: bolt
+  summary: How to run several AI coding agents at once without a bigger computer or a bigger token bill.
+  description: >-
+    Five or six agents running tests at the same time is too much for one laptop. The first step moves that
+    work to GitHub Actions and the cloud. The second goes deeper, following one feature from a scheduled task
+    to production, with a workflow file and agent instructions you can copy. By the end you'll know which
+    steps need an AI's judgment and which a plain script does better and cheaper.
+  posts:
+    - less-local-compute-for-ai-agents
     - agents-write-github-checks
+
+- slug: tdd-and-testing
+  title: TDD everything
+  icon: verified
+  summary: How to test your code, your servers and the services you depend on, and know each test can fail.
+  description: >-
+    A passing test only means something if you've seen it fail. Start with the code and the agents that write
+    it, using mutation testing to find tests that would miss a bug. Then load test a Heroku app for thousands
+    of users before they show up, and finish with a stand-in for Azure that is slow on purpose. By the end
+    you'll be able to check whether your own tests would catch a real problem.
+  posts:
     - tdd-everything-code-agents-blog-post
     - tdd-everything-heroku-load-testing
     - tdd-everything-azure-load-testing
-
-- slug: run-a-team-of-ai-agents
-  title: Run a team of AI agents
-  summary: How I set up a team of coding agents, where they run, and how I keep them from colliding.
-  posts:
-    - how-i-built-my-ai-agent-workflow
-    - less-local-compute-for-ai-agents
-    - agents-write-github-checks
-    - agents-out-of-each-others-way
-
-- slug: ship-safely
-  title: Ship without breaking things
-  summary: Releasing several times a day, one change at a time, and undoing the bad ones quickly.
-  posts:
-    - agents-out-of-each-others-way
-    - roll-back-first-debug-second

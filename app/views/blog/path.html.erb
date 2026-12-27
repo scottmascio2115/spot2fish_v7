@@ -15,9 +15,10 @@
 
 <article class="blog-post">
   <header class="blog-post__header">
-    <p class="blog-meta">Learning path · <%= pluralize(@path.posts.size, 'post') %> · <%= @path.minutes %> min read</p>
+    <p><%= m3_icon(@path.icon, css: 'blog-path-icon blog-path-icon--large') %></p>
+    <p class="blog-meta">Learning path · <%= pluralize(@path.posts.size, 'step') %> · <%= @path.minutes %> min read</p>
     <h1><%= @path.title %></h1>
-    <p class="blog-post__summary"><%= @path.summary %></p>
+    <p class="blog-post__summary"><%= @path.description %></p>
   </header>
 
   <ol class="blog-steps">

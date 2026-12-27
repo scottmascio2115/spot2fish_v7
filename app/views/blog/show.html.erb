@@ -12,8 +12,8 @@
 
 <nav class="m3-breadcrumb" aria-label="Breadcrumb">
   <%= link_to 'Home', root_path %> ›
-  <%= link_to 'Engineering Blog', blog_path %> ›
-  <span><%= @post.title %></span>
+  <%= link_to 'Engineering Blog', blog_path %>
+  <span class="blog-crumb">› <%= @post.title %></span>
 </nav>
 
 <article class="blog-post" data-controller="blog-view" data-blog-view-url-value="<%= blog_post_views_path(@post.slug) %>">
@@ -22,6 +22,7 @@
     <p class="blog-meta">
       <time datetime="<%= @post.date.iso8601 %>"><%= @post.date.strftime('%B %-d, %Y') %></time>
       · by <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, rel: 'author' %>
+      · <%= @post.minutes %> min read
       <% if (views = blog_view_count(@view_total)) %>
         · <span class="blog-views"><%= views %></span>
       <% end %>
@@ -34,25 +35,24 @@
     <%= blog_markdown(@post.body) %>
   </div>
 
-  <% if @paths.any? %>
+  <% if @path || @next_path %>
     <aside class="blog-next" aria-labelledby="next-heading">
       <h2 id="next-heading">Keep reading</h2>
-      <ul>
-        <% @paths.each do |path| %>
-          <li>
-            <p class="blog-meta">
-              Post <%= path.part(@post) %> of <%= path.posts.size %> in <%= link_to path.title, blog_learning_path_path(path.slug) %>
-            </p>
-            <% if (following = path.after(@post)) %>
-              <p>Next: <%= link_to following.title, blog_post_path(following.slug) %></p>
-            <% elsif path.more_coming? %>
-              <p>That's the latest one. More posts are on the way.</p>
-            <% else %>
-              <p>That's the last one in this path.</p>
-            <% end %>
-          </li>
+      <% if @path %>
+        <p class="blog-meta">
+          Step <%= @path.part(@post) %> of <%= @path.posts.size %> in <%= link_to @path.title, blog_learning_path_path(@path.slug) %>
+        </p>
+      <% end %>
+      <% if (following = @path&.after(@post)) %>
+        <p>Next: <%= link_to following.title, blog_post_path(following.slug) %></p>
+      <% else %>
+        <% if @path %>
+          <p><%= @path.more_coming? ? "That's the latest step. More are on the way." : "That's the last step of this path." %></p>
         <% end %>
-      </ul>
+        <% if @next_path %>
+          <p>Try another path: <%= link_to @next_path.title, blog_learning_path_path(@next_path.slug) %></p>
+        <% end %>
+      <% end %>
     </aside>
   <% end %>
 
