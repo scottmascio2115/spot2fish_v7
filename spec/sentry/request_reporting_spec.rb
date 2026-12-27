@@ -412,6 +412,25 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     ensure
       Rack::Attack.cache.store = original
     end
+
+    # S2F-177: text the app sends itself, not only what a request carries.
+    it 'sends no shared catch token in a message, tag or extra', :aggregate_failures do
+      address = "http://www.example.com/c/#{token}/photo"
+      Sentry.capture_message("cannot open #{address} nor /s/#{token}",
+                             tags: { page: address, queue: 'default' },
+                             extra: { count: 3, to: { 'urls' => [address, "/#{token.sub('--', '%2D%2D')}"] } })
+      Sentry.capture_message('3 photos wait', tags: { queue: 'default' }, extra: { count: 3, ids: [1, 2] })
+
+      with_token, without = sentry_error_events.map { |event| sent(event) }
+      expect(with_token).to include(
+        'message' => 'cannot open http://www.example.com/c/[Filtered] nor /s/[Filtered]',
+        'tags' => { 'page' => 'http://www.example.com/c/[Filtered]', 'queue' => 'default' },
+        'extra' => { 'count' => 3, 'to' => { 'urls' => %w[http://www.example.com/c/[Filtered] /[Filtered]] } }
+      )
+      expect(without).to include('message' => '3 photos wait', 'tags' => { 'queue' => 'default' },
+                                 'extra' => { 'count' => 3, 'ids' => [1, 2] })
+      expect_no_token
+    end
   end
 
   describe 'errors Rails turns into a response' do
