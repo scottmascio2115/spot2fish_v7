@@ -1,7 +1,7 @@
 ---
 id: S2F-175
 title: "Before members can share: links stay out of Sentry and the button says what a link shows"
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021             # carries I-133 and I-175
 branch: card/S2F-175-before-members-can-share-links
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/medium
 pr: https://github.com/scottmascio2115/spot2fish_v7/pull/480
 ---
 
@@ -212,9 +212,23 @@ Seen, not this card's findings:
 - 2026-12-27 reviewer: approve (round 2, 7d32420a): no findings; altered addresses and exception messages send no token, beyond the limit the judge accepted
 - 2026-12-27 visual-reviewer: pass (7d32420a): only the policy date differs before a tap; the new line sits well at 1280, 390 and 320 px in both themes
 - 2026-12-27 qa: pass (round 1, 7d32420a): all 5 criteria, walked with the flag at admins on phone and desktop in both themes; a real share sheet is not tested
+- 2026-12-27 risk-scorer: auto_merge, medium (7d32420a on main e120b3e6): changed lines covered, no gaps, no hard stop, CI gate green
 
 ## Privacy
 Verdict: pass, no blocker, 3 low findings (privacy-auditor, 2026-12-27, `7d32420a`).
 - The app log can carry a working token for altered addresses (`RoutingError` lines, `lib/structured_log.rb:59`). Not from this card; idea I-177, before members.
 - `Sentry.capture_message`, tags and extra are not filtered; nothing puts an address there today. Also in I-177.
 - The photo can show a recognisable place. "Private spots stay secret." is true of everything the app writes, in every spot state.
+
+## Risk
+- Verdict: auto_merge
+- Head 7d32420a7e6fca3afad75fd394df5abba561de25, base e120b3e6c0df7fba72983c9d6063caef06c1b71b (both still the latest on 2026-12-27; PR 480 mergeable, clean).
+- Tier medium, 27 structural points: config 15 (`config/initializers/sentry.rb`), size 12 (13 files, 347 lines).
+- Changed-line coverage: 100%, the tier needs 90%. `bin/risk-score` counts `app/` and `lib/` Ruby: 2 of 2 (`catch_shares_controller.rb`). Checked by hand: `config/initializers/sentry.rb` 23 of 23. JavaScript (`share_controller.js`): 8 of 8 lines, 2 of 2 branch arms.
+- Coverage run: only the specs for the changed files (`spec/initializers/sentry_spec.rb`, `spec/sentry/`, `spec/requests/catch_share*_spec.rb`, `spec/requests/home_spec.rb`: 234 examples, 0 failures; `share_controller.test.js`: 10 of 10), not the whole suite or the system specs. CI ran those.
+- CI: `CI gate` success on the head; 26 check runs succeeded, 8 skipped ("Already passed on its pull request?"), none failed. The first iOS UI attempt was cancelled because no macOS runner picked it up; attempt 2 passed.
+- Gaps: none.
+- Hard stops: none.
+  - `script/bundle_budget.mjs` (`application.js` 166,700 to 166,800 B): not in the `gate_integrity` list in `docs/agent_workflow.md` and not flagged by the script. The file's own rule for raising a number is met: same change, reason in the commit (7d32420a), ruled by the judge. Not raised to a stop.
+  - `docs/feature_flags.yml` is unchanged and no flag stage moves. No test file is deleted, skipped or focused.
+- Policy date: the one-line diff says 2026-12-26. PR 418, which put the words on main, merged 2026-12-27T03:32:42Z and was deployed at 03:47:14Z (GitHub deployment of f2fc6adc): 22:47 on 2026-12-26 in Ohio. The date matches.
