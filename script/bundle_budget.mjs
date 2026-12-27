@@ -35,7 +35,8 @@ export const BUDGETS = {
   "frame_missing.js": 300,
   "application.css": 21_000,
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
-  "blog.css": 700,          // /blog only, likewise
+  // /blog only, likewise. +300 for tags, title search and learning paths.
+  "blog.css": 1_000,
   "catch_share.css": 600,   // /c/<token> only, likewise
 }
 

@@ -34,7 +34,7 @@ Teach the way Scott would show a colleague, next to what happened to him. No lec
 
 ## The blog post
 
-Write `content/blog/<YYYY-MM-DD>-<slug>.md`. Copy the shape of the newest post there. Front matter: `slug` (lowercase words and dashes), `title`, `date`, `summary` (one or two sentences, shown on /blog and in search results), `cover` and `cover_alt` (the main screenshot), `position` (the next number after the highest one in `content/blog/`: the post's number in the series, `work/announcements/series.md`; /blog lists the newest post first and uses `position` only between posts from the same day), `published: true`. The body is one short intro paragraph, then exactly these four sections, in this order, as `##` headings:
+Write `content/blog/<YYYY-MM-DD>-<slug>.md`. Copy the shape of the newest post there. Front matter: `slug` (lowercase words and dashes), `title`, `date`, `summary` (one or two sentences, shown on /blog and in search results), `cover` and `cover_alt` (the main screenshot), `position` (the next number after the highest one in `content/blog/`: the post's number in the series, `work/announcements/series.md`; /blog lists the newest post first and uses `position` only between posts from the same day), `tags` (one or more keys of `BlogPost::TAGS` in `app/models/blog_post.rb`: how readers filter /blog), `published: true`. Then add the slug to each learning path in `content/blog/paths.yml` where a reader should meet the post, at its place in the reading order. The body is one short intro paragraph, then exactly these four sections, in this order, as `##` headings:
 
 - `## Problem`: what went wrong or was hard, specifically.
 - `## Solution`: what was done, and how the reader could do the same.

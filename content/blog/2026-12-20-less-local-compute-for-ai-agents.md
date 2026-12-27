@@ -5,6 +5,7 @@ date: 2026-12-20
 summary: Five or six coding agents, each with its own copy of the app and its own test runs, is a lot to ask of one laptop. I moved the tests to GitHub Actions and the agents to Claude Code in the cloud, and my laptop is now mostly a browser tab.
 cover: /blog/less-local-compute-for-ai-agents/01-where-the-work-runs.jpg
 cover_alt: Before and after diagram of where the agents and the test runs happen
+tags: [ai-agents, github-actions]
 position: 2
 published: true
 ---
