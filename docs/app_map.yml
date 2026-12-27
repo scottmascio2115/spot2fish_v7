@@ -1345,8 +1345,10 @@ features:
       - app/assets/stylesheets/components/_catch-share.scss
       - app/assets/stylesheets/components/_share.scss
       - app/javascript/controllers/share_controller.js
+      - lib/share_link_filter.rb
     specs:
       - spec/services/catch_share_spec.rb
+      - spec/lib/share_link_filter_spec.rb
       - spec/requests/catch_shares_spec.rb
       - spec/requests/catch_share_photos_spec.rb
       - spec/requests/catch_share_throttle_spec.rb
@@ -1393,9 +1395,12 @@ features:
       shows the link in a field; it calls no server. Every tap also says what the
       link shows, in the card's status line, before the sheet is asked to open
       (S2F-175). Never make it an <a>. Whatever follows /c/ in an address, and
-      the token by its own shape anywhere else, is filtered out of Sentry events,
-      exception messages included (config/initializers/sentry.rb), so a throttled
-      or unrouted request carries no working token either.
+      the token by its own shape anywhere else, is filtered by ShareLinkFilter
+      (lib/share_link_filter.rb, the one definition) out of Sentry events
+      (config/initializers/sentry.rb: addresses, messages, exception messages,
+      tags, extra) and of every JSON log line (lib/structured_log.rb), so a
+      throttled or unrouted request carries no working token either. Heroku's
+      router log still has the token of every visit (docs/operations.md, Logs).
 
   - id: agentic_flow
     name: Agentic workflow showcase page
