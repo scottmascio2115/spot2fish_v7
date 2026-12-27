@@ -181,7 +181,7 @@ test.describe('every public page, as a guest', () => {
     }
   });
 
-  test('a reader finds blog posts by tag and by title', async ({ page }) => {
+  test('a reader finds blog posts by tag and by search', async ({ page }) => {
     await expectPage(page, '/blog', h1(/engineering blog/i));
     const titles = page.locator('.blog-list__title');
     const all = await titles.count();
@@ -192,15 +192,38 @@ test.describe('every public page, as a guest', () => {
     await expect(page).toHaveURL(/tag=releases/);
     expect(await titles.count()).toBeLessThan(all);
 
-    const search = page.getByRole('searchbox', { name: 'Search posts by title' });
-    await search.fill('ROLL back');
+    const search = page.getByRole('searchbox', { name: 'Search posts' });
+    await search.fill('KEYSTROKES');
     await search.press('Enter');
-    await expect(page).toHaveURL(/q=ROLL/);
+    await expect(page).toHaveURL(/q=KEYSTROKES/);
     await expect(titles).toHaveText(['Roll back first, debug second']);
 
     await page.getByRole('link', { name: 'Show all posts' }).click();
     await expect(titles).toHaveCount(all);
     await expect(page).toHaveURL(/\/blog$/);
+  });
+
+  // Turbo saves the scroll position only on a scroll event, and swapping the
+  // list is not one: Back used to land at the top of the page.
+  test('filtering the blog keeps the reader\'s place and the keyboard focus', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const releases = page.getByRole('navigation', { name: 'Filter posts by tag' }).getByRole('link', { name: /^Releases/ });
+    await releases.scrollIntoViewIfNeeded();
+    await releases.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/tag=releases/);
+    await expect(releases).toBeFocused();
+    await expect(page.locator('[data-blog-list-target="status"]')).toHaveText(/tagged Releases, sorted by Newest/);
+
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(200);
+    // Clicked by script: Playwright's own click would scroll first.
+    await page.locator('.blog-list__title a').first().evaluate((link: HTMLElement) => link.click());
+    await expect(page.locator('article.blog-post h1')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.blog-list')).toBeVisible();
+    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(5);
   });
 
   test('a reader follows a learning path from the blog index', async ({ page }) => {

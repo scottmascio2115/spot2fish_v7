@@ -17,6 +17,7 @@
   &__brand img {
     height: 40px;
     display: block;
+    max-width: none; // or a phone's narrow header squashes it
   }
 }
 

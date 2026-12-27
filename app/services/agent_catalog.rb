@@ -50,7 +50,7 @@ class AgentCatalog
 
   # Left off the page: the agents behind Scott's blog and LinkedIn posts. The
   # posts don't say who or what works on them, so the page doesn't either.
-  UNLISTED = %w[announcer blog-critic blog-ideator blog-judge].freeze
+  UNLISTED = %w[announcer blog-critic blog-ideator blog-judge blog-ux-reviewer].freeze
 
   GUARDRAIL = /\b(never|read-only|suggests only)\b/i
 

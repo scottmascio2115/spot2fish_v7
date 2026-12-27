@@ -63,7 +63,7 @@ RSpec.describe AgentCatalog do
   it 'leaves the blog agents off the public page' do
     shown = described_class.all.map(&:name)
     skill = Rails.root.join('.claude/skills/blog-post/SKILL.md').read
-    blog_agents = skill.scan(/`(announcer|blog-[a-z]+)`/).flatten.uniq - ['blog-post']
+    blog_agents = skill.scan(/`(announcer|blog-[a-z-]+)`/).flatten.uniq - ['blog-post']
 
     expect(blog_agents).to match_array(described_class::UNLISTED)
     expect(shown & blog_agents).to eq([])

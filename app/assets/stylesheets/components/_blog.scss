@@ -1,5 +1,6 @@
 // Public engineering blog (/blog, BlogController). Reading width, plain type,
 // screenshots that fit the column.
+@use '../tokens/breakpoints' as bp;
 
 .blog-paths,
 .blog-find {
@@ -19,12 +20,18 @@
 
   input {
     min-width: 0;
+    font-size: 1rem; // under 16px, iOS zooms the page on focus
+
+    &::placeholder {
+      color: var(--md-sys-color-on-surface-variant);
+      opacity: 1;
+    }
   }
 }
 
 .blog-paths__list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
   gap: 0.75rem;
   margin: 1rem 0 0;
   padding: 0;
@@ -58,6 +65,51 @@
   p {
     margin: 0.5rem 0 0;
   }
+}
+
+.blog-path-icon {
+  color: var(--md-sys-color-primary);
+  vertical-align: -0.2em;
+
+  &--large { font-size: 48px; }
+}
+
+.blog-latest {
+  margin: 0;
+}
+
+.blog-about {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  max-width: 44rem;
+  margin: 0 auto 2.5rem;
+
+  img {
+    flex: none;
+    border-radius: 50%;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+
+  p {
+    margin: 0.5rem 0 0;
+    line-height: 1.6;
+  }
+
+  @include bp.down(sm) {
+    display: block;
+
+    img { float: left; margin: 0 1rem 0.5rem 0; }
+  }
+}
+
+// The focus lands here after a search; the heading isn't a control.
+#posts:focus {
+  outline: none;
 }
 
 .blog-tags {
@@ -141,6 +193,10 @@ nav.blog-tags .blog-tag {
     color: var(--md-sys-color-on-surface);
     text-decoration: none;
 
+    &:visited {
+      color: var(--md-sys-color-on-surface-variant);
+    }
+
     &:hover,
     &:focus-visible {
       text-decoration: underline;
@@ -186,6 +242,14 @@ nav.blog-tags .blog-tag {
       font-size: 1.3rem;
     }
 
+    .blog-image {
+      display: block;
+      margin: 1rem 0;
+      font-size: 0.9rem;
+
+      img { margin: 0 0 0.25rem; }
+    }
+
     img {
       display: block;
       max-width: 100%;
@@ -213,4 +277,16 @@ nav.blog-tags .blog-tag {
     border-top: 1px solid var(--md-sys-color-outline-variant);
     color: var(--md-sys-color-on-surface-variant);
   }
+}
+
+.blog-post__header .blog-post__summary {
+  margin-top: 0.75rem;
+}
+
+// Phones: one gutter instead of two, and no title in the breadcrumb, which
+// repeats right below it.
+@include bp.down(sm) {
+  .m3-public-main:has(> .blog-post) { padding-inline: 0; }
+
+  .blog-crumb { display: none; }
 }

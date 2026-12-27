@@ -37,18 +37,35 @@ module BlogHelper
     end
   end
 
-  # "2 posts tagged Testing with “back” in the title"
+  # "2 posts tagged Testing matching “back”"
   def blog_results_label(count)
     [count.zero? ? 'No posts' : pluralize(count, 'post'),
      ("tagged #{BlogPost::TAGS.fetch(@tag)}" if @tag),
-     ("with “#{@query}” in the title" if @query)].compact.join(' ')
+     ("matching “#{@query}”" if @query)].compact.join(' ')
+  end
+
+  # Read out by blog_list_controller.js: "2 posts tagged Testing, sorted by Newest".
+  def blog_list_announcement(count) = "#{blog_results_label(count)}, sorted by #{SORT_LABELS.fetch(@sort)}"
+
+  # Redcarpet's HTML, except that a post's image links to its own file (the
+  # text in a diagram is too small to read at a phone's width) and carries its
+  # size, so the text below doesn't jump when it loads.
+  class PostRenderer < Redcarpet::Render::HTML
+    def image(link, _title, alt)
+      width, height = BlogPost.image_size(link)
+      image = ActionController::Base.helpers.tag.img(src: link, alt:, width:, height:)
+      return image unless width
+
+      %(<a href="#{ERB::Util.html_escape(link)}" class="blog-image">#{image}<span>Open full size</span></a>)
+    end
   end
 
   def blog_markdown(text)
-    renderer = Redcarpet::Render::HTML.new(filter_html: true, with_toc_data: true, link_attributes: { rel: 'noopener' })
+    renderer = PostRenderer.new(filter_html: true, with_toc_data: true, link_attributes: { rel: 'noopener' })
     html = Redcarpet::Markdown.new(renderer, MARKDOWN_EXTENSIONS).render(text.to_s)
-    sanitize(html, tags: %w[h2 h3 h4 p ul ol li a strong em code pre blockquote img table thead tbody tr th td hr del],
-                   attributes: %w[href src alt title id rel])
+    sanitize(html, tags: %w[h2 h3 h4 p ul ol li a strong em code pre blockquote img table thead tbody tr th td hr del
+                            span],
+                   attributes: %w[href src alt title id rel class width height])
   end
 
   # "1,234 views" for a post or /agentic-flow past BlogPageView::PUBLIC_THRESHOLD, else nil.

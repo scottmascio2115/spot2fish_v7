@@ -21,7 +21,7 @@ require 'yaml'
 # same date go by the `position` front matter, the later one in the series
 # first (`position` is the post's number in the series, work/announcements/series.md).
 # Readers can also sort it oldest first or by most views (.sorted), and narrow
-# it by tag or by words in the title (.filtered). Every post has one or more
+# it by tag or by words anywhere in the post (.filtered). Every post has one or more
 # `tags` from TAGS. BlogPath strings posts together into learning paths.
 class BlogPost
   include BlogPostChecks
@@ -70,11 +70,12 @@ class BlogPost
     end
   end
 
-  # `posts` with the tag and every word of the query in their title.
+  # `posts` with the tag and every word of the query in the title, summary,
+  # tag names or text.
   def self.filtered(posts, tag: nil, query: nil)
     words = searchable(query).split
     posts.select do |post|
-      (tag.nil? || post.tags.include?(tag)) && words.all? { |word| searchable(post.title).include?(word) }
+      (tag.nil? || post.tags.include?(tag)) && words.all? { |word| post.search_text.include?(word) }
     end
   end
 
@@ -84,6 +85,27 @@ class BlogPost
     published(dir).find { |post| post.slug == slug } ||
       raise(ActiveRecord::RecordNotFound, "No blog post #{slug}")
   end
+
+  # Width and height in pixels of a JPEG in public/blog, from its header; nil
+  # for anything else.
+  def self.image_size(link)
+    return unless %r{\A/blog/[a-z0-9-]+/[a-z0-9-]+\.jpg\z}.match?(link.to_s)
+
+    file = Rails.public_path.join(link.delete_prefix('/'))
+    (@image_sizes ||= {})[link] ||= jpeg_size(file.binread) if file.file?
+  end
+
+  # Walks a JPEG's segments to the frame header (SOF), which holds the size.
+  def self.jpeg_size(bytes)
+    at = 2
+    while at + 9 <= bytes.bytesize
+      marker, length = bytes.byteslice(at, 4).unpack('nn')
+      return bytes.byteslice(at + 5, 4).unpack('nn').reverse if [0xFFC0, 0xFFC1, 0xFFC2].include?(marker)
+
+      at += 2 + length
+    end
+  end
+  private_class_method :jpeg_size
 
   def self.load_all(dir)
     Pathname(dir).glob('*.md').map { |file| from_file(file) }.sort_by(&:newest_first)
@@ -109,6 +131,10 @@ class BlogPost
   def published? = @published
 
   def tags = Array(@meta['tags']).map(&:to_s)
+
+  def search_text
+    @search_text ||= self.class.searchable([title, summary, *TAGS.values_at(*tags), body].join(' '))
+  end
 
   def newest_first = [-date.jd, -(position || 0), slug]
 

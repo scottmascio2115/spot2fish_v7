@@ -3,7 +3,8 @@
 require 'yaml'
 
 # A learning path on the engineering blog (/blog/paths/:slug): posts about one
-# topic in the order to read them (Scott, 2026-12-26). Kept in
+# topic, each step building on the one before (Scott, 2026-12-26). A post is in
+# one path at most (Scott, 2026-12-27; .shared_posts). Kept in
 # content/blog/paths.yml. A path may list a post that isn't published yet: the
 # page leaves it out, never naming it, and says more is on the way. A path
 # shows once MINIMUM of its posts are published.
@@ -11,7 +12,7 @@ class BlogPath
   FILE = BlogPost::DIR.join('paths.yml')
   MINIMUM = 2
 
-  attr_reader :slug, :title, :summary, :posts
+  attr_reader :slug, :title, :icon, :summary, :description, :posts
 
   def self.all = YAML.safe_load_file(FILE).map { |meta| new(meta) }
 
@@ -24,9 +25,15 @@ class BlogPath
     published.find { |path| path.slug == slug } || raise(ActiveRecord::RecordNotFound, "No blog path #{slug}")
   end
 
+  # Posts that more than one path lists, which its spec refuses.
+  def self.shared_posts(paths = all)
+    paths.flat_map { |path| path.post_slugs.uniq }.tally.select { |_, count| count > 1 }.keys
+  end
+
   def initialize(meta, posts = [])
     @meta = meta
-    @slug, @title, @summary = meta.values_at('slug', 'title', 'summary').map(&:to_s)
+    @slug, @title, @icon, @summary, @description =
+      meta.values_at('slug', 'title', 'icon', 'summary', 'description').map(&:to_s)
     @posts = posts
   end
 
@@ -54,9 +61,9 @@ class BlogPath
   def text_problems
     out = []
     out << 'slug must be lowercase words joined by dashes' unless BlogPost::SLUG.match?(slug)
-    out << 'title is missing' if title.blank?
-    out << 'summary is missing' if summary.blank?
-    out
+    out << 'icon is not in the icon font' unless MaterialSymbols.listed.include?(icon)
+    missing = { title:, summary:, description: }.select { |_, text| text.blank? }
+    out + missing.keys.map { |field| "#{field} is missing" }
   end
 
   def post_problems
