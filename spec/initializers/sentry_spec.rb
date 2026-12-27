@@ -270,6 +270,71 @@ RSpec.describe 'Sentry initializer' do
       end
     end
 
+    # S2F-175: /c/<token> opens a catch for anyone who holds it.
+    describe 'the address of a shared catch' do
+      def scrubbed(event)
+        config.before_send.call(event, {})
+      end
+
+      def event_at(address, **breadcrumb)
+        error_event.tap do |event|
+          event.request.url = "https://www.example.com#{address}"
+          event.transaction = address
+          event.breadcrumbs = Sentry::BreadcrumbBuffer.new(5)
+          event.breadcrumbs.record(Sentry::Breadcrumb.new(**breadcrumb))
+        end
+      end
+
+      it 'filters what follows /c/ in the request URL, transaction name, breadcrumbs and spans', :aggregate_failures do
+        { '/c/tok--sig' => '/c/[Filtered]', '/c/tok--sig/photo.jpg' => '/c/[Filtered]',
+          '/c/tok--sig/more' => '/c/[Filtered]', '//c//tok--sig/' => '//c//[Filtered]',
+          '/C/tok--sig' => '/C/[Filtered]', '%2Fc%2ftok--sig%2Fphoto' => '%2Fc%2f[Filtered]',
+          "/c/tok\xFF--sig" => '/c/[Filtered]' }.each do |address, filtered|
+          event = scrubbed(event_at(address, message: "GET #{address} 200", data: { path: address, status: 200,
+                                                                                   'to' => { url: [address] } }))
+          expect(event.request.url).to eq("https://www.example.com#{filtered}")
+          expect(event.transaction).to eq(filtered)
+          crumb = event.breadcrumbs.peek
+          # The SDK itself empties a message that is not valid UTF-8.
+          expect(crumb.message).to eq(address.valid_encoding? ? "GET #{filtered} 200" : '')
+          expect(crumb.data).to eq(path: filtered, status: 200, 'to' => { url: [filtered] })
+
+          spans = [{ op: 'http.server', description: "GET #{address}?a=1",
+                     data: { path: "#{address}?a=1", 'http' => { 'url' => address, 'status' => 200 } } }]
+          expect(scrubbed(transaction_class.new(nil, spans)).spans)
+            .to eq([{ op: 'http.server', description: "GET #{filtered}?a=1",
+                      data: { path: filtered, 'http' => { 'url' => filtered, 'status' => 200 } } }])
+        end
+      end
+
+      it 'leaves other addresses alone', :aggregate_failures do
+        ['/catches/12', '/c', '/c/', '/discover?type=c', '/spots/3/c-dock', '/abc/12', 'CatchSharesController#show']
+          .each do |address|
+          event = scrubbed(event_at(address, message: address, data: { path: address }))
+          expect(event.request.url).to eq("https://www.example.com#{address}")
+          expect(event.transaction).to eq(address)
+          expect(event.breadcrumbs.peek).to have_attributes(message: address, data: { path: address })
+
+          spans = [{ op: 'http.client', description: address, data: { 'url' => address } }]
+          expect(scrubbed(transaction_class.new(nil, spans)).spans)
+            .to eq([{ op: 'http.client', description: address, data: { 'url' => address } }])
+        end
+      end
+
+      it 'never raises on an event with parts missing' do
+        event = error_event
+        [[nil, nil, nil], [nil, :symbol, Sentry::BreadcrumbBuffer.new(2)], [12, 'name', [nil, 'crumb']]]
+          .each do |url, name, crumbs|
+          event.request.url = url
+          event.transaction = name
+          event.breadcrumbs = crumbs
+
+          expect(scrubbed(event)).to be(event)
+          expect([event.request.url, event.transaction]).to eq([url, name])
+        end
+      end
+    end
+
     # From 7.1 the SDK swallows an exception raised by a hook and drops the
     # event, so a hook that trips on an odd payload would lose reports silently.
     it 'never raises on unexpected shapes' do
