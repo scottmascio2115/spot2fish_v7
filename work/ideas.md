@@ -1012,3 +1012,10 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Status: new
 - Evidence: the same review, screenshots `06-shared-page-*-phone.png` in the project's flag-reviews folder. The round logo is squashed into an oval and "Get started" wraps to two lines, on the page a friend sees first.
 - Proposal: keep the logo's shape and the button on one line at 390 px and narrower, in the shared public header.
+
+## I-177: The app log can carry a working shared-catch link
+- Kind: health
+- Source: privacy-auditor (S2F-175, PR 480, 2026-12-27), seen under the test logger; the production formatter read, not run
+- Status: new
+- Evidence: a GET to an altered share address (`/c/<token>/more`, `/<token>`) answers 404 and Rails logs `RoutingError (No route matches ...)` with the whole token. `lib/structured_log.rb` filters request paths (line 132) but not plain messages (line 59). Only people with log access see it. Heroku's router log also records full paths.
+- Proposal: run the same token filter over log messages, and over `Sentry.capture_message`, tags and extra. Check whether a log drain keeps the router log. Do it before `catch_share_link` goes past admins.

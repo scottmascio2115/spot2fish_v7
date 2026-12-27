@@ -1,7 +1,7 @@
 ---
 id: S2F-175
 title: "Before members can share: links stay out of Sentry and the button says what a link shows"
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021             # carries I-133 and I-175
 branch: card/S2F-175-before-members-can-share-links
 depends_on: []
@@ -130,22 +130,76 @@ For the reviewer:
 - Screenshots: `/mnt/project-files/catch-share-link/share-note-{sheet,copied,copy-failed}-{phone,desktop}.png`. No headless browser has a share sheet, so it is a stand-in there.
 
 ## Review
-Verdict: changes (round 1, head 4e7f3492ed5568256e3903639811c2053cc66b1e, base e120b3e6c0df7fba72983c9d6063caef06c1b71b). The script size budget is with the judge and is not a finding here.
+Verdict: approve (round 2, head 7d32420a7e6fca3afad75fd394df5abba561de25, base e120b3e6c0df7fba72983c9d6063caef06c1b71b, still the latest main)
 
-1. `config/initializers/sentry.rb:38`: some near misses still send a working token, against criterion 1 ("a near miss that answers 404 but still carries a working token"). Run through the real SDK pipeline with tracing on, `/%63/<token>`, `/%43/<token>`, `/c%252F<token>`, `/c%5C<token>`, `/c;x/<token>`, `/c.<token>`, `/c-<token>`, `/s/<token>` and `/<token>` each answer 404 and send the whole token in `transaction` and `request.url`. The code follows the card's fixed pattern, so the judge has to widen that decision or narrow the criterion; the developer should not choose alone. Low exposure: the address must be altered by hand or by a link wrapper, and only people with Sentry access see it.
-   Done: the filter also removes the token by its own shape, whatever is in front of it. `/[^\/?#\s]*(?:-|%2D){2}\h{64}/i` after the present pattern removed it from the samples I tried (`/%63/`, `/c%252F`, `/c%5C`, `/s/`, plain text) and left ordinary addresses alone; and "matches no route" in `request_reporting_spec.rb` covers `/%63/<token>` and `/c%252F<token>`. Or the criterion says which near misses count.
-2. CI: `CI gate` is red on this head. Besides the budget, `e2e/journeys.spec.ts:706` (trips, phone) timed out after 2 minutes. The diff touches no trip code, and I did not find the cause.
-   Done: `CI gate` green on the final head.
+History: round 1 (4e7f3492) changes: altered addresses sent the token to Sentry; CI gate red. Both are resolved.
 
-Optional:
-- Exception messages are not filtered: an error whose text holds the address or token is sent with it (shown with an invented `ArgumentError`; I found no code that raises one today). `docs/operations.md:130` says no event carries a shared link, which is too strong until `event.exception` values are filtered too. Worth doing with finding 1.
-- `catch_shares_controller.rb:14`: real screening decodes the photo with the same ImageMagick before calling it safe, so a safe photo that fails here is more likely a timeout or a full disk than a bad file, and nothing reports it any more. The card rules this out on purpose; the judge may want a warning log line. A missing ImageMagick program is not covered by the rescue.
-- `filter_link` raises on a UTF-16 string (`Encoding::CompatibilityError`). I know of no way a request produces one.
-- Screen readers: the line sits in the existing `role="status"`, but the sheet takes focus in the same tick, so it may not be spoken. It can still be read after the sheet closes. Not tested with a screen reader.
+No blocking findings.
 
-Checked: page, photo, HEAD, POST, throttled, unrouted, invalid bytes, `%2F`, template, database and disk errors send no token; the envelope check in the new spec passes; there is no browser-side or iOS Sentry. `strip_query` only gained `scrub`. A 200,000-character path takes about 10 ms. The sentence is true for every catch `CatchShare` opens (no account needed; any spot not publicly listed is "a secret spot"). The line stays after the sheet closes, belongs to its own card, and `connect()` clears it on a Turbo restore. The policy diff is the date only. The four Ruby spec files: 131 examples, 0 failures; with the old Ruby code and view, 6 fail, the ones the card names. Vitest and Playwright were not run here: CI's Vitest is green, and I read the sheet and copy-failed phone screenshots. Tests were committed before the code; the later spec edit in 9cd0d716 is indentation only. No test was removed or loosened; no file outside the card's list.
+- Altered addresses, through the real SDK pipeline with tracing on: all nine from round 1 are clean (`/%63/`, `/%43/`, `/c%252F`, `/c%5C`, `/c;x/`, `/c.`, `/c-`, `/s/` and `/` before the token). So are `%2D%2d` dashes, `.html`, `/photo` or `%20` after the token, and a POST. The ordinary page and photo spellings I repeated stay clean and keep their action name.
+- Exception messages: clean for a bare token, a quoted address, several lines, binary and invalid UTF-8 text, and the cause of an error. Nothing raised and no event was dropped. Worst-case long strings (over 100,000 characters) take under 20 ms.
+- Photo: `MiniMagick::Error` and its `TimeoutError` give the empty 404 with the no-store and noindex headers and one warning line with the class only. A missing file is a 404 with no line, as before. Other faults (`MiniMagick::Invalid`, `Errno::ENOENT`) still raise and reach Sentry, with the token filtered. `NO_PHOTO_ERRORS` and its comment are as on main.
+- Budget: only the `application.js` limit changed, to 166,800, with the judge's comment. `CI gate` is green on this head, including Playwright (which holds the budget check) and XCUITest. I did not measure the bundle myself.
+- Tests: the four Ruby spec files pass (131 examples); with round 1's Sentry and controller code, 4 fail, the ones that cover this round. They were committed before the code. No test was removed or loosened. No file is outside the card's list plus the budget script the judge added.
+- `share_controller.js`, the policy date and the journeys are unchanged since round 1, where they had no findings.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 ok (nothing new to see; `open_to?` unchanged), 11 ok (journeys run at phone and desktop width), 12 ok
+Optional, nothing to do now:
+- Accepted limit, confirmed: outside `/c/`, a token with its dashes double-encoded (`%252D`) or a signature character percent-encoded is still sent. The judge ruled this out of criterion 1.
+- The SDK cuts an error message at 8 KB before the filter runs, so a token across the cut leaves a fragment. Its signature is incomplete, so it opens nothing.
+- Screen readers may not speak the line while the sheet takes focus (round 1). Still not tested with one.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 ok (nothing new to see; `open_to?` unchanged), 11 ok (journeys run at phone and desktop width), 12 ok (the new log line holds the error class only)
+
+## Visual
+Round 1, 2026-12-27. Head `7d32420a`, baseline main `e120b3e6` (both still the latest). Same scratch database and port for both, `FEATURE_CATCH_SHARE_LINK=admins`, `FEATURE_SHARE_RECHECK_NOTE=off`.
+
+Verdict: pass
+
+**Before a tap, against main:** only the policy date differs.
+- Standard suite plus the privacy policy and FAQ, 12 pages, desktop 1280 and phone 412: 24 of 24 passed, twice.
+- Compared again with no pixel difference allowed, light and dark, twice: as admin the logbook (8 catches: 5 public, 3 private), three catch pages (public with photo, public without, private) and the feed; signed out the landing page, privacy policy and two shared catch pages. 31 of 36 passed each time.
+
+| Difference | Class | Why |
+| --- | --- | --- |
+| Privacy policy, both widths and themes | intended | Criterion 5: 27 pixels, the last digit of the date, 23 to 26. The text around it does not move |
+| Two pixels on the left edge of a catch card, phone, dark | noise | One colour step out of 255, on a different page in each run, gone in the other |
+
+**After a tap on Share** (criteria 2 and 3), at 1280, 390 and 320 px, light and dark, with the sheet closed, the link copied, and copying failed:
+- Placement: left-aligned under the buttons, 8 px below Share, inside the card, in the card's small grey text. The link field sits under the line. On a card whose photo is not screened, the line and "The link shows your photo only after ..." read as two separate lines.
+- Wrapping: two lines at every width. "Link copied. ..." takes three at 320 px. Nothing is cut off and no page scrolls sideways.
+- Contrast: 6.2 to 1 in light, 8.9 to 1 in dark (4.5 needed).
+- The card's buttons do not move. On a phone the card grows by 47 px (67 px for the three-line text, 95 px with the link field) and every card below moves down by exactly that; the gaps between cards stay the same, also with every Share tapped. On desktop a card with a photo does not grow.
+- The line was already on the page when the sheet was asked to open.
+
+Cosmetic, nothing to do: on desktop "secret." stands alone on the second line.
+
+Not checked: a real share sheet (a stand-in here), Safari, the iOS app. The onboarding tour covers part of the admin feed, and map tiles and videos are blocked here and masked. Photos are drawn. The scroll bar took 15 px, so the phone text had slightly less room than on a real phone.
+
+Screenshots: `tmp/visual/S2F-175/tap/` (`all-tapped-{light,dark}-{1280,390,320}.png`, `{theme}-{width}-{sheet,copied,failed}-catches-card.png`); against main in `tmp/visual/S2F-175/strict/branch-run{1,2}/`.
+
+## QA
+Verdict: pass (round 1, head 7d32420a7e6fca3afad75fd394df5abba561de25). No test or code was added to the branch.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. No token in Sentry | pass | The five named examples pass. My own check through the test SDK pipeline with tracing on: 11 other addresses (`/c/<token>/more/x`, `/x/y/<token>/z`, `/users/<token>`, mixed `%2d%2D` dashes and so on), HEAD, POST, a query with a Referer, and an error quoting the address. Neither half of the token was sent. Page and photo keep their action name. |
+| 2. Share sheet and line | pass | Vitest 10 of 10; journey "the owner shares a public catch" on desktop and phone. Walk: 5 shared catches on one page, sheet sent and dismissed. Each tap asked for the sheet with the tap still active and the line already set, only on the tapped card and below its buttons. No button moved. |
+| 3. No sheet, or copying refused | pass | Journey "copies the link where there is no share sheet" on both. Walk: the clipboard held the right link for all 5 catches; with copying refused, the field was focused and selected, with the line. No button moved. A sheet that refuses to open ends in a copy. |
+| 4. Unreadable photo | pass | Named example passes. In the running app, `corrupt.png` marked safe gives an empty 404 with the same headers as a catch without a photo (session cookie, request id, timing, CSP and the test-only query count left out of the comparison). The log line holds the class only. |
+| 5. Policy date | pass | Named example passes; `/privacy-policy` shows 2026-12-26; the diff is that one date. |
+
+- Walk: `FEATURE_CATCH_SHARE_LINK=admins`, desktop and Pixel 7 size, light and dark, 4 of 4 passed. Leaving through a link and coming back clears the line and the field, and Share works again. axe found nothing on the Share parts. The page never got wider than the screen.
+- Flag at admins: a member who isn't an admin has no Share button in the logbook or on the catch page, and their link is a 404. A private catch has no button and its link is a 404.
+- The page and a normal photo still work signed out. A private spot shows as "a secret spot"; its name, city and coordinates are not in the page.
+- Share and shared-catch journeys: 26 of 26. Clocks utc-midnight, month-end, year-end and leap-day: 287 examples each, 0 failures. `bin/verify --fast` passed; `bin/spec-for --no-system`: 3472 examples, 0 failures, 64 pending, vitest 73. The mapped browser specs were not run here (`CI gate`, `Tests accompany code` and `Changed JS lines are tested` are green on this head). No changed file is in `config/mutation.yml`. I did not revert the code to see the tests fail; the red runs are the developer's, under Dev.
+- Screenshots: `/tmp/qa175/shots/` (temporary).
+
+Not tested: a real share sheet, which no headless browser has, and a real tap in the iOS app (already listed as a check before members). With the iOS app's user agent and a stand-in sheet the line shows.
+
+Seen, not this card's findings:
+- A species name of about 50 letters with no space is cut off at the card's edge on a phone. That title markup is not changed here.
+- The share page shows a broken image when its photo can't be read (out of scope above).
+- The filter does not cover the text of a plain `Sentry.capture_message`. In a test, one quoting the address was sent with its token. Nothing on the shared catch page or photo sends one today; the existing calls are in jobs, sweeps and reports.
 
 ## Log
 - 2026-12-27 refiner: created
@@ -155,3 +209,12 @@ Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9
 - 2026-12-27 reviewer: changes (round 1, 4e7f3492): 2 findings: near-miss addresses still send the token to Sentry (needs the judge, the card fixes the pattern); CI gate red
 - 2026-12-27 judge: review round 1. (1) Widen: also filter the token by its own shape; criterion 1 now says which near misses count. (2) Filter exception messages too, and make `docs/operations.md` say so. (3) One warning log line with the error class only when a safe photo can't be read. All in files and examples the card already names; details under Design decisions, Sentry and Photo
 - 2026-12-27 developer: review round 1 answered, head 7d32420a
+- 2026-12-27 reviewer: approve (round 2, 7d32420a): no findings; altered addresses and exception messages send no token, beyond the limit the judge accepted
+- 2026-12-27 visual-reviewer: pass (7d32420a): only the policy date differs before a tap; the new line sits well at 1280, 390 and 320 px in both themes
+- 2026-12-27 qa: pass (round 1, 7d32420a): all 5 criteria, walked with the flag at admins on phone and desktop in both themes; a real share sheet is not tested
+
+## Privacy
+Verdict: pass, no blocker, 3 low findings (privacy-auditor, 2026-12-27, `7d32420a`).
+- The app log can carry a working token for altered addresses (`RoutingError` lines, `lib/structured_log.rb:59`). Not from this card; idea I-177, before members.
+- `Sentry.capture_message`, tags and extra are not filtered; nothing puts an address there today. Also in I-177.
+- The photo can show a recognisable place. "Private spots stay secret." is true of everything the app writes, in every spot state.
