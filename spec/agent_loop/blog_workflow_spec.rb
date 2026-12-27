@@ -86,6 +86,16 @@ RSpec.describe 'The blog workflow' do
     expect(skill).to include('reviewed by the `reviewer` and tested by `qa`', 'Scott merges it')
   end
 
+  # Scott, 2026-12-27: "when a blog post is done, run a check to see if it
+  # belongs in a learning path".
+  it 'checks every finished post for a learning path, and tells Scott the answer' do
+    review = skill[/^## 4\. .*?(?=^## 5\. )/m]
+    expect(review).to include('Learning path check', 'on every post once its text is settled', 'one path at most',
+                              'Next step of a path', 'Start of a new path', 'No path')
+    expect(review.index('Learning path check')).to be < review.index('`blog-ux-reviewer`')
+    expect(skill[/^## 6\. .*?(?=^## 7\. )/m]).to include('which learning path it joins and why (or why none)')
+  end
+
   # Scott, 2026-12-27: run the UX reviewer on each blog post.
   it 'has the page checked on a phone and a desktop, on the running app' do
     reviewer = read.call('.claude/agents/blog-ux-reviewer.md')

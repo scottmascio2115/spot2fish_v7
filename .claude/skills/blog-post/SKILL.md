@@ -37,7 +37,13 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 - Spawn the `blog-critic` with only the path of the post, never the writer's reasons. It says whether readers were impressed, what they learned, whether it sounds like Scott and not like AI, and which claims are wrong.
 - On `send back`, check each finding against the repo, because the critic can be wrong too. Have the `announcer` fix what holds up, and run the critic again, two rounds at most.
 - If it still isn't a pass, Scott gets the post with the open findings, and he decides.
-- Once the text is settled, spawn the `blog-ux-reviewer` with only the path of the post (Scott, 2026-12-27). It opens the page on a phone and a desktop and measures what gets in a reader's way. Have the `announcer` fix what holds up, and run it once more. Fixes are to layout, images and alt text; if one changes a sentence, the critic reads that part again. Problems in the template go in `work/ideas.md`, not in this post's PR.
+- **Learning path check** (Scott, 2026-12-27), on every post once its text is settled, also one that was written earlier. Read the finished post, `content/blog/paths.yml` and the posts of any path that could fit, then pick one answer:
+  - **Next step of a path:** the reader needs what the steps before it taught, and it adds something new. Put its slug at that place in the order, and read the path's `description` again: it has to promise what the path now teaches. A shared tag or topic isn't enough.
+  - **Start of a new path:** it and at least one published post that is in no path make a step 1 and a step 2. Add the path with its `icon` and `description`.
+  - **No path:** it stands alone. That's a normal answer, so don't force it.
+
+  It goes in one path at most. If it is already listed, check that the place is still right. Run `bin/rspec spec/models/blog_path_spec.rb`, and keep the answer with its reason for Scott.
+- Then spawn the `blog-ux-reviewer` with only the path of the post (Scott, 2026-12-27). It opens the page on a phone and a desktop and measures what gets in a reader's way. Have the `announcer` fix what holds up, and run it once more. Fixes are to layout, images and alt text; if one changes a sentence, the critic reads that part again. Problems in the template go in `work/ideas.md`, not in this post's PR.
 
 ## 5. Write the LinkedIn post
 
@@ -57,7 +63,7 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 ## 6. Give Scott both drafts
 
 1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it is the next step of a learning path, one at most) on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
-2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
+2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, one on which learning path it joins and why (or why none), any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
 
 When he answers with changes, make them in both drafts where they apply, rerun the checks and send both again. If the voice check refuses wording he chose himself, his wording wins: tell him, and widen the check in a PR.
 
