@@ -1,7 +1,7 @@
 ---
 id: S2F-072
 title: The trip form has no Emails field for anyone, and no code reads or writes trip_emails any more
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released
 idea: I-043
 branch: card/S2F-072-stop-using-trip-emails
 depends_on: [S2F-070, S2F-071]   # both must be merged before dev starts (neither is on 2026-12-17). Merge gate as well: trip_form_without_emails is `on` and `bin/flag cleanup` lists it as `retire` (on for everyone 3+ days, docs/feature_flags.yml retire_after_days)
@@ -212,3 +212,13 @@ History: round 1, head b23a7a35, hard_stop/low; round 2, head 0c456047, hard_sto
 - CI: `CI gate` completed success on 35cea790 (RSpec, RSpec (system) and Playwright e2e included); no failed check runs.
 - Local specs: full suite not re-run this round (per the orchestrator; `CI gate` is the full run). Coverage comes from the trip model, trips request and trips controller specs: 80 examples, 0 failures.
 - Re-score 2026-12-26 (round 5, reviewer): head ed3a1bb1 against origin/main 1c46f673 (also the merge base), after the not-clean catch-up that review round 5 approved: `bin/risk-score --base origin/main` gives hard_stop/low (unchanged). Tier low, 12 structural points (size +12; 17 files, 457 lines). Changed-line coverage 100% (5/5), the tier needs 80%. Hard stop: gate_integrity, docs/feature_flags.yml (only the trip_form_without_emails entry is removed). `CI gate` succeeded on ed3a1bb1. Scott merges.
+
+## Release
+- Status: released (healthy; nothing rolled back). Main's `CI gate` on the merge commit is red, see below: needs Scott to re-run a job.
+- Merge: 30650664532e9b39f70624d569ac1bee7fbbc314 (PR 334, merged by Scott 2026-12-27T00:11:58Z). The release also carries PR 476 (d30c349e).
+- Heroku: v320, live 2026-12-27T00:15:47Z. Previous (rollback target): v319 (8fa5d5f2). No migration in this card.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52030260617
+- Sentry watch: healthy, four foreground windows (8 + 8 + 8 + 7 min; 5, 5, 5, 5 checks), verdicts at 00:24:28Z, 00:32:40Z, 00:40:51Z, 00:49:01Z; no regression reasons (trip pages, trip summary, add-user-to-trip included: all project issues are read). monitor.yml has not run since the release (latest 2026-12-26T16:57Z, green).
+- CI on main: red. Run https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52029796322 : `Playwright e2e` was cancelled at its 15-minute job timeout (328 of 353 passed, 1 skipped, 0 failures reported, both trips journeys desktop and mobile passed; 24 had not reported), so `CI gate` (run 52029796301) failed. Every other CI job and workflow passed. Not rolled back: no test failed and production checks are green. The suite is close to the limit (13m46s on d30c349e, about 14m on PR 334's head), so a re-run can time out again.
+- Heroku released before CI finished: `CI` and `CI gate` for 30650664 were queued behind d30c349e's runs (concurrency group on main) until 00:26, and Heroku released at 00:15:47. "Wait for CI to pass" did not hold this deploy.
+- Undone: nothing. `FEATURE_TRIP_FORM_WITHOUT_EMAILS` not touched (orchestrator, after this watch). Fix idea: none (no failed release).

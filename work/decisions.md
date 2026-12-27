@@ -714,3 +714,4 @@ the bottom. Format:
 - 2026-12-24 release-watcher S2F-211: released (Heroku v295, 43a3cb5b; post-deploy gate success, run 51522357603; Sentry healthy 05:58:23Z to 06:31:33Z; no flag; nothing rolled back)
 - 2026-12-26 14:50Z PR 421 f09cdc14: owner kept agent-scenarios model-invocable, scoped to the edited agent only, per Scott's 12-22 card 'Only after prompt changes'; accepted on re-review.
 - 2026-12-26 release-watcher S2F-182: released (Heroku v315, 86e1bdd9; post-deploy gate success, run 51970057110; Sentry healthy 15:43:31Z to 16:14:32Z; no flag; nothing rolled back)
+- 2026-12-27 release-watcher S2F-072: released (Heroku v320, 30650664, with PR 476; post-deploy gate success, run 52030260617; Sentry healthy 00:15:47Z to 00:49:01Z; nothing rolled back). Main CI gate red: Playwright e2e hit the 15 min job timeout (run 52029796322), needs a re-run by Scott; Heroku released before CI finished because the run was queued behind d30c349e's

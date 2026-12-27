@@ -1650,3 +1650,10 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: count through `Comment.visible_to(viewer)` (batched in `CommentPreload`, no per-card query), with request specs in both block directions.
 - Value: low · Effort: S
 - Risks: N+1 on feed cards if not batched.
+
+## I-230: Playwright e2e is outgrowing its 15-minute job timeout
+- source: release-watcher, S2F-072 release 2026-12-27
+- evidence: main run 52029796322 (30650664) cancelled at 15m with 328/353 passed, 0 failed; d30c349e's run took 13m46s, PR 334's head ~14m. A cancelled job turns CI gate red on main and freezes releases.
+- also: Heroku released 30650664 at 00:15:47Z while main's CI was still queued behind the previous merge (concurrency group), so "wait for CI" did not hold the deploy when two merges landed 18 s apart.
+- fix ideas: shard Playwright (desktop/mobile as separate jobs) or raise the timeout with a budget check; investigate the Heroku wait-for-CI gap.
+- status: new
