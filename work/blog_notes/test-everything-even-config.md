@@ -58,7 +58,7 @@ We pointed the agent loop at our own test suite instead of a feature. It wrote s
 - New-year bug: a date-relative e2e test broke at midnight UTC on Dec 22 because the phone date picker could not pick a date in the next year (S2F-185). Only the test was wrong; anglers were fine.
 
 ## Numbers (final, 2026-12-27)
-- 40 cards (S2F-120..189): 40 released (S2F-182 faster account deletion went out as v315 on 12-26), 1 superseded.
+- 40 cards (S2F-120..189): every one released except S2F-189, which was superseded (its rdoc bump shipped inside the blog PR). The last, S2F-182 (faster account deletion), went out as v315 on 12-26.
 - 58 new spec/test files on main since Dec 21 (RSpec, Playwright, Vitest).
 - Production went from v252 to v321 (12-27, the last open PRs from every thread released) over the run with zero rollbacks of test-suite work; the one rollback (v275) was another thread's analytics change, caught by the new post-deploy browser test.
 - Bugs found by tests: 3 real app bugs (goodbye flash, feed block leak, photo GPS kept on a failed scrub), 1 security gap (IPv4-compatible IPv6 past the SSRF guard), 9 config bugs.
