@@ -1,7 +1,7 @@
 ---
 id: S2F-175
 title: "Before members can share: links stay out of Sentry and the button says what a link shows"
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021             # carries I-133 and I-175
 branch: card/S2F-175-before-members-can-share-links
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: https://github.com/scottmascio2115/spot2fish_v7/pull/480
 ---
 
 ## Why
@@ -79,6 +79,36 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - `application.js` has a size budget (`script/bundle_budget.mjs`). Check it before raising it.
 - Invariants: spot privacy (never name the spot in these texts); no `<a>` to `/c/`.
 
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/480, head 4e7f3492ed5568256e3903639811c2053cc66b1e (main e120b3e6 merged in).
+
+**Blocker: bundle size budget.** `application.js` is 166,783 B gzipped, the budget is 166,700 (`script/bundle_budget.mjs`). Main is at 166,697, so 3 B were free; this card adds 86, mostly the approved text. A tighter rewrite of `share_controller.js` still came to 166,743. Not raised: the script is outside the card's file list, the developer was told to touch no gate file, and the judge's ruling of 2026-12-25 on S2F-202/203 sends more to the judge. `e2e/gates/bundle_budget.spec.ts` stays red until the limit is raised (166,800 fits) or 83 B are saved elsewhere.
+
+Quick checks, 2026-12-27: `bin/verify --fast` 3472 examples, 0 failures, 64 pending, vitest 73; `bin/lint`, `bin/tests-accompany-code`, `bin/app-map --check`, `bin/test-hygiene` pass; `yarn test` 551 pass; changed JS lines 8 of 8, arms 2 of 2; the four Ruby spec files pass under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day. `yarn budget` fails (above). After those runs only main's records commit and the date check in `home_spec.rb` (rerun, 26 pass) were added.
+`bin/e2e e2e/journeys.spec.ts -g "share a catch|shared catch"`: 26 passed, phone and desktop. An earlier run failed 4 photo journeys because the content-safety stub was not on port 4010, which `bin/e2e` hard-codes; it passed with the stub there.
+CI gate: red on 4e7f3492: only `Playwright e2e` failed (350 passed, 2 failed; job 160963396817). (1) `bundle_budget.spec.ts`, the blocker above. (2) journeys-mobile "trips: create with spots, no emails field, only the creator can delete", 2-minute timeout at `chooseSpot(1, ...)`: the same stall as I-081 (seen on PR #337). This card touches no trip code and the test passed 8 of 8 locally on this head (`--repeat-each 4`), so it looks like that flake; cause not found, job not re-run. `XCUITest (app + dev server)` was still queued.
+
+Red first:
+- `bin/rspec spec/sentry/request_reporting_spec.rb`, trace: `expected "[{"event_id"...` `not to include "eyJfcmFpbHMi..."` (the token)
+- same file, error: the same failure
+- same file, throttled or no route: `expected ["/c/eyJfcmFpbHMi.../more", ...] to all eq "/c/[Filtered]"`
+- `bin/rspec spec/initializers/sentry_spec.rb`, filters what follows /c/: `expected: "https://www.example.com/c/[Filtered]" got: "https://www.example.com/c/tok\xFF--sig"`
+- `bin/rspec spec/requests/catch_share_photos_spec.rb`, 404s a photo ImageMagick cannot read: `MiniMagick::Error: convert ... failed with status: 1 ... IDAT: CRC error`
+- `bin/rspec spec/requests/home_spec.rb`, date: `expected ... "Last Edited on 2026-12-23" to include "Last Edited on 2026-12-26"`
+- `npx vitest run spec/javascript/controllers/share_controller.test.js`: 8 of 10 failed, e.g. says what the link shows as the sheet opens: `expected [ '' ] to deeply equal [ Array(1) ]`
+- `bin/e2e`, the owner shares: `Expected: "Anyone with the link can see this catch. Private spots stay secret." Received: ""`
+- `bin/e2e`, copies the link: `Expected: "Link copied. Anyone with..." Received: "Link copied"`
+- Passed before the change too, as guards: "leaves other addresses alone", "never raises on an event with parts missing".
+
+Files: `config/initializers/sentry.rb`, `share_controller.js`, `catch_shares_controller.rb`, `privacy_policy.html.erb`, `docs/app_map.yml`, `docs/operations.md`, the six test files.
+
+For the reviewer:
+- The Sentry filter also covers strings inside arrays; the card names strings and nested hashes.
+- `strip_query` now scrubs invalid UTF-8: it raised on such a path, which would have dropped the event.
+- If the sheet refuses to open, the line is cleared until the copy succeeds or fails (the card's copy-path rule).
+- Screenshots: `/mnt/project-files/catch-share-link/share-note-{sheet,copied,copy-failed}-{phone,desktop}.png`. No headless browser has a share sheet, so it is a stand-in there.
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: approve (gate 1). Criterion 2 rewritten at the orchestrator's request: one tap opens the sheet and shows the line; the extra "Tap Share again" tap and its `localStorage` memory are out. Policy date 2026-12-26 is right: it went live 2026-12-27 03:48Z, 22:48 on the 26th in Ohio, and Scott's approval covered "the new date". No stage change: members still need Scott's separate yes
+- 2026-12-27 developer: PR #480 opened; blocked on the application.js size budget (83 B over)

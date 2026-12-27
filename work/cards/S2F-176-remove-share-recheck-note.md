@@ -1,7 +1,7 @@
 ---
 id: S2F-176
 title: Remove the killed share re-check note
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-173
 branch: card/S2F-176-remove-share-recheck-note
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [migration, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: https://github.com/scottmascio2115/spot2fish_v7/pull/479
 ---
 
 ## Why
@@ -80,6 +80,25 @@ Search: `grep -rnEi "share[_-]?recheck|shared_?catches|old_shared_catch" app con
 
 Invariants: feed output otherwise unchanged; N+1 (no new query).
 
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/479 (head 991a3920, ready for review). `CI gate`: green on that head.
+
+Quick checks, 2026-12-27, all passed: `bin/verify --fast` (4185 examples, 0 failures, 64 pending), `bin/lint`, `bin/tests-accompany-code --base origin/main`, `bin/app-map --check`, `bin/changed-lines-coverage --only ruby`. The two new examples also pass under SPEC_CLOCK utc-midnight, month-end, year-end and leap-day.
+
+Red first (commit ff75bbe7, before any app change):
+- `bin/rspec spec/requests/catches_spec.rb -e 'addresses are gone'`: "expected the response to have a not_found status code (404) but it was 200" (the first check, GET; the example stopped there)
+- `bin/rspec spec/models/user_spec.rb -e 'ignores share_recheck'`: `expected [... "share_recheck_done_at"] not to include "share_recheck_done_at"`
+
+e2e (no new ones; existing, run locally on desktop and mobile, 10 passed): the two logbook journeys of criteria 1 and 2, "shared catch: turning the catch private kills the link", and the axe gate for the angler pages in both themes. The rest ran in CI.
+
+Files: the card's delete and edit lists, nothing more. 29 files, +26 -1051.
+
+For the reviewer:
+- The search finds only what the notes allow.
+- `_form.html.erb`, `catches_controller.rb`, `catch.rb`, `db/` and criterion 2's tests are not in the diff.
+- `docs/feature_flags.yml` loses only the `share_recheck_note` entry (`gate_integrity`: Scott merges).
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: approve (gate 1). Read against f2fc6adc: every file to delete belongs to the note or its list, and the unticking fix and its tests stay as they are. Search widened to catch `share-recheck`. `gate_integrity` stands: Scott merges
+- 2026-12-27 developer: PR 479 opened, head 991a3920, CI gate green
