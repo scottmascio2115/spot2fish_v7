@@ -56,6 +56,21 @@ RSpec.describe 'Agentic flow page', type: :request do
       expect(response.body).to include('failing tests first', 'builds it test-driven')
     end
 
+    it 'says the agents are tested too: their rules on every change, their behaviour after a prompt edit' do
+      card = response.parsed_body.at_css('#principles #agent-specs')
+      expect(card.at_css('h3').text).to eq('The agents have tests too')
+      expect(card.text.squish).to include('on every pull request', 'planted problem', 'A script grades the answer',
+                                          'only after its prompt changes')
+      expect(card.css('a').pluck('href')).to include(a_string_ending_with('/docs/agent_specs.md'))
+      expect(Rails.root.join('docs/agent_specs.md')).to exist
+    end
+
+    it 'counts the design principles it lists' do
+      words = %w[zero one two three four five six seven eight nine ten]
+      count = words[response.parsed_body.css('#principles .af-principle').size]
+      expect(response.parsed_body.at_css('#principles .af-lede').text).to include("took #{count} rules")
+    end
+
     it 'tells the recent production wins, with the flag rollout live' do
       expect(response.body).to include('id="recent"', 'href="#recent"', 'One weekend in production')
       expect(response.body).to include('22 pull requests to production in one day', 'three batches of 2, 5 and 3')
