@@ -585,3 +585,6 @@ the bottom. Format:
 - 2026-12-24 orchestrator: catch_share_link off -> admins 22:36:45Z (v303) on Scott's yes; both flag reviewers approved. Before members: policy live (PR 418), I-133 (Sentry gets /c/ links), I-175 (say what the link reveals), GA outbound clicks, Heroku router log, one real link and Share tapped in the iOS app, Sentry proven to receive an error, I-126.
 - 2026-12-24 orchestrator: v303 (catch_share_link at admins) watch healthy 23:08:17Z. 461 next, then 419, 334, 418.
 - 2026-12-27 orchestrator: Scott merged PR 421 (03:32:21Z) and PR 418 (03:32:42Z, f2fc6adc) on its uncaught-up head 6577c596. Merged page read in full: right, except "Last Edited on 2026-12-23" (went live 12-26 ET), fixed in S2F-175. Rollback target v320 (30650664).
+- 2026-12-27 judge cards S2F-175: approve (score n/a) because one tap opens the sheet and shows what the link reveals, extra first tap removed; evidence: work/cards/S2F-175-before-members-can-share-links.md, share_controller.js, _catch.html.erb at f2fc6adc
+- 2026-12-27 judge cards S2F-176: approve (score n/a) because it removes only the killed note and leaves the S2F-166 fix and tests alone, Scott merges (gate_integrity); evidence: work/cards/S2F-176-remove-share-recheck-note.md, Scott 2026-12-24, code at f2fc6adc
+- 2026-12-27 orchestrator: PR 418 + 421 live as v321, watch healthy 04:20:53Z.

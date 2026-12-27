@@ -951,7 +951,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-133: Sentry can receive a working shared-catch link
 - Kind: health
 - Source: privacy-auditor (PR 440, 2026-12-23), from the SDK and config, not captured
-- Status: new
+- Status: carded
 - Problem: `scrub_event` in `config/initializers/sentry.rb` does not redact `/c/<token>` in the request URL, transaction name or span data. Traces are sampled at 10%, so about one in ten page or photo views of a shared catch would send its link.
 - Proposal: replace the token in those fields, with a spec that reads the event sent for a page view and for an error.
 - Value: medium  ·  Effort: S
@@ -988,7 +988,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-173: Remove killed feature share_recheck_note
 - Kind: health
 - Source: Scott
-- Status: new
+- Status: carded
 - Evidence: Scott saw the note on 2026-12-24 (21:08Z) and decided against it: "no don't add it, its a bug and now resolved, nothing we can do and nothing we need to share with our anglers". This replaces the 2026-12-22 yes. The flag went from admins to off at 21:10:15Z (v301). Never advance it again.
 - Proposal: delete the note, `ShareRecheck`, its helper, `SharedCatchesController`, its routes and views, specs, journey, backdoor command, app map lines and the flag's registry entry. Tell the models to ignore `users.share_recheck_done_at`; a later card drops the column (hard stop: user_data_deletion). Keep the S2F-166 fix and its tests. The registry edit is gate_integrity, so Scott merges it. Build after the open PRs are merged.
 
@@ -1002,7 +1002,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-175: Say next to the Share button what a catch link reveals
 - Kind: feature
 - Source: release
-- Status: new
+- Status: carded
 - Evidence: the anglers review of `catch_share_link` (off -> admins, 2026-12-24). The Share button sits on a card that shows the private spot's name, and nothing says that anyone with the link can open the catch without an account, or that the spot stays secret.
 - Proposal: one line by the button or in the "Link copied" message, such as "Anyone with the link can see this catch. Private spots stay secret." Do it before the flag goes past admins. While there, answer a photo that can't be read with the empty 404 (`MiniMagick::Error` is missing from `NO_PHOTO_ERRORS`).
 

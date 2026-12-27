@@ -1,0 +1,85 @@
+---
+id: S2F-176
+title: Remove the killed share re-check note
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-173
+branch: card/S2F-176-remove-share-recheck-note
+depends_on: []
+touches_schema: false   # the column stays; the model ignores it
+ios: false
+flag: none              # removes share_recheck_note (off since 2026-12-24)
+hard_stop: [gate_integrity]   # removes a flag entry and deletes test files, so Scott merges
+overlaps: [S2F-175]     # docs/app_map.yml and e2e/journeys.spec.ts, different blocks of each; can be built in parallel
+fixes_release: null
+release_attempt: 0
+sentry_issues: []
+skills: [migration, test]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+risk: null
+pr: null
+---
+
+## Why
+Scott decided against the re-check note on 2026-12-24 (I-173, original card S2F-172), and its flag
+went off that day. The code, its list page and its tests are now dead weight.
+
+## Acceptance criteria
+Each one is observable and has a Verify line naming the test that proves it.
+
+1. The feed and the logbook work as before, without the note. `GET /shared_catches`, `PATCH /shared_catches/:id` and `DELETE /shared_catches/note` answer 404, and the PATCH changes no catch.
+   Verify: e2e: the existing `e2e/journeys.spec.ts` "logbook: a private catch stays private, a public one reaches the feed and Trophy Case, photos are moderated" stays green · integration: `spec/requests/catches_spec.rb` "the old shared catches addresses are gone" (fails before the change)
+2. Unticking "Share this catch with your crew" still makes a catch private (S2F-166).
+   Verify: e2e: `e2e/journeys.spec.ts` "logbook: unticking share makes a shared catch private" · integration: `spec/requests/catches_spec.rb` "turns a shared catch private when the box is unticked on the edit form" and the "who sees a catch after a save" group (all existing, unedited)
+3. The app no longer reads or writes `users.share_recheck_done_at`, and the column and its values stay in the database.
+   Verify: unit: `spec/models/user_spec.rb` "ignores share_recheck_done_at, which is still in the table" (fails before the change); `spec/migrations/add_share_recheck_done_at_to_users_spec.rb` and `spec/upgrade_path/verify_data_spec.rb` (existing, unedited)
+4. No flag, route, map or test list still names the removed code.
+   Verify: unit: `spec/agent_loop/flag_registry_spec.rb` (existing) · `bin/app-map --check` · QA: the search in the notes finds only the files listed there
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+- Add `self.ignored_columns += %w[share_recheck_done_at]` to `User`, with a comment naming this card and saying a later card drops the column.
+- No migration, and no change to `db/schema.rb`, the applied migration, its spec, `script/upgrade_path/verify_data.rb` or its spec. The migrations still add the column, so those checks stay right.
+- Rolling back is safe: the schema does not change, so the previous release finds the column it reads and writes. The flag is off there too, so no note shows. Leave `FEATURE_SHARE_RECHECK_NOTE` at `off` in production until this release has stayed.
+- No redirect from the old addresses. Only admins ever had the flag on.
+- Judge: the unticking fix (S2F-166) is not touched: `app/views/catches/_form.html.erb` (the hidden "0" before the share box), `app/controllers/catches_controller.rb` and `app/models/catch.rb` are not in the diff, and criterion 2's tests are not edited, moved or renamed.
+- Judge: nothing about the bug or the removal goes to anglers (Scott, 2026-12-24): no flash, notice, release note or email.
+- Remove the whole `share_recheck_note` entry from `docs/feature_flags.yml` and touch no other entry.
+- Keep the `dismissible` controller, the `m3-next-step` styles and `Catch.shared_publicly`: other code uses them.
+
+## Out of scope
+- DEFERRED: dropping `users.share_recheck_done_at`, in its own later card (`hard_stop: [user_data_deletion]`), after this one is released.
+- DEFERRED: removing the `FEATURE_SHARE_RECHECK_NOTE` config var (production, by hand).
+- The Share button and `/c/` pages (S2F-175).
+
+## Notes for the developer
+Delete:
+- `app/controllers/shared_catches_controller.rb`, `app/services/share_recheck.rb`, `app/helpers/share_recheck_helper.rb`
+- `app/views/shared/_share_recheck_note.html.erb`, `app/views/shared_catches/` (`index`, `_row`, `update.turbo_stream`)
+- `spec/requests/share_recheck_note_spec.rb`, `spec/requests/shared_catches_spec.rb`, `spec/services/share_recheck_spec.rb`, `spec/helpers/share_recheck_helper_spec.rb`
+- `e2e/support/backdoor/old_shared_catch.rb`
+
+Edit:
+- `app/models/user.rb`: the ignored column
+- `app/views/feed/index.html.erb`, `app/views/catches/index.html.erb`: the render line
+- `config/routes.rb`: the `shared_catches` block and its comment
+- `docs/feature_flags.yml`: the entry
+- `docs/app_map.yml`, `catches` feature only: summary, routes, code, specs and the "Share re-check" notes. Keep the lines for the migration and its spec.
+- `e2e/journeys.spec.ts`: the "shared catch check: ..." journey and its comment
+- `e2e/gates/accessibility.spec.ts`: the S2F-172 block, and imports nothing else uses
+- `e2e/support/gates.ts`: the "shared catches" page
+- `e2e/support/backdoor.rb` (the require), `e2e/support/backdoor/commands.rb` (`old_shared_catch`)
+- `e2e/route_coverage.yml`: `shared_catches#index`
+- `spec/routing/native_variant_sweep_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb`: `shared_catches#index`
+- `spec/routing/ownership_sweep_spec.rb`: `shared_catches#update`
+- `spec/requests/catches_spec.rb`, `spec/models/user_spec.rb`: the new examples
+
+Careful: `shared_catch` (no "old") is S2F-160's backdoor command and stays.
+
+Search: `grep -rnEi "share[_-]?recheck|shared_?catches|old_shared_catch" app config db docs e2e lib script spec`. What may remain: the migration, `db/schema.rb`, `verify_data.rb`, the migration and `verify_data` specs, the two app map lines for the migration, the ignored column in `user.rb`, and the two new examples.
+
+Invariants: feed output otherwise unchanged; N+1 (no new query).
+
+## Log
+- 2026-12-27 refiner: created
+- 2026-12-27 judge: approve (gate 1). Read against f2fc6adc: every file to delete belongs to the note or its list, and the unticking fix and its tests stay as they are. Search widened to catch `share-recheck`. `gate_integrity` stands: Scott merges

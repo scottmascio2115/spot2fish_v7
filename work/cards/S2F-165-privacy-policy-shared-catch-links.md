@@ -1,7 +1,7 @@
 ---
 id: S2F-165
 title: The privacy policy says what a shared catch link shows and that we note how a new angler found us
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-165-privacy-policy-shared-catch-links
 depends_on: [S2F-160, S2F-161, S2F-163, S2F-168, S2F-170, S2F-171]
@@ -85,6 +85,7 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-23 reviewer: approve, 0 findings, at 4f67bfaf; approved wording matches word for word and holds against main + baa0a02e; CI gate is red only from the mobile trips journey, so a green gate is still needed before merge; not before 05:55:21Z on 2026-12-23
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+- 2026-12-27 orchestrator: released as v321 (03:48:33Z, `f2fc6adc`, with PR 421); CI gate and post-deploy gate (run 52052817592) success, Sentry healthy to 04:20:53Z, live page shows the new paragraphs. Date shown is 2026-12-23; S2F-175 corrects it to 2026-12-26
 
 ## Dev
 
