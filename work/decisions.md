@@ -594,3 +594,4 @@ the bottom. Format:
 - 2026-12-27 orchestrator: S2F-177 at 145f5a73: review approve and privacy pass at 5fca1adc, round 2 adds the Sentry header filter and exact docs (delta review, QA, risk and CI gate still due on the PR). PR opens once 480 is merged.
 - 2026-12-27 orchestrator: Scott merged 480 (16:12:08Z), 479 (16:12:21Z) and 478 (16:12:39Z, agent-specs thread). One release, tip db2311fa, one watch by this thread, rollback target v322 (e120b3e6). PR 481 (S2F-177) opened at 76fb1d37, catch-up clean.
 - 2026-12-27 orchestrator: v323 (db2311fa: 480, 479, 478) healthy at 16:58Z; S2F-175 and S2F-176 released. S2F-177 / PR 481 auto_merge/medium at 76fb1d37, CI gate green: ready_to_release, next slot. PR 482 (blog thread) after it.
+- 2026-12-27 releaser: merged PR 481 (S2F-177) as 6967d9ce at 2026-12-27T16:59:39Z after its own checks (no hard stops, CI gate green, slot free); rollback target v323 db2311fa; release watch pending.

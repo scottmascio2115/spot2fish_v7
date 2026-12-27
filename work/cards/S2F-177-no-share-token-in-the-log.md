@@ -1,7 +1,7 @@
 ---
 id: S2F-177
 title: "The app's JSON log and Sentry messages carry no working shared-catch link"
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-177             # feature I-021
 branch: card/S2F-177-no-share-token-in-the-log
 depends_on: [S2F-175]   # its Sentry patterns move to the shared file
@@ -223,6 +223,13 @@ Verdict: auto_merge (head 76fb1d37cf210c5e4db6a2e2b99ea4b5b30de09f, PR 481, base
 - Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (Chrome cannot start here): 7274 examples, 0 failures, 64 pending, seed 11450. System specs rest on `CI gate`. CI's coverage artifacts could not be downloaded (the proxy refuses their host), so coverage is from this run.
 - `CI gate`: success on this head; no failed check run.
 
+## Release
+Before the merge (2026-12-27T16:59Z): live is Heroku v323, commit db2311fa98ad904b4735f9052adc018db6507389 (rollback target).
+Merged 2026-12-27T16:59:39Z: PR 481, squash merge 6967d9cebb55add29076b13faf94251fd1969888, by the releaser. Release not yet confirmed; the release-watcher takes it from here.
+
+## Privacy
+Verdict: pass, no blocking findings (privacy-auditor, 7d32420a..5fca1adc, 2026-12-27). 5 low findings: request headers and the docs wording were fixed in round 2 (145f5a73). Accepted: a bare token that straddles a 10,000-character cut can keep most of its digits; hash keys, symbols, Sentry `user` and `contexts` are not filtered (no app code writes a share address there). The auditor did not re-read round 2; the reviewer did.
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: revise (gate 1, round 1). Leave out the Puma patch and the plain log format, say that the router log still has every visit's token, use `to_s` for values that are not strings. Shared filter in `lib/` and filtering every JSON line are approved as written. See Judge rulings
@@ -234,3 +241,4 @@ Verdict: auto_merge (head 76fb1d37cf210c5e4db6a2e2b99ea4b5b30de09f, PR 481, base
 - 2026-12-27 reviewer: approve (round 2, 76fb1d37, PR 481): delta only, no findings; diff identity same after the merge of main db2311fa; `CI gate` still running, must be green on this head
 - 2026-12-27 qa: pass (76fb1d37, PR 481): all four criteria; production boot leaked the token on 572 JSON lines with main's code and on none here, answers unchanged; `CI gate` green; no tests added
 - 2026-12-27 risk-scorer: auto_merge (76fb1d37, PR 481): medium tier, 27 points, changed lines 27/27, no gaps, no hard stops, `CI gate` green
+- 2026-12-27 releaser: merged PR 481 (76fb1d37) as 6967d9cebb55add29076b13faf94251fd1969888 at 2026-12-27T16:59:39Z; rollback target v323 db2311fa; watch not started
