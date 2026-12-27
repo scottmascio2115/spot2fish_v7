@@ -1,7 +1,7 @@
 ---
 id: S2F-165
 title: The privacy policy says what a shared catch link shows and that we note how a new angler found us
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021
 branch: card/S2F-165-privacy-policy-shared-catch-links
 depends_on: [S2F-160, S2F-161, S2F-163, S2F-168, S2F-170, S2F-171]

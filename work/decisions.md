@@ -584,3 +584,4 @@ the bottom. Format:
 - 2026-12-24 Scott: "Turn on for admins" for catch_share_link (22:31Z, card). Admins only; members need a separate yes after the policy is live.
 - 2026-12-24 orchestrator: catch_share_link off -> admins 22:36:45Z (v303) on Scott's yes; both flag reviewers approved. Before members: policy live (PR 418), I-133 (Sentry gets /c/ links), I-175 (say what the link reveals), GA outbound clicks, Heroku router log, one real link and Share tapped in the iOS app, Sentry proven to receive an error, I-126.
 - 2026-12-24 orchestrator: v303 (catch_share_link at admins) watch healthy 23:08:17Z. 461 next, then 419, 334, 418.
+- 2026-12-27 orchestrator: Scott merged PR 421 (03:32:21Z) and PR 418 (03:32:42Z, f2fc6adc) on its uncaught-up head 6577c596. Merged page read in full: right, except "Last Edited on 2026-12-23" (went live 12-26 ET), fixed in S2F-175. Rollback target v320 (30650664).
