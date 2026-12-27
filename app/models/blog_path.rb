@@ -12,6 +12,10 @@ class BlogPath
   FILE = BlogPost::DIR.join('paths.yml')
   MINIMUM = 2
 
+  # Paths that were live and are gone => where their posts are now. Search
+  # results and shared links still point at the old address, so it redirects.
+  MOVED = { 'ship-safely' => 'run-a-team-of-ai-agents' }.freeze
+
   attr_reader :slug, :title, :icon, :summary, :description, :posts
 
   def self.all = YAML.safe_load_file(FILE).map { |meta| new(meta) }
@@ -24,6 +28,9 @@ class BlogPath
   def self.find_published!(slug)
     published.find { |path| path.slug == slug } || raise(ActiveRecord::RecordNotFound, "No blog path #{slug}")
   end
+
+  # Listed, but without enough published posts to show yet.
+  def self.waiting?(slug) = all.any? { |path| path.slug == slug } && published.none? { |path| path.slug == slug }
 
   # Posts that more than one path lists, which its spec refuses.
   def self.shared_posts(paths = all)

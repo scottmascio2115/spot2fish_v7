@@ -37,9 +37,15 @@ class BlogController < BasePublicController
     cache_public 1.hour
   end
 
-  # GET /blog/paths/:slug, a learning path.
+  # GET /blog/paths/:slug, a learning path. One that is waiting for its posts
+  # sends the reader to /blog for now; one that is gone, to its successor.
   def path
-    @path = BlogPath.find_published!(params[:slug])
+    slug = params[:slug]
+    successor = BlogPath::MOVED[slug]
+    return redirect_to(blog_learning_path_path(successor), status: :moved_permanently) if successor
+    return redirect_to(blog_path(anchor: 'paths')) if BlogPath.waiting?(slug)
+
+    @path = BlogPath.find_published!(slug)
     cache_public 1.hour
   end
 
