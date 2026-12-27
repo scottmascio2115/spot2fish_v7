@@ -230,9 +230,9 @@ features:
     name: Trips
     summary: >-
       Group your spots into a trip with dates; members can view it and only
-      the creator can delete it. The trip form's old Emails field (stored in
-      trip_emails, never sent) is hidden and no longer stored behind flag
-      trip_form_without_emails. Members see an NWS forecast card for trips
+      the creator can delete it. Deleting a trip also deletes any addresses
+      the old Emails field stored for it in trip_emails (no model; the table
+      is dropped by S2F-074). Members see an NWS forecast card for trips
       under way or starting within 7 days (flag trip_forecast).
     routes: [/trips, /trips/:id, /trips/:id/forecast]
     code:
@@ -240,7 +240,6 @@ features:
       - app/models/trip.rb
       - app/models/spot_trip.rb
       - app/models/trip_user.rb
-      - app/models/trip_email.rb
       - app/views/trips/**
       - app/javascript/controllers/flatpickr_controller.js
       - app/javascript/controllers/combobox_controller.js

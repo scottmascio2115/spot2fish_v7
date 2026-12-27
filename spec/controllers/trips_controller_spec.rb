@@ -144,7 +144,7 @@ RSpec.describe TripsController, type: :controller do
   end
   ####
 
-  ## Add emails to trip
+  ## A stray trip[emails] (the old Emails field) is ignored
   describe 'POST #create' do
     before do
       sign_in user
@@ -168,13 +168,12 @@ RSpec.describe TripsController, type: :controller do
       end.to change(Trip, :count).by(1)
     end
 
-    it 'does not create trip emails when trip_form_without_emails is on' do
+    it 'does not store trip emails' do
       expect do
         post :create, params: valid_params
       end.to change(Trip, :count).by(1)
 
-      expect(TripEmail.count).to eq(0)
-      expect(assigns(:trip).trip_emails).to be_empty
+      expect(ActiveRecord::Base.connection.select_value('SELECT COUNT(*) FROM trip_emails')).to eq(0)
       expect(response).to redirect_to(trips_path)
     end
 
@@ -186,42 +185,6 @@ RSpec.describe TripsController, type: :controller do
     it 'sets a flash notice' do
       post :create, params: valid_params
       expect(flash[:notice]).to be_present
-    end
-
-    context 'with trip_form_without_emails off' do
-      before do
-        allow(FeatureFlag).to receive(:enabled?).and_call_original
-        allow(FeatureFlag).to receive(:enabled?).with(:trip_form_without_emails, anything).and_return(false)
-      end
-
-      it 'creates a new trip emails' do
-        expect do
-          post :create, params: valid_params
-        end.to change(TripEmail, :count).by(2)
-      end
-
-      it 'adds emails to the trip' do
-        post :create, params: valid_params
-        expect(assigns(:trip).trip_emails.count).to eq(2)
-      end
-
-      context 'with invalid email' do
-        let(:invalid_params) do
-          {
-            trip: {
-              name: '',
-              start_date: Time.zone.today,
-              end_date: Time.zone.today + 1.week,
-              emails: 'invalid_email'
-            }
-          }
-        end
-
-        it 'does not add emails to the trip' do
-          post :create, params: invalid_params
-          expect(assigns(:trip).trip_emails.count).to eq(0)
-        end
-      end
     end
   end
   ###
