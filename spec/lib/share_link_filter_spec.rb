@@ -14,7 +14,7 @@ RSpec.describe ShareLinkFilter do
       { "GET /c/#{token}/photo?a=1 200" => 'GET /c/[gone]?a=1 200', "/c/#{encoded}#top" => '/c/[gone]#top',
         "%2Fc%2F#{token}" => '%2Fc%2F[gone]', "/#{token}/more" => '/[gone]/more',
         "/c%252F#{encoded} twice /%63/#{token}" => '/[gone] twice /%63/[gone]',
-        "\"#{token}\"," => '[gone]' }.each do |text, filtered|
+        "to: \"#{token}\"," => 'to: [gone]",' }.each do |text, filtered|
         expect(described_class.text(text, mark)).to eq(filtered)
       end
     end
@@ -43,11 +43,10 @@ RSpec.describe ShareLinkFilter do
         .to eq(path: '/[gone]', 'list' => [1, '/c/[gone]', { at: ['[gone]', nil] }], status: 200, ok: true, page:)
     end
 
-    it 'filters what its block makes of a value that is not a string, hash or array' do
-      page = URI("http://www.example.com/c/#{token}")
+    it 'hands its block every value that is not a string, hash or array' do
+      value = { list: [:late, 3, "/c/#{token}"], none: nil }
 
-      expect(described_class.deep({ list: [page, 3] }, mark) { |other| other.is_a?(URI) ? other.to_s : other })
-        .to eq(list: ['http://www.example.com/c/[gone]', 3])
+      expect(described_class.deep(value, mark, &:to_s)).to eq(list: ['late', '3', '/c/[gone]'], none: '')
     end
 
     it 'takes a value nested as deep as JSON allows, and returns the mark for one that never ends' do

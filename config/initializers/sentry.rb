@@ -29,28 +29,15 @@
 #
 # Shared catch links: whoever holds /c/<token> can open that catch. The raw path
 # is the request URL and a span's `path`, and Sentry also names a request by it
-# until a controller runs (a throttled or unrouted request). Everything after
-# /c/ is filtered, wherever an address can be, exception messages included; the
-# action name still tells the page from its photo. The token opens the catch
-# whatever stands in front of it, so at any other address it is filtered by its
-# own shape: two dashes, plain or as %2D, and 64 hex digits.
+# until a controller runs (a throttled or unrouted request). ShareLinkFilter
+# (lib/share_link_filter.rb) takes the token out of those, and out of messages,
+# exception messages, tags and extra.
 #
 # From sentry-ruby 7.1 an exception raised in these hooks drops the event
 # instead of propagating, so they only ever touch values that are present.
 strip_query = ->(url) { url.to_s.scrub.split('?').first }
 
-share_link = %r{((?:/|%2f)c(?:/|%2f)+)[^?#\s]+}i
-# The look-behind keeps a long run of dashes from being scanned again from every
-# character.
-share_token = %r{(?<![^/?#\s])[^/?#\s]*(?:-|%2D){2}\h{64}}i
-filter_link = lambda do |value|
-  case value
-  when String then value.scrub.gsub(share_link, '\1[Filtered]').gsub(share_token, '[Filtered]')
-  when Hash then value.transform_values(&filter_link)
-  when Array then value.map(&filter_link)
-  else value
-  end
-end
+filter_link = ->(value) { ShareLinkFilter.deep(value, '[Filtered]') }
 
 context_shape = lambda do |value|
   case value
@@ -67,6 +54,10 @@ scrub_event = lambda do |event, _hint|
   headers.delete('Referer') if headers.is_a?(Hash)
   event.request.url = filter_link.call(event.request.url) if event.request
   event.transaction = filter_link.call(event.transaction) if event.respond_to?(:transaction)
+
+  event.message = filter_link.call(event.message) if event.respond_to?(:message)
+  event.tags = filter_link.call(event.tags) if event.respond_to?(:tags)
+  event.extra = filter_link.call(event.extra) if event.respond_to?(:extra)
 
   exceptions = event.respond_to?(:exception) ? event.exception&.values : nil
   Array(exceptions).each { |exception| exception.value = filter_link.call(exception.value) }
