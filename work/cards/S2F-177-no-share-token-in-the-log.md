@@ -1,7 +1,7 @@
 ---
 id: S2F-177
 title: "The app's JSON log and Sentry messages carry no working shared-catch link"
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-177             # feature I-021
 branch: card/S2F-177-no-share-token-in-the-log
 depends_on: [S2F-175]   # its Sentry patterns move to the shared file
@@ -15,8 +15,8 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
-pr: null
+risk: auto_merge/medium
+pr: https://github.com/scottmascio2115/spot2fish_v7/pull/481
 ---
 
 ## Why
@@ -172,6 +172,57 @@ Optional:
 
 Review-only principles: 1 ok, 2 n/a, 3 ok (one `rubocop:disable Rails/ApplicationJob` in a spec, reason true), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 n/a, 12 ok
 
+### Round 2, 2026-12-27 (delta since 5fca1adc)
+Verdict: approve (head 76fb1d37cf210c5e4db6a2e2b99ea4b5b30de09f, PR 481; new since round 1: 79b5f44f, a0e08e40, 145f5a73 and the merge of main db2311fa). `CI gate` was still running when I looked: release needs it green on this head.
+
+No blocking findings.
+
+- Header filter (`config/initializers/sentry.rb:54-58`): nil headers, a string, an array, an empty hash and an event without a request all pass through unchanged. In a hash, nil, numbers and symbols stay as they are; a token in a nested array, in invalid UTF-8 or in UTF-16 becomes the mark. Ordinary headers come out identical. The Referer is still deleted, and no other line of the hook changed.
+- Only a frozen headers hash raises, in the Referer `delete` that was there before; the SDK builds an unfrozen one.
+- Tests: with 5fca1adc's `sentry.rb`, "sends no shared catch token in a request header" fails and the no-headers guard passes, as Dev says. The spec was committed first. The five specs of this card: 112 examples, 0 failures (seed 57576). `bin/app-map --check` and rubocop on the two changed Ruby files pass.
+- Docs: the lists in `docs/operations.md` and the `catch_share` notes match the code, and round 1's optional points are closed.
+- Merge: Diff identity: same (old base 7d32420a7e6fca3afad75fd394df5abba561de25, old head 145f5a73db0d2984a0a75062327d7009ed50aafd, new main db2311fa98ad904b4735f9052adc018db6507389, new head 76fb1d37cf210c5e4db6a2e2b99ea4b5b30de09f). `bin/catch-up-check` says clean; only two line numbers in `docs/app_map.yml` moved.
+
+Optional: none.
+
+Review-only principles (delta): 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a, 11 n/a, 12 ok
+
+## QA
+Head 76fb1d37cf210c5e4db6a2e2b99ea4b5b30de09f, PR 481, 2026-12-27. No tests added, nothing committed. No screen, so no screenshots.
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | pass | `spec/requests/structured_log_spec.rb` "keeps a shared catch token out, at right and altered addresses", and the production boot below |
+| 2 | pass | `spec/lib/structured_log_spec.rb` "keeps a shared catch token out of every field", "leaves a line without a token alone". Own probe in production mode: 15 token-carrying values (messages, exception, backtrace, nested values, Struct, URI, Set, UTF-16, around the 10,000 cut): no token, all valid JSON, error class and backtrace readable; 3 clean lines unchanged |
+| 3 | pass | `spec/sentry/request_reporting_spec.rb` "sends no shared catch token in a message, tag or extra"; `spec/initializers/sentry_spec.rb` unchanged and green. Local stand-in for Sentry: message, tag, nested extra and exception value arrive as `[Filtered]` |
+| 4 | pass | `spec/lib/share_link_filter_spec.rb` "never raises and never returns text it could not check" |
+
+Production boot (real Puma, JSON log, tracing on, scratch database, a fake blob store so the photo really is served), the same requests against this head and against main's log and Sentry code:
+- 20 addresses, each with and without the token as `X-Request-Id`: page, `%2D`, photo, `.html`, `//c//`, a query, `/more`, `/<token>`, `/%63/`, `/c%252F`, `/c%2F`, `/s/`, a changed signature, a private catch. Plus POST, HEAD, a Referer and 400 bad links from one address.
+- Answers are the same in both: 200 for a good link, 200 and a JPEG for its photo, 404 for the altered, changed and private ones, 429 once throttled.
+- JSON lines with a token half: 572 of 622 on main's code, 0 of 616 here, also searching for any 16-character piece. Every JSON line parses. The 404 lines still name `ActionController::RoutingError`.
+- Sentry envelopes with a token: 421 of 446 on main's code, 0 of 445 here.
+- Flag unset: every link is a 404 and the log is just as clean (0 of 612).
+
+Checks:
+- The five named spec files: 112 examples, 0 failures, with the normal clock and under utc-midnight, month-end, year-end and leap-day.
+- With main's log and Sentry code, 7 examples fail, covering criteria 1 to 3. Four hand-made faults in the filter (rescue, scrub, digit count, `%2D`) each fail `share_link_filter_spec.rb`. No file of `config/mutation.yml` is touched.
+- `bin/verify --fast`: green, 3284 examples, 0 failures, 64 pending, seed 10227. `bin/spec-for` over the changed files: green.
+- On this head `CI gate`, `RSpec`, `Tests accompany code` and `Runtime smoke` are green.
+- Not tested again: the limits the card names (double-encoded dashes, `%2D%2D` in `X-Request-Id`, Puma's own error lines, `LOG_FORMAT=plain`, the router log).
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge (head 76fb1d37cf210c5e4db6a2e2b99ea4b5b30de09f, PR 481, base main db2311fa98ad904b4735f9052adc018db6507389, 2026-12-27)
+
+- Tier: medium, 27 structural points: config 15 (`config/initializers/sentry.rb`), size 12 (383 lines, 9 files). `bin/risk-score` exit 0.
+- Changed-line coverage: 100% (27/27), medium needs 90%. `bin/changed-lines-coverage --only ruby`: lines 27/27, branch arms 8/8. No JavaScript changed. SimpleCov lists only `app/` and `lib/` here, so the `sentry.rb` lines rest on `spec/sentry/request_reporting_spec.rb`, not on this number.
+- Gaps: none.
+- Hard stops: none. No path or added line is in secrets, billing, user data deletion, App Store or gate integrity; no test disabled or deleted. The change to Sentry and logging only filters more; `docs/feature_flags.yml` is untouched and `catch_share_link` moves no stage. The router-log questions in `docs/operations.md` stay with Scott before members get that flag.
+- Local run: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (Chrome cannot start here): 7274 examples, 0 failures, 64 pending, seed 11450. System specs rest on `CI gate`. CI's coverage artifacts could not be downloaded (the proxy refuses their host), so coverage is from this run.
+- `CI gate`: success on this head; no failed check run.
+
 ## Log
 - 2026-12-27 refiner: created
 - 2026-12-27 judge: revise (gate 1, round 1). Leave out the Puma patch and the plain log format, say that the router log still has every visit's token, use `to_s` for values that are not strings. Shared filter in `lib/` and filtering every JSON line are approved as written. See Judge rulings
@@ -180,3 +231,6 @@ Review-only principles: 1 ok, 2 n/a, 3 ok (one `rubocop:disable Rails/Applicatio
 - 2026-12-27 developer: built on PR 480's head, branch pushed (5fca1adc), no PR yet. `bin/verify --fast` red on two specs with an order dependence that is also on 7d32420a (`spec/redis/readiness_spec.rb` leaves a dead cache in Rack::Attack); everything else green, `CI gate` not run
 - 2026-12-27 reviewer: approve (round 1, 5fca1adc), code only: no findings; still needs a green `CI gate` on the PR head and the diff-identity check after S2F-175 merges
 - 2026-12-27 developer: round 2, the review's optional points (145f5a73): Sentry request headers filtered, docs name what is not. `bin/verify --fast` green (seed 25646), no PR yet, `CI gate` not run
+- 2026-12-27 reviewer: approve (round 2, 76fb1d37, PR 481): delta only, no findings; diff identity same after the merge of main db2311fa; `CI gate` still running, must be green on this head
+- 2026-12-27 qa: pass (76fb1d37, PR 481): all four criteria; production boot leaked the token on 572 JSON lines with main's code and on none here, answers unchanged; `CI gate` green; no tests added
+- 2026-12-27 risk-scorer: auto_merge (76fb1d37, PR 481): medium tier, 27 points, changed lines 27/27, no gaps, no hard stops, `CI gate` green

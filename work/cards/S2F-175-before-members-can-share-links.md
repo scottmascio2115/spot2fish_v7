@@ -1,7 +1,7 @@
 ---
 id: S2F-175
 title: "Before members can share: links stay out of Sentry and the button says what a link shows"
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-021             # carries I-133 and I-175
 branch: card/S2F-175-before-members-can-share-links
 depends_on: []

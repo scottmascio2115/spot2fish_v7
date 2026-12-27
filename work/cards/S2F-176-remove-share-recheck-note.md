@@ -1,7 +1,7 @@
 ---
 id: S2F-176
 title: Remove the killed share re-check note
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-173
 branch: card/S2F-176-remove-share-recheck-note
 depends_on: []
