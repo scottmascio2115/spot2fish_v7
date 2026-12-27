@@ -166,4 +166,10 @@ RSpec.describe BlogPost do
       described_class.instance_variable_set(:@all, nil)
     end
   end
+
+  it 'reads the size of a post image, and has none for a file it does not hold' do
+    expect(described_class.image_size('/blog/about/scott-mascio.jpg')).to eq([168, 168])
+    expect(described_class.image_size('/blog/about/no-such-photo.jpg')).to be_nil
+    expect(described_class.image_size('/blog/../secret.jpg')).to be_nil
+  end
 end

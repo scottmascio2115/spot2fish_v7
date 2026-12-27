@@ -32,14 +32,18 @@ export const BUDGETS = {
   // for S2F-175, which adds 86 B (the Share button says what a link shows);
   // moving that sentence to the page's HTML saved about 55 B, still over the old
   // limit, and would repeat it on every shared card.
-  "application.js": 166_800,
+  // +300 for the /blog list (keyboard focus, Back and the screen reader's result
+  // survive a filter), which adds about 200 B after its listeners moved to the
+  // page's HTML.
+  "application.js": 167_100,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,
   "application.css": 21_000,
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
-  // /blog only, likewise. +300 for tags, title search and learning paths.
-  "blog.css": 1_000,
+  // /blog only, likewise. +300 for tags, title search and learning paths,
+  // +300 for the author, path icons and the phone layout of posts.
+  "blog.css": 1_300,
   "catch_share.css": 600,   // /c/<token> only, likewise
 }
 

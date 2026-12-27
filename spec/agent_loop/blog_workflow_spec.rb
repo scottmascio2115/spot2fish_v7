@@ -32,7 +32,7 @@ RSpec.describe 'The blog workflow' do
       expect(steps[0]).to include('`blog-ideator`', '`app`', '`industry`')
       expect(steps[1]).to include('`blog-judge`')
       expect(steps[2]).to include('`announcer`', 'What the reader learns', 'spec/blog/examples_spec.rb')
-      expect(steps[3]).to include('`blog-critic`', 'only the path', 'two rounds')
+      expect(steps[3]).to include('`blog-critic`', 'only the path', 'two rounds', '`blog-ux-reviewer`')
       expect(steps[4]).to include('`announcer`', '`blog-critic`', 'both drafts')
     end
   end
@@ -84,6 +84,23 @@ RSpec.describe 'The blog workflow' do
   it 'never describes something that does not exist' do
     expect(skill).to include("Never write about something we don't have")
     expect(skill).to include('reviewed by the `reviewer` and tested by `qa`', 'Scott merges it')
+  end
+
+  # Scott, 2026-12-27: "when a blog post is done, run a check to see if it
+  # belongs in a learning path".
+  it 'checks every finished post for a learning path, and tells Scott the answer' do
+    review = skill[/^## 4\. .*?(?=^## 5\. )/m]
+    expect(review).to include('Learning path check', 'on every post once its text is settled', 'one path at most',
+                              'Next step of a path', 'Start of a new path', 'No path')
+    expect(review.index('Learning path check')).to be < review.index('`blog-ux-reviewer`')
+    expect(skill[/^## 6\. .*?(?=^## 7\. )/m]).to include('which learning path it joins and why (or why none)')
+  end
+
+  # Scott, 2026-12-27: run the UX reviewer on each blog post.
+  it 'has the page checked on a phone and a desktop, on the running app' do
+    reviewer = read.call('.claude/agents/blog-ux-reviewer.md')
+    expect(reviewer).to include('390x844', '1280x800', 'VERDICT: pass | send back', 'Never review on production')
+    expect(announcer).to include('one path at most')
   end
 
   it 'has the critic read the LinkedIn post too' do

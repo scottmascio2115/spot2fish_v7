@@ -121,6 +121,15 @@ RSpec.describe 'Engineering blog' do
       expect(labels).to eq(['All', *BlogPost::TAGS.filter_map { |tag, name| "#{name} #{counts[tag]}" if counts[tag] }])
     end
 
+    it 'searches the summary, the tag names and the text too' do
+      record = BlogPost.published.last
+      word = (record.body.downcase.scan(/[a-z]{6,}/) - record.title.downcase.split).first
+      [record.summary, BlogPost::TAGS.fetch(record.tags.first), word].each do |query|
+        get blog_path(q: query.first(100))
+        expect(listed).to include(record.slug)
+      end
+    end
+
     it 'searches titles' do
       get blog_path(q: post_record.title.upcase)
       expect(listed).to eq([post_record.slug])
@@ -143,6 +152,37 @@ RSpec.describe 'Engineering blog' do
     end
   end
 
+  it 'links the newest post at the top, whatever the list below is filtered by' do
+    get blog_path(sort: 'oldest', q: 'nothing matches this')
+    expect(response.parsed_body.at_css('.blog-latest a')['href']).to eq(blog_post_path(post_record.slug))
+  end
+
+  it 'says who writes it, with a photo no larger than stays sharp' do
+    get blog_path
+    about = response.parsed_body.at_css('.blog-about')
+    expect(about.text).to include('Scott Mascio is')
+    photo = about.at_css('img')
+    pixels = BlogPost.image_size(photo['src'])
+    expect(pixels.min).to be >= photo['width'].to_i * 2
+  end
+
+  it 'links each image of a post to its full size and reserves its space' do
+    BlogPost.published.each do |record|
+      get blog_post_path(record.slug)
+      images = response.parsed_body.css('.blog-post__body img')
+      expect(images.map { |image| image.parent['href'] }).to eq(images.pluck('src'))
+      expect(images.map { |image| [image['width'], image['height']].map(&:to_i) })
+        .to eq(images.map { |image| BlogPost.image_size(image['src']) })
+      expect(images.pluck('width')).to all(match(/\A[1-9]\d+\z/))
+    end
+  end
+
+  it 'leaves an image it does not host unlinked and escapes its text' do
+    html = ApplicationController.helpers.extend(BlogHelper).blog_markdown('![a "b" <i>](https://example.com/x.jpg)')
+    expect(html).to include('<img src="https://example.com/x.jpg"')
+    expect(html).not_to include('blog-image', '<i>')
+  end
+
   describe 'learning paths' do
     let(:path) { BlogPath.published.first }
 
@@ -150,6 +190,9 @@ RSpec.describe 'Engineering blog' do
       get blog_path
       links = response.parsed_body.css('.blog-path-card a').pluck('href')
       expect(links).to eq(BlogPath.published.map { |item| blog_learning_path_path(item.slug) })
+      cards = response.parsed_body.css('.blog-path-card')
+      expect(cards.map { |card| card.at_css('.blog-path-icon').text }).to eq(BlogPath.published.map(&:icon))
+      expect(cards.map { |card| card.at_css('p').text }).to eq(BlogPath.published.map(&:description))
     end
 
     it 'shows the posts of a path in reading order, and is in the sitemap' do
@@ -167,7 +210,8 @@ RSpec.describe 'Engineering blog' do
       draft = BlogPost.new(path: 'x.md', body: '', meta: { 'slug' => 'secret-draft', 'title' => 'Secret draft',
                                                            'date' => '2026-12-01', 'published' => false })
       allow(BlogPost).to receive(:all).and_return([*BlogPost.all, draft])
-      item = BlogPath.new('slug' => 'p', 'title' => 'P', 'summary' => 's',
+      item = BlogPath.new('slug' => 'p', 'title' => 'P', 'summary' => 's', 'icon' => 'bolt',
+                          'description' => 'd',
                           'posts' => [*BlogPost.published.first(2).map(&:slug), 'secret-draft'])
       allow(BlogPath).to receive(:all).and_return([item])
 
@@ -181,6 +225,16 @@ RSpec.describe 'Engineering blog' do
       footer = response.parsed_body.at_css('.blog-next')
       expect(footer.css('a').pluck('href')).to include(blog_learning_path_path(path.slug),
                                                        blog_post_path(path.posts.second.slug))
+    end
+
+    it 'offers another path after the last step, and to a post in no path' do
+      get blog_post_path(path.posts.last.slug)
+      other = BlogPath.published.second
+      expect(response.parsed_body.css('.blog-next a').pluck('href')).to include(blog_learning_path_path(other.slug))
+
+      allow(BlogPath).to receive(:published).and_return([other])
+      get blog_post_path(path.posts.first.slug)
+      expect(response.parsed_body.css('.blog-next a').pluck('href')).to eq([blog_learning_path_path(other.slug)])
     end
 
     it 'answers 404 for an unknown path' do

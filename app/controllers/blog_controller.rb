@@ -22,6 +22,7 @@ class BlogController < BasePublicController
     load_filter
     published = BlogPost.published
     @view_totals = BlogPageView.totals
+    @latest = published.min_by(&:newest_first)
     @tag_counts = published.flat_map(&:tags).tally
     @paths = BlogPath.published(published)
     @posts = BlogPost.sorted(BlogPost.filtered(published, tag: @tag, query: @query), @sort, @view_totals)
@@ -29,7 +30,9 @@ class BlogController < BasePublicController
 
   def show
     @post = BlogPost.find_published!(params[:slug])
-    @paths = BlogPath.published.select { |path| path.include?(@post) }
+    mine, others = BlogPath.published.partition { |path| path.include?(@post) }
+    @path = mine.first
+    @next_path = others.first
     @view_total = BlogPageView.where(page: @post.slug).count
     cache_public 1.hour
   end

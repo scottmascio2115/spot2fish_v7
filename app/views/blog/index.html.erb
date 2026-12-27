@@ -20,7 +20,13 @@
     Short notes from building Spot2Fish: one problem at a time, how it was solved, and what it taught me about
     the product and the code. The workflow behind it is on <%= link_to 'the agentic flow page', agentic_flow_path %>.
   </p>
+  <% if @latest %>
+    <p class="blog-latest">Latest: <%= link_to @latest.title, blog_post_path(@latest.slug) %></p>
+    <p class="blog-latest"><%= link_to 'See all posts', '#posts' %></p>
+  <% end %>
 </section>
+
+<%= render 'blog/about' %>
 
 <% if @tag_counts.empty? %>
   <p class="blog-empty">The first post is on its way.</p>
@@ -28,13 +34,13 @@
   <% if @paths.any? %>
     <section class="blog-paths" id="paths" aria-labelledby="paths-heading">
       <h2 id="paths-heading">Learning paths</h2>
-      <p class="blog-meta">Posts on one topic, in the order to read them.</p>
+      <p class="blog-meta">Each path covers one topic step by step. Start at step 1, and each post builds on the one before.</p>
       <ul class="blog-paths__list">
         <% @paths.each do |path| %>
           <li class="blog-path-card">
-            <h3><%= link_to path.title, blog_learning_path_path(path.slug) %></h3>
-            <p><%= path.summary %></p>
-            <p class="blog-meta"><%= pluralize(path.posts.size, 'post') %> · <%= path.minutes %> min read</p>
+            <h3><%= m3_icon(path.icon, css: 'blog-path-icon') %> <%= link_to path.title, blog_learning_path_path(path.slug) %></h3>
+            <p><%= path.description %></p>
+            <p class="blog-meta"><%= pluralize(path.posts.size, 'step') %> · <%= path.minutes %> min read</p>
           </li>
         <% end %>
       </ul>
@@ -42,11 +48,14 @@
   <% end %>
 
   <%# Tags, search and sort swap only this frame, so the reader keeps their place.
-      Links to a post leave it (target _top). %>
+      Links to a post leave it (target _top). blog_list_controller.js keeps the
+      scroll position and the keyboard focus, and reads the result out. %>
+  <div data-controller="blog-list" data-action="turbo:before-frame-render->blog-list#remember turbo:frame-load->blog-list#restore">
+  <p class="visually-hidden" role="status" data-blog-list-target="status"></p>
   <%= turbo_frame_tag 'blog_posts', target: '_top', class: 'blog-find' do %>
-    <h2 id="posts">All posts</h2>
+    <h2 id="posts" tabindex="-1" data-blog-list-result="<%= blog_list_announcement(@posts.size) %>">All posts</h2>
     <%= form_with url: blog_path, method: :get, class: 'm3-public-search', data: BlogHelper::BLOG_LIST_FRAME do %>
-      <input type="search" name="q" value="<%= @query %>" maxlength="100" autocomplete="off" placeholder="Search posts by title" aria-label="Search posts by title">
+      <input type="search" name="q" value="<%= @query %>" maxlength="100" autocomplete="off" placeholder="Search posts" aria-label="Search posts">
       <%= hidden_field_tag :tag, @tag, id: nil if @tag %>
       <%= hidden_field_tag :sort, @sort, id: nil unless @sort == BlogPost::DEFAULT_SORT %>
       <button type="submit" class="m3-btn m3-btn--filled">Search</button>
@@ -64,7 +73,7 @@
       </div>
     </nav>
     <% if @tag || @query %>
-      <p class="blog-results" role="status">
+      <p class="blog-results">
         <%= blog_results_label(@posts.size) %>.
         <%= link_to 'Show all posts', blog_filter_path(tag: nil, q: nil), data: BlogHelper::BLOG_LIST_FRAME %>
       </p>
@@ -87,4 +96,5 @@
       </ol>
     <% end %>
   <% end %>
+  </div>
 <% end %>

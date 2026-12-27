@@ -7,6 +7,9 @@ import { application } from "./application"
 import AuthToggleController from "./auth_toggle_controller"
 application.register("auth-toggle", AuthToggleController)
 
+import BlogListController from "./blog_list_controller"
+application.register("blog-list", BlogListController)
+
 import BlogViewController from "./blog_view_controller"
 application.register("blog-view", BlogViewController)
 
