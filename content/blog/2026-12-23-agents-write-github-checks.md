@@ -5,6 +5,7 @@ date: 2026-12-23
 summary: The question I get most about my AI agents is how I run so many without spending all my tokens and compute on test runs. Claude Code writes the code, GitHub Actions checks it for free, and Claude only looks at the results when something fails.
 cover: /blog/agents-write-github-checks/01-who-does-what.jpg
 cover_alt: Diagram of one feature moving between Claude Code, GitHub Actions and production
+tags: [ai-agents, testing, github-actions]
 position: 5
 published: true
 ---

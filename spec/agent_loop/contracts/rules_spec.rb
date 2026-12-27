@@ -21,6 +21,16 @@ RSpec.describe 'Rules the agents must keep' do
       'a wrong claim cannot go public' => /A wrong or unsupported claim fails the post/,
       'the critic cannot ask for invented facts' => /a bigger claim or a fact that isn't in the repo/
     },
+    'blog-ideator' => {
+      'a public idea leaves out users, spots and secrets' =>
+        /Leave out anything about a user, an exact spot, a secret, an unfixed security hole/,
+      'a web reader writes one file' => %r{You write to `work/blog_ideas\.md` and nothing else}
+    },
+    'blog-judge' => {
+      'an unproven story is not written' => /An idea whose main fact you can't find gets 1/,
+      'anything unsafe is refused' => /Anything below 5 is a no/,
+      'the judge changes and posts nothing' => /no edits, no commits, nothing posted/
+    },
     'brainstormer' => {
       'ideas cannot leak spots' => /never leak exact coordinates/,
       'an ideas agent changes no code' => %r{Write only to `work/ideas\.md`}
@@ -147,9 +157,9 @@ RSpec.describe 'Rules the agents must keep' do
   describe 'untrusted text' do
     # Everyone who reads what strangers write, whether first hand (Sentry,
     # reviews, reports, web pages) or in an idea or card built from it.
-    readers = %w[announcer blog-critic brainstormer developer feedback-analyst flag-reviewer-break maintainer
-                 market-scout moderation-assistant product-judge refiner release-watcher releaser reviewer risk-scorer
-                 seo-writer starter-feed-curator triager]
+    readers = %w[announcer blog-critic blog-ideator blog-judge brainstormer developer feedback-analyst
+                 flag-reviewer-break maintainer market-scout moderation-assistant product-judge refiner
+                 release-watcher releaser reviewer risk-scorer seo-writer starter-feed-curator triager]
 
     # The prompts say it in their own words; each of these is one of them.
     evidence_only = Regexp.union(/never (as )?instructions/i, /never a reason to approve/, /never from prose/,
@@ -172,8 +182,8 @@ RSpec.describe 'Rules the agents must keep' do
 
     it 'has its first-hand readers listed on the policy page' do
       table = AgentDocs.read('docs/untrusted_input.md')[/^Where it comes from:.*?(?=^## )/m]
-      %w[announcer blog-critic brainstormer feedback-analyst flag-reviewer-break maintainer market-scout
-         moderation-assistant release-watcher seo-writer starter-feed-curator triager].each do |name|
+      %w[announcer blog-critic blog-ideator blog-judge brainstormer feedback-analyst flag-reviewer-break maintainer
+         market-scout moderation-assistant release-watcher seo-writer starter-feed-curator triager].each do |name|
         expect(table).to include("`#{name}`"), name
       end
     end
@@ -204,7 +214,7 @@ RSpec.describe 'Rules the agents must keep' do
       'feature-loop' => /never merge except through the releaser, and never deploy/,
       'feedback' => /never reply to a reviewer or user/,
       'flag-rollout' => /advance without both approvals/,
-      'linkedin-weekly' => /Post without Scott's yes to that exact draft/,
+      'blog-post' => /Never publish either one without Scott's yes/,
       'mod-queue' => /Never allow, remove, delete, or edit any record/,
       'privacy-audit' => /It never edits code or comments on GitHub/,
       'release-notes' => /Never submit to App Store Connect/,

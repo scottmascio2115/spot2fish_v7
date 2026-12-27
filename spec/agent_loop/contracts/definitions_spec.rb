@@ -37,12 +37,12 @@ RSpec.describe 'Agent and skill definitions' do
 
     it 'keeps the read-only reviewers without a tool that writes files' do
       no_write = agents.reject { |a| a.tools.intersect?(%w[Edit Write]) }
-      expect(named(no_write)).to eq(%w[blog-critic flag-reviewer-break privacy-auditor])
+      expect(named(no_write)).to eq(%w[blog-critic blog-judge flag-reviewer-break privacy-auditor])
     end
 
     it 'keeps agents that only write reports or drafts without the tool that edits code' do
       reports_only = agents.select { |a| a.tools.include?('Write') && !a.tools.include?('Edit') }
-      expect(named(reports_only)).to eq(%w[announcer feedback-analyst flag-reviewer-anglers market-scout
+      expect(named(reports_only)).to eq(%w[announcer blog-ideator feedback-analyst flag-reviewer-anglers market-scout
                                            moderation-assistant release-notes-writer skipper-evaluator triager])
     end
 
@@ -51,8 +51,8 @@ RSpec.describe 'Agent and skill definitions' do
     # feedback-analyst is, for the App Store reviews feed only.
     it 'gives web access only to the agents whose job is reading the web' do
       web = agents.select { |a| a.tools.intersect?(%w[WebSearch WebFetch]) }
-      expect(named(web)).to eq(%w[brainstormer feedback-analyst maintainer market-scout seo-writer
-                                  starter-feed-curator])
+      expect(named(web)).to eq(%w[blog-ideator brainstormer feedback-analyst maintainer market-scout
+                                  seo-writer starter-feed-curator])
       expect(AgentDocs.agent('feedback-analyst').prose).to include('fetch a URL (other than the reviews feed above)')
     end
   end
@@ -93,16 +93,18 @@ RSpec.describe 'Agent and skill definitions' do
     # conversation sounds like it.
     it 'lets only Scott start the skills that spend, publish, or run the loop' do
       by_hand = skills.select { |s| s.meta['disable-model-invocation'] == 'true' }
-      expect(named(by_hand)).to eq(%w[announce curate-feed eval-skipper feature-loop feedback linkedin-weekly
+      expect(named(by_hand)).to eq(%w[announce curate-feed eval-skipper feature-loop feedback
                                       mod-queue release-notes seo-refresh triage])
     end
 
     # Scott asked for this one in plain words on 2026-12-26 (work/decisions.md),
-    # so Claude may start it from a topic of Scott's. Publishing stays Scott's.
-    it 'starts a blog post only from a topic of Scott and publishes nothing without a yes' do
+    # so Claude may start it from a topic of Scott's, or on the two days Scott
+    # set. Publishing stays Scott's.
+    it 'starts a blog post only from Scott or on the set days, and publishes nothing without a yes' do
       skill = skills.find { |s| s.name == 'blog-post' }
       expect(skill.description).to include('Use only when Scott himself gives a topic',
-                                           'Never part of the feature loop or a scheduled run')
+                                           'for the scheduled Monday and Thursday run',
+                                           'Never part of the feature loop')
       expect(skill.prose).to include("Never publish either one without Scott's yes", 'needs his own "post it"')
     end
 

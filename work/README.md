@@ -13,6 +13,7 @@ Drafts and reports written by the standalone agents in `.claude/agents/`. Nothin
 | `starter_feed/` | starter-feed-curator (`/curate-feed`) | yes |
 | `market/` | market-scout (`/feature-loop scout`, weekly before a brainstorm): `sources.yml` is Scott's list of apps and sites, `<date>.md` the reports | yes |
 | `ideas.md` | triager and feedback-analyst append health/feature ideas for `/feature-loop` | yes |
+| `blog_ideas.md` | blog-ideator adds, blog-judge picks (`/blog-post`) | yes |
 | `strategy.md` | Scott; the product judge scores ideas against it | yes |
 | `decisions.md` | feature loop: every call made without Scott (judge, releaser) | yes |
 | `metrics/` | optional analytics exports from Scott for the product judge | yes, aggregates only |

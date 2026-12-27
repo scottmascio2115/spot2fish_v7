@@ -17,7 +17,7 @@ module AgentLoop
   # Scott said "post it" in the conversation. It is NOT part of the feature
   # loop (Scott, 2026-12-19: nothing autonomous may post from his account); it
   # lives here for the shared tripwire code. Callers: the /announce skill and
-  # the weekly LinkedIn draft session (work/announcements/README.md).
+  # the blog-post skill (work/announcements/README.md).
   #
   #   bin/linkedin-post status            pacing and token expiry
   #   bin/linkedin-post check <draft>     the mechanical checks a draft must pass
@@ -324,8 +324,13 @@ module AgentLoop
     end
 
     def recent(log, now, days)
-      log.count { |p| (now - Time.parse(p['posted_at'].to_s)) < days * 86_400 }
+      # Whole days in Eastern Time (winter offset is close enough for pacing), so
+      # last Tuesday's 8 AM post doesn't block this Tuesday's.
+      today = eastern_date(now)
+      log.count { |p| (today - eastern_date(Time.parse(p['posted_at'].to_s))) < days }
     end
+
+    def eastern_date(time) = time.getlocal('-05:00').to_date
 
     def token_warning(days_left)
       return 'set token_expires in work/announcements/settings.yml' if days_left.nil?

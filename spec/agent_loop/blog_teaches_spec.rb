@@ -11,7 +11,7 @@ RSpec.describe 'Blog posts teach: the instructions' do
   def section(text, heading) = text[/^#+ #{Regexp.escape(heading)}.*?\n(.*?)(?=^## |\z)/m, 1].to_s
 
   let(:announcer) { File.read(File.join(root, '.claude/agents/announcer.md')) }
-  let(:weekly) { File.read(File.join(root, '.claude/skills/linkedin-weekly/SKILL.md')) }
+  let(:skill) { File.read(File.join(root, '.claude/skills/blog-post/SKILL.md')) }
   let(:voice) { File.read(File.join(root, 'work/announcements/voice.md')) }
 
   it 'has the announcer decide what the reader learns before it writes' do
@@ -26,8 +26,8 @@ RSpec.describe 'Blog posts teach: the instructions' do
     expect(rule).to include('without our code', 'numbered steps', 'spec/blog/examples_spec.rb')
   end
 
-  it 'has the weekly run check for it before Scott sees the post' do
-    expect(section(weekly, 'Monday 8 AM ET: draft')).to include('What the reader learns', 'spec/blog/examples_spec.rb')
+  it 'has the workflow check for it before Scott sees the post' do
+    expect(section(skill, '3. Write the blog post')).to include('What the reader learns', 'spec/blog/examples_spec.rb')
   end
 
   it 'has the blind reader say what they learned' do
