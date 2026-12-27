@@ -5,13 +5,11 @@
 class CatchSharesController < BasePublicController
   include SignupRef
 
-  # A closed link, a file ImageMagick cannot read, or a photo that changed under
-  # the request: its file is gone, ScrubPhotoLocationJob has rewritten the file
-  # but not yet its checksum, or its record was deleted while the rendition was
-  # being made.
+  # A closed link, or a photo that changed under the request: its file is gone,
+  # ScrubPhotoLocationJob has rewritten the file but not yet its checksum, or its
+  # record was deleted while the rendition was being made.
   NO_PHOTO_ERRORS = [ActiveRecord::RecordNotFound, ActiveStorage::FileNotFoundError,
-                     ActiveStorage::IntegrityError, ActiveRecord::InvalidForeignKey,
-                     MiniMagick::Error].freeze
+                     ActiveStorage::IntegrityError, ActiveRecord::InvalidForeignKey].freeze
   private_constant :NO_PHOTO_ERRORS
 
   # A token that is not valid UTF-8 is one more bad link (404), not a 400.
@@ -32,6 +30,11 @@ class CatchSharesController < BasePublicController
     return head(:not_found) if jpeg.nil?
 
     send_data jpeg, type: 'image/jpeg', disposition: 'inline', filename: 'catch.jpg'
+  rescue MiniMagick::Error => e
+    # Screening decoded this file, so more likely a timeout or a full disk. The
+    # class only: the message holds the command line.
+    Rails.logger.warn("[catch_share] photo not readable: #{e.class}")
+    head :not_found
   rescue *NO_PHOTO_ERRORS
     head :not_found
   end
