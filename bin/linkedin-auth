@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Scott runs this on his own computer, once every 60 days, to get the LinkedIn
-# access token his weekly post goes out with (linkedin-weekly skill).
+# access token his posts go out with (blog-post skill).
 # It opens LinkedIn's consent page, catches the redirect on localhost and
 # prints the token, the member URN and the expiry date. Nothing is saved:
 # put the token in the cloud environment as LINKEDIN_ACCESS_TOKEN (never into

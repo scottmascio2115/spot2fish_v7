@@ -2,7 +2,7 @@
 
 # Reads the AI agent definitions in .claude/agents/*.md (YAML front matter:
 # name, description, tools, model) for the public /agentic-flow page, so the
-# page lists exactly the agents the repo ships: add, rename or retire an agent
+# page lists the agents the repo ships, except UNLISTED: add, rename or retire an agent
 # file and the page follows on the next deploy.
 #
 # Only the front matter is read. The prompt bodies stay in the repo; the page
@@ -48,6 +48,10 @@ class AgentCatalog
     'release-watcher' => 'Post-deploy'
   }.freeze
 
+  # Left off the page: the agents behind Scott's blog and LinkedIn posts. The
+  # posts don't say who or what works on them, so the page doesn't either.
+  UNLISTED = %w[announcer blog-critic blog-ideator blog-judge].freeze
+
   GUARDRAIL = /\b(never|read-only|suggests only)\b/i
 
   def self.all(dir = DIR)
@@ -73,7 +77,7 @@ class AgentCatalog
   def build(path)
     meta = front_matter(path.read)
     name = meta['name'].to_s
-    return if name.empty? || meta['description'].blank?
+    return if name.empty? || meta['description'].blank? || UNLISTED.include?(name)
 
     Agent.new(name:, **description_parts(meta['description'].to_s), **runtime(meta),
               stage: LOOP_STAGES[name], loop_order: LOOP_STAGES.keys.index(name))

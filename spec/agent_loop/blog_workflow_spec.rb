@@ -1,0 +1,104 @@
+# frozen_string_literal: true
+
+require 'yaml'
+
+# Scott's blog workflow (2026-12-26): get an idea or take his, confirm it's
+# worth a post, write it, have the adversarial agent review it, give him the
+# blog post and the LinkedIn post. Mondays and Thursdays, for Tuesday and
+# Friday. Nothing is published without his review.
+RSpec.describe 'The blog workflow' do
+  root = File.expand_path('../..', __dir__)
+  read = ->(path) { File.read(File.join(root, path)) }
+  meta = ->(path) { YAML.safe_load(read.call(path)[/\A---\n(.*?)\n---/m, 1]) }
+
+  let(:skill) { read.call('.claude/skills/blog-post/SKILL.md') }
+  let(:announcer) { read.call('.claude/agents/announcer.md') }
+  let(:critic) { read.call('.claude/agents/blog-critic.md') }
+  let(:ideator) { read.call('.claude/agents/blog-ideator.md') }
+  let(:judge) { read.call('.claude/agents/blog-judge.md') }
+
+  describe 'the order of the steps' do
+    it 'is idea, worth it, write, review, LinkedIn, Scott, publish' do
+      headings = skill.scan(/^## \d\. (.+)$/).flatten
+
+      expect(headings).to eq(['Get an idea', 'Confirm it is worth a post', 'Write the blog post',
+                              'Adversarial review', 'Write the LinkedIn post', 'Give Scott both drafts',
+                              'Publish, only on his yes'])
+    end
+
+    it 'spawns the right agent in each step' do
+      steps = skill.split(/^## (?=\d\. )/).drop(1)
+
+      expect(steps[0]).to include('`blog-ideator`', '`app`', '`industry`')
+      expect(steps[1]).to include('`blog-judge`')
+      expect(steps[2]).to include('`announcer`', 'What the reader learns', 'spec/blog/examples_spec.rb')
+      expect(steps[3]).to include('`blog-critic`', 'only the path', 'two rounds')
+      expect(steps[4]).to include('`announcer`', '`blog-critic`', 'both drafts')
+    end
+  end
+
+  describe 'ideas' do
+    it 'come from the app and how it is built, or from software engineering and agentic workflows' do
+      expect(ideator).to include('`app`', '`industry`', 'software engineering', 'agentic AI workflows')
+      expect(ideator).to include('work/blog_ideas.md', 'docs/untrusted_input.md')
+    end
+
+    it 'can come from Scott in plain words, and his go first' do
+      description = meta.call('.claude/skills/blog-post/SKILL.md')
+
+      expect(description['description']).to include('Use only when Scott himself gives a topic', 'scheduled')
+      expect(description).not_to have_key('disable-model-invocation')
+      expect(read.call('work/decisions.md')).to include('"I just give you a topic and you write the blog post')
+      expect(skill).to include("Scott's topic comes first")
+    end
+
+    it 'wait behind posts that are finished and not published yet' do
+      expect(skill).to include('`published: false`', 'lowest `position`')
+    end
+  end
+
+  describe 'the judge' do
+    it 'can say no, and only reads' do
+      expect(meta.call('.claude/agents/blog-judge.md')['tools'].split(', ')).to contain_exactly('Read', 'Grep', 'Glob',
+                                                                                                'Bash')
+      expect(judge).to include('VERDICT: write it | not worth it', 'After reading this, you can', 'You change nothing')
+      expect(skill).to include('nothing gets written')
+    end
+
+    it 'never overrules a topic Scott gave' do
+      expect(judge).to include('A topic from Scott is always written')
+    end
+  end
+
+  describe 'nothing is published without Scott' do
+    it 'needs a separate yes from him for the blog post and for LinkedIn' do
+      expect(skill).to include('Never publish either one', 'Merging the blog PR is his', 'his own "post it"',
+                               'answers 200', 'Silence is not a yes')
+    end
+
+    it 'keeps every agent that writes or reads a post from publishing it' do
+      expect([announcer, ideator].map { |text| text[/^description:.*$/] }).to all(include('Never posts'))
+    end
+  end
+
+  it 'never describes something that does not exist' do
+    expect(skill).to include("Never write about something we don't have")
+    expect(skill).to include('reviewed by the `reviewer` and tested by `qa`', 'Scott merges it')
+  end
+
+  it 'has the critic read the LinkedIn post too' do
+    expect(critic).to include('LINKEDIN:')
+  end
+
+  it 'runs on Mondays and Thursdays, for two LinkedIn posts a week' do
+    expect(skill).to include('Mondays and Thursdays', 'Tuesday', 'Friday')
+    expect(YAML.load_file(File.join(root, 'work/announcements/settings.yml'),
+                          permitted_classes: [Date])['posts_per_week']).to eq(2)
+  end
+
+  it 'is the only blog workflow' do
+    expect(Dir.exist?(File.join(root, '.claude/skills/linkedin-weekly'))).to be(false)
+    expect([announcer, critic, ideator, judge].map { |text| text[/^description:.*$/] }).to all(include('blog-post'))
+    expect(read.call('CLAUDE.md')).to include('`blog-post`', '`blog-ideator`', '`blog-judge`')
+  end
+end
