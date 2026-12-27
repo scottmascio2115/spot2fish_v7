@@ -1,6 +1,8 @@
 # Learning paths on /blog (BlogPath): a journey through one topic, step 1, then
 # 2, then 3, each step building on the one before (Scott, 2026-12-27). A post is
 # in one path at most, and a post that isn't a step of a journey is in none.
+# Removing or renaming a path that was live? Add its old slug to BlogPath::MOVED,
+# so links and search results keep working.
 # `description` is the paragraph readers see, `summary` the line search engines
 # show, and `icon` a name from app/assets/fonts/material-symbols-icons.txt.
 # Listing an unpublished post is fine: it stays hidden, and the page says more
