@@ -1580,6 +1580,9 @@ features:
       controllers (dismissible: a close button removes its element, then
       focuses an optional focus-target selector without scrolling, given
       tabindex=-1 if needed).
+      Every nav bar (home, public pages, app bar and drawer) links the
+      Engineering Blog by name, for visitors who don't fish. Below 1440px the
+      app bar shows labels without icons, so all its links fit.
     routes: []
     code:
       - app/helpers/application_helper.rb
@@ -1607,6 +1610,7 @@ features:
       - app/javascript/controllers/theme_controller.js
       - app/javascript/controllers/dismissible_controller.js
     specs:
+      - spec/requests/blog_nav_spec.rb
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
       - spec/builders/combobox_fields_spec.rb

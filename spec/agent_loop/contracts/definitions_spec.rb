@@ -109,6 +109,14 @@ RSpec.describe 'Agent and skill definitions' do
       expect(skill.prose).to include("Never publish either one without Scott's yes", 'needs his own "post it"')
     end
 
+    # Scott asked for this one on 2026-12-28 (work/decisions.md): once a week.
+    it 'runs the mutation agent weekly, one file at a time, and leaves the merge to Scott' do
+      skill = skills.find { |s| s.name == 'mutation-week' }
+      expect(skill).not_to be_nil
+      expect(skill.description).to include('scheduled weekly run', 'Never part of the feature loop')
+      expect(skill.prose).to include('Scott merges it, never you', 'one file a week')
+    end
+
     # Claude starts this one itself after a prompt edit: Scott chose that on
     # 2026-12-22, for the edited agent only.
     it 'keeps the agent-scenarios runs to what Scott approved' do

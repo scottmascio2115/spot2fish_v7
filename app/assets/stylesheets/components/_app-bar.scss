@@ -89,6 +89,18 @@
   }
 }
 
+// Nine links (ten for an admin) are wider than a laptop with their icons on, so
+// labels alone until xxl. The drawer keeps its icons: it only exists below md.
+@include bp.down(xxl) {
+  .m3-app-bar__nav .m3-app-bar__nav-link {
+    padding-inline: 0.625rem;
+
+    .material-symbols-outlined {
+      display: none;
+    }
+  }
+}
+
 // On the smallest screens the avatar alone identifies the account.
 @include bp.down(sm) {
   .m3-app-bar__account span {
