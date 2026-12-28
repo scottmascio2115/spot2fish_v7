@@ -10,9 +10,7 @@ tags: [tdd, testing, load-testing, heroku]
 published: false
 ---
 
-[Part 1](/blog/tdd-everything-code-agents-blog-post) was about writing the test first for things in my repo: the code, the settings and the agents. The posts go through tests, too. Nothing goes out until I've read it and approved it. I hold every post to the same template and tone, so they all are consistent.
-
-I wanted that for my server, too: write down what it should be, then check it. It's the first thing in this series that isn't a file in my repo, so I tried it on Heroku. Two things came out of it. If I add a second server, the two of them could run out of database connections. And with 5,000 anglers in the database, some pages took 3.4 seconds.
+[Part 1](/blog/tdd-everything-code-agents-blog-post) was about writing the test first for things in my repo: the code, the settings, the agents, even the post. The server was the first thing that isn't, so I tried the same steps on Heroku. Two things came out of it. If I add a second server, the two of them could run out of database connections. And with 5,000 anglers in the database, some pages took 3.4 seconds.
 
 ## Problem
 
@@ -36,7 +34,7 @@ The "95 of every 100" part is called the 95th percentile, or p95. An average hid
 
 It also doesn't run on Heroku. It runs on a test machine with 4 cores, and a Basic dyno shares its CPU with other people's apps. So it can tell me if a change made the app faster, and it'll catch a page that loads the whole database. It can't tell me what my dyno would do with 200 people.
 
-Mine is long because it signs people in and mixes different pages. The core of it is small, and you can run this against your own app on your laptop:
+My script is long because it signs people in and mixes different pages. The core of it is small, and you can run this against your own app on your laptop:
 
 ```ruby
 require 'net/http'
@@ -104,7 +102,7 @@ RSpec.describe 'Discover', type: :request do
 end
 ```
 
-My own version of this test said "at most 20" until I wrote this post. A page that failed to load would build none, and none is at most 20, so it would've passed. Now it's exactly 20, plus a check that the page loaded. It runs in a normal test suite, so I don't have to wait for a load test to find out somebody did it again.
+My own version of this test said "at most 20" until this post got checked. A page that failed to load would build none, and none is at most 20, so it would've passed. Now it's exactly 20, plus a check that the page loaded. It runs in a normal test suite, so I don't have to wait for a load test to find out somebody did it again.
 
 The anglers were harder, because my app ranks them in Ruby, so it has to load the people it ranks. Now it only ranks the 500 who signed in most recently, and everybody else comes after them. Somebody who hasn't been here in months won't show up near the top, and I'm fine with that.
 
@@ -118,7 +116,7 @@ Once it passed, I kept turning it up to see where it breaks. At 20 pages a secon
 
 ![How the app does as the pages per second go up](/blog/tdd-everything-heroku-load-testing/02-capacity.jpg)
 
-The load test runs every night now on GitHub's machines, and on any pull request that touches those pages. There the same code was fine at 30 pages a second and fell over at 40. So don't read much into the exact number where yours breaks, because it depends on the machine. Compare runs from the same one.
+The load test runs every night now on GitHub's machines, and on any pull request that touches those pages. The place where it breaks moves around there. With no change to the app, one run kept up with 30 pages a second and another only made it to 20. The busy evening passed every time, though. So I wouldn't read much into the exact number where yours breaks. Pick your goal and watch if it passes.
 
 ## Product lesson learned
 
