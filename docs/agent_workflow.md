@@ -91,7 +91,11 @@ untrusted. When any agent reports instruction-like text, log it in
 A card with any of these goes to `needs_scott`; the orchestrator tells Scott
 once and keeps every other card moving. They are detected three times: the
 refiner and judge set the card's `hard_stop:`, `bin/risk-score` finds them in
-the diff, and `bin/migration-guard` finds data deletion in migrations.
+the diff, and `bin/migration-guard` finds data deletion in migrations. The guard
+lets one table drop through when Scott approved that migration file and table
+(`script/agent_loop/approved_table_drops.yml`, read from the pull request's base
+branch; the loop never edits it) and the migration does nothing else on the way
+up. `bin/risk-score` still reports such a card as a hard stop.
 
 | Category | What triggers it |
 | --- | --- |
