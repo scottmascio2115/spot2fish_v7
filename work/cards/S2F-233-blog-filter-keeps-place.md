@@ -162,3 +162,18 @@ Ran: `bin/verify --fast` (passed), `bin/spec-for` on `restore_scroll.js` and `ap
 Not covered: Safari/WebKit (not installed here) and the iOS app (out of scope). `SPEC_CLOCK` runs do not apply: no dated records. No flag. No file from `config/mutation.yml` is touched.
 
 Verdict: pass
+
+## Visual
+2026-12-28, round 1, head `3d432b9a` against its own base `a7a8b079`, same scratch database and port.
+
+Pages, each on desktop (1280 px) and phone (Pixel 7, 412 px): `/` (guest), `/blog`, `/blog/roll-back-first-debug-second`, `/spots/510` (QA Public Pier), `/feed?seed=1` at the suite's fixed anchor (shows only the empty state on this seed data) and again at a current anchor (full of cards). Short list on purpose: the change is a scroll listener. The suite's other default pages were not captured.
+
+Differences: none. The five listed pages passed the comparison twice (10 of 10 each); the full feed was captured on both sides. All 12 base and branch screenshots are identical pixel for pixel, so there are no diff images, and the captures were removed with the worktree.
+
+Branch screenshots looked at: Material buttons, cards and chips are styled, with no horizontal overflow on the phone.
+
+Not caused by this card (same on the base): on the phone spot page at the top of the page, the floating "Mark Spot" button covers the left part of the "Add a comment" field.
+
+Not covered: maps, videos, dates and the onboarding tour card are masked by the suite, and map tiles are blocked in this session. Scroll position after Back is QA's, not checked here.
+
+Verdict: pass

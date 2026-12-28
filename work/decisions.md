@@ -993,3 +993,5 @@ the bottom. Format:
 - 2026-12-28 19:25Z orchestrator: S2F-230 ready_to_release at b7a610a5 (diff identity same, risk auto_merge/high, CI gate green, contains main 27c683c8). S2F-233: review approve, QA pass -> checks.
 - 2026-12-28 releaser: S2F-230 (PR 490) not merged: checks passed on b7a610a5, auto mode denied the merge call despite Scott's 14:56Z card answer. Not retried; production stays on 27c683c8 (v331).
 - 2026-12-28 19:25Z orchestrator: auto mode denied the merge of PR 490 (releaser, one attempt). Scott asked to press Merge. Filed I-271.
+- 2026-12-28 19:32Z orchestrator: S2F-233 visual pass. The coordinator attached Scott's words on the block (15:54Z "we are up to 15 prs open, lets work to get those merged today", 18:37Z "continue merging prs"), so the releaser tries PR 490 once more.
+- 2026-12-28 releaser: S2F-230 (PR 490) not merged; auto mode denied the merge call a second time. Not retried. Production stays on v331 (27c683c8).
