@@ -2,7 +2,7 @@
 
 require 'yaml'
 
-# One week of "Well Now I Know" (/blog/career-change): the pages Scott wrote in
+# One week behind "Trader to Developer" (/blog/career-change): the pages Scott wrote in
 # 2014 as an apprentice developer, after leaving trading. They sit on the
 # engineering blog in a section of their own, apart from its posts (Scott,
 # 2026-12-28: keep the pages the same, separate from the AI posts).

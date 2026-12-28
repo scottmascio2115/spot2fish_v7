@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-# Renders the 2014 pages in CareerChangeEntry.
+# Renders Scott's story (CareerChangeStory) and his 2014 pages (CareerChangeEntry).
 module CareerChangeHelper
-  CAREER_CHANGE_TITLE = 'Well Now I Know'
+  CAREER_CHANGE_TITLE = 'Trader to Developer'
+  ORIGINAL_SITE_URL = 'https://github.com/scottmascio2115/My_Apprenticeship_Patterns'
 
   def career_change_html(html)
     sanitize(html, tags: %w[p ol li a em mark br pre code], attributes: %w[href id])

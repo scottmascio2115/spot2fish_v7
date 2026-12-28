@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# "Well Now I Know" at /blog/career-change: Scott's own pages from 2014, a week
-# at a time (CareerChangeEntry). Read-only, cached and counted like the
+# "Trader to Developer" at /blog/career-change: Scott's story (CareerChangeStory),
+# and behind it his own pages from 2014, a week at a time (CareerChangeEntry). Read-only, cached and counted like the
 # engineering blog it belongs to (BlogController).
 class CareerChangeController < BasePublicController
   include CountsPageViews

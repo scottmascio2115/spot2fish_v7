@@ -303,7 +303,7 @@ nav.blog-tags .blog-tag {
   .blog-crumb { display: none; }
 }
 
-// Scott's pages from 2014 (/blog/career-change). A serif sets his words from
+// Scott's story and his pages from 2014 (/blog/career-change). A serif sets his words from
 // back then apart from the posts he writes now.
 $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
 
@@ -439,6 +439,123 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
     span { display: block; }
 
     span:last-child { font: italic 1.25rem/1.4 $career-serif; }
+  }
+}
+
+// The story page: chapters down a timeline, the years beside them.
+.career-story {
+  max-width: 58rem;
+
+  .blog-post__header h1 {
+    max-width: 22ch;
+    font-size: clamp(2rem, 5vw, 2.9rem);
+    line-height: 1.15;
+  }
+
+  .career-change__lead { max-width: 38rem; }
+
+  &__chapter {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 0.5rem 2rem;
+    padding: 2.25rem 0;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+
+    h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+    h3 { margin: 2rem 0 0.4rem; }
+    [id] { scroll-margin-top: 6rem; }
+
+    @include bp.down(sm) { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  &__when {
+    margin: 0;
+    color: var(--md-sys-color-primary);
+    font-size: 1.3rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  &__quote {
+    margin: 1.25rem 0;
+
+    blockquote {
+      margin: 0 0 0.4rem;
+      font: italic 1.7rem/1.4 $career-serif;
+    }
+  }
+
+  &__picture {
+    margin: 1.5rem 0;
+
+    img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+    }
+  }
+
+  &__versions {
+    margin: 1.25rem 0;
+
+    div {
+      display: grid;
+      grid-template-columns: 9rem minmax(0, 1fr);
+      gap: 0 1rem;
+      padding: 0.6rem 0;
+      border-top: 1px solid var(--md-sys-color-outline-variant);
+
+      @include bp.down(sm) { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    dt { font-weight: 500; }
+    dd { margin: 0; }
+  }
+
+  &__gap {
+    padding: 0.75rem 1rem;
+    border: 2px dashed var(--md-sys-color-outline);
+    border-radius: 12px;
+  }
+}
+
+// Two of his lines as a code diff. Tinted from the surface, so the text keeps
+// its contrast in light and dark.
+.career-diff {
+  overflow: hidden;
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+
+  p { margin: 0; }
+
+  &__name {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
+  }
+
+  del,
+  ins {
+    display: block;
+    padding: 0.6rem 1rem 0.6rem 2.25rem;
+    font: 0.95rem/1.6 ui-monospace, Menlo, Consolas, monospace;
+    text-decoration: none;
+
+    &::before { float: left; margin-left: -1.25rem; }
+  }
+
+  del {
+    background: color-mix(in srgb, #cf222e 14%, var(--md-sys-color-surface));
+
+    &::before { content: "-"; }
+  }
+
+  ins {
+    background: color-mix(in srgb, #1a7f37 16%, var(--md-sys-color-surface));
+
+    &::before { content: "+"; }
   }
 }
 

@@ -1426,8 +1426,8 @@ features:
       tag (?tag=) and search the whole text (?q=). Learning paths (/blog/paths/:slug)
       take a reader through one topic step by step, and a post points at the next
       step. The index says who Scott is (_about, his own words and photo), and
-      links "Well Now I Know" (/blog/career-change): the pages he wrote each week
-      in 2014 while changing careers from trader to developer.
+      links "Trader to Developer" (/blog/career-change): his story from trading to
+      building this app, with the pages he wrote each week in 2014 behind it.
     routes: [/blog, /blog/:slug, /blog/paths/:slug, /blog/views, /blog/:slug/views, /blog/career-change, /blog/career-change/:slug, /blog/career-change/views, /blog/career-change/:slug/views]
     code:
       - app/controllers/blog_controller.rb
@@ -1439,6 +1439,7 @@ features:
       - app/models/blog_page.rb
       - app/models/blog_path.rb
       - app/models/career_change_entry.rb
+      - app/models/career_change_story.rb
       - app/models/concerns/blog_post_checks.rb
       - app/models/blog_page_view.rb
       - app/javascript/controllers/blog_view_controller.js
@@ -1502,7 +1503,8 @@ features:
       Scott's words from 2014: never correct, shorten or modernise them, typos
       included; their spec holds a fingerprint of each. They are not BlogPosts, so
       the rules for posts don't apply and /blog's list, tags and search leave them out.
-      Their demo-site link is plain text because that site is gone.
+      Their demo-site link is plain text because that site is gone. The story page's
+      dashed boxes (career_change/_gap) are parts only Scott can write: a spec stays red while one is left.
 
   - id: starter_feed
     name: Starter feed (house personas and seeded content)

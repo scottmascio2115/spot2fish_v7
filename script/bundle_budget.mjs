@@ -43,8 +43,9 @@ export const BUDGETS = {
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
   // /blog only, likewise. +300 for tags, title search and learning paths,
   // +300 for the author, path icons and the phone layout of posts, +500 for the
-  // 2014 career change pages, a section that looks different from the posts.
-  "blog.css": 1_800,
+  // 2014 career change pages, a section that looks different from the posts,
+  // +400 for the story in front of them: a timeline of chapters and a diff.
+  "blog.css": 2_200,
   "catch_share.css": 600,   // /c/<token> only, likewise
 }
 

@@ -30,7 +30,7 @@
     </p>
     <p class="career-change__note">
       I wrote this as an apprentice developer, after close to seven years as a trader. I haven't changed a word.
-      <%= link_to 'About these pages', career_change_path %>
+      <%= link_to 'The story behind these pages', career_change_path %>
     </p>
     <% if @entry.patterns.any? %>
       <p class="blog-meta" id="patterns-label">Principles from the book Apprenticeship Patterns, and where I used them:</p>
@@ -61,6 +61,6 @@
     <% if (previous = @entry.previous) %>
       <p><%= link_to "← #{previous.label}: “#{previous.quote}”", career_change_entry_path(previous.slug) %></p>
     <% end %>
-    <p><%= link_to 'All weeks', career_change_path %></p>
+    <p><%= link_to 'All weeks', career_change_path(anchor: 'pages') %></p>
   </nav>
 </article>

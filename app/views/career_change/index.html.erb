@@ -1,5 +1,5 @@
-<% content_for :title, "#{CareerChangeHelper::CAREER_CHANGE_TITLE}: From Trader to Developer, Week by Week" %>
-<% content_for :meta_description, 'In 2014 I went from trader at the Chicago Board of Trade to apprentice software developer. These are the pages I wrote each week, word for word.' %>
+<% content_for :title, "#{CareerChangeHelper::CAREER_CHANGE_TITLE}: How I Changed Careers and Built Spot2Fish" %>
+<% content_for :meta_description, 'I left trading at the Chicago Board of Trade, learned to code, and kept rebuilding one fishing app. My story, in the words I wrote along the way.' %>
 <% content_for :canonical, career_change_url %>
 <%# Tracked "dynamic" for the reason given in blog/index. %>
 <% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
@@ -13,45 +13,137 @@
   <span class="blog-crumb">› <%= CareerChangeHelper::CAREER_CHANGE_TITLE %></span>
 </nav>
 
-<article class="blog-post career-change" data-controller="blog-view" data-blog-view-url-value="<%= career_change_views_path %>">
+<article class="blog-post career-change career-story" data-controller="blog-view" data-blog-view-url-value="<%= career_change_views_path %>">
   <header class="blog-post__header">
-    <p class="career-change__stamp">Written in 2014</p>
-    <h1><%= CareerChangeHelper::CAREER_CHANGE_TITLE %></h1>
-    <p class="career-change__lead">My raw notes from changing careers, trader to software developer, one week at a time.</p>
+    <h1>“I didn't know how to code and I didn't know where to fish so... I made this App.”</h1>
+    <p class="career-change__lead">
+      I wrote that in 2015. Before the app, I was a trader at the Chicago Board of Trade. This is how I became a
+      developer, in the words I wrote along the way.
+    </p>
     <% if (views = blog_view_count(@view_total)) %>
       <p class="blog-meta blog-views"><%= views %></p>
     <% end %>
   </header>
 
-  <p>
-    I was a trader at the Chicago Board of Trade for close to seven years. Then I couldn't do it anymore, and I didn't
-    have a plan B. A year after I opened a terminal for the first time, I was an apprentice developer in Columbus, Ohio,
-    driving home to Chicago every weekend. I wrote a page about each week while it was happening.
-  </p>
-  <p>
-    These are those pages. I haven't changed a word, so the typos are still there, and so is everything I didn't know yet.
-  </p>
-  <p>
-    The name comes from week 2. A student asked what a pull request was in front of a full room, and afterward someone
-    gave him a hard time for not knowing. He said, “Well now I know.”
-  </p>
-  <p>
-    If you only read one, read <%= link_to 'week 5', career_change_entry_path('week-5') %>. It's about the day I knew I had to leave trading.
-  </p>
+  <section class="career-story__chapter" aria-labelledby="trading-floor">
+    <p class="career-story__when">Before 2013</p>
+    <div>
+      <h2 id="trading-floor">The trading floor</h2>
+      <p>
+        I was a trader for close to seven years. Every day there was a list of what each trader had made, and I wanted
+        to be at the top of it.
+      </p>
+      <%= render 'career_change/quote', quote: 'In most cases I hoped everyone would fail so I could be at the top.', slug: 'week-4' %>
+    </div>
+  </section>
 
-  <h2 class="career-change__heading">The weeks</h2>
-  <ol class="career-weeks">
-    <% @entries.each do |entry| %>
-      <li class="career-weeks__item">
-        <p class="blog-meta"><strong><%= entry.label %></strong> · <%= career_change_dates(entry) %> · <%= entry.minutes %> min read</p>
-        <h3><%= link_to "“#{entry.quote}”", career_change_entry_path(entry.slug) %></h3>
-        <p class="blog-meta"><%= entry.patterns.any? ? entry.patterns.map(&:name).join(', ') : 'Tutorial: make a jQuery plugin' %></p>
-      </li>
-    <% end %>
-  </ol>
+  <section class="career-story__chapter" aria-labelledby="starting-over">
+    <p class="career-story__when">2013 to 2014</p>
+    <div>
+      <h2 id="starting-over">Starting over</h2>
+      <p>
+        I left without a plan B. I went to a coding bootcamp in Chicago, then became an apprentice developer in
+        Columbus, Ohio, and drove home every weekend. I wrote a page about each week.
+      </p>
+      <%= render 'career_change/quote', quote: 'I cannot trade anymore.', slug: 'week-5' %>
 
-  <h2 class="career-change__heading">How I introduced these pages in 2014</h2>
-  <blockquote class="career-change__welcome"><%= career_change_html(CareerChangeEntry.welcome) %></blockquote>
+      <h3>What changed, as a diff</h3>
+      <p>Every line is from those pages. Red is how I thought before, green is how I thought after.</p>
+      <% CareerChangeStory::CHANGES.each do |change| %>
+        <div class="career-diff">
+          <p class="career-diff__name">
+            <strong><%= change.name %></strong>
+            <%= link_to change.slug.tr('-', ' ').capitalize, career_change_entry_path(change.slug) %>
+          </p>
+          <p><del><%= change.before %></del></p>
+          <p><ins><%= change.after %></ins></p>
+        </div>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="career-story__chapter" aria-labelledby="fizzled-out">
+    <p class="career-story__when">Spring 2014</p>
+    <div>
+      <h2 id="fizzled-out">The app that fizzled out</h2>
+      <p>
+        My practice project was an app for running tournaments. I didn’t have a passion for it, so it fizzled out. I
+        last worked on the code on the morning of May 13, 2014.
+      </p>
+      <p>
+        That same afternoon I went back to an idea from bootcamp. The commit says “columbus fishing spots WIP”.
+      </p>
+    </div>
+  </section>
+
+  <section class="career-story__chapter" aria-labelledby="stuck">
+    <p class="career-story__when">2013 to 2023</p>
+    <div>
+      <h2 id="stuck">The app that stuck</h2>
+      <p>
+        I have a passion for fishing. The first version was called Mudfish, after a fish my friends and I would catch
+        in Florida. It searched Twitter for people who were fishing, and showed you where they were:
+      </p>
+      <%= render 'career_change/quote', quote: 'STEAL THEIR FISHING SPOT!!!', source: 'From the Mudfish home page, October 2013' %>
+      <p>
+        In May 2014 I landed on the name Spot2Fish, which was just more catchy. I kept rebuilding it to teach myself how
+        to write code. This is when each version started:
+      </p>
+      <dl class="career-story__versions">
+        <% CareerChangeStory::VERSIONS.each do |started, version| %>
+          <div>
+            <dt><%= started %></dt>
+            <dd><%= version %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <figure class="career-story__picture">
+        <%= image_tag '/blog/career-change/columbus-fishing-spot-database.jpg', width: 944, height: 513, loading: 'lazy',
+                      alt: 'A plain red page titled Columbus Fishing Spot Database, with three drawings of fish' %>
+        <figcaption class="blog-meta">
+          “I have to admit that things were pretty bad in the beginning.” The 2014 version, and what I said about it in 2015
+        </figcaption>
+      </figure>
+      <%= render 'career_change/gap', ask: 'why I kept starting over, and what the rebuilds taught me' %>
+      <%= render 'career_change/gap', ask: 'from the apprenticeship to my first developer job, and from there to leading engineers' %>
+    </div>
+  </section>
+
+  <section class="career-story__chapter" aria-labelledby="beginner-again">
+    <p class="career-story__when">Today</p>
+    <div>
+      <h2 id="beginner-again">A beginner again</h2>
+      <p>I lead engineers now, and I’m still rebuilding Spot2Fish. This time I’m using it to teach myself AI.</p>
+      <p>
+        The app has changed its mind about one thing. The first version helped you steal a fishing spot. This one helps
+        you keep yours secret.
+      </p>
+      <%= render 'career_change/gap', ask: 'what it feels like to be a beginner again, and what I’d tell someone starting today' %>
+      <%= render 'career_change/quote', quote: 'Well now I know.', slug: 'week-2' %>
+      <p><%= link_to 'See how I build with AI agents', agentic_flow_path %></p>
+    </div>
+  </section>
+
+  <section class="career-story__chapter" aria-labelledby="pages">
+    <p class="career-story__when">2014</p>
+    <div>
+      <h2 id="pages">The pages, as I wrote them</h2>
+      <p>I haven’t changed a word, so the typos are still there, and so is everything I didn’t know yet.</p>
+      <ol class="career-weeks">
+        <% @entries.each do |entry| %>
+          <li class="career-weeks__item">
+            <p class="blog-meta"><strong><%= entry.label %></strong> · <%= career_change_dates(entry) %> · <%= entry.minutes %> min read</p>
+            <h3><%= link_to "“#{entry.quote}”", career_change_entry_path(entry.slug) %></h3>
+            <p class="blog-meta"><%= entry.patterns.any? ? entry.patterns.map(&:name).join(', ') : 'Tutorial: make a jQuery plugin' %></p>
+          </li>
+        <% end %>
+      </ol>
+
+      <h3>How I introduced them in 2014</h3>
+      <blockquote class="career-change__welcome"><%= career_change_html(CareerChangeEntry.welcome) %></blockquote>
+      <p><%= link_to 'The original site’s files, on GitHub', CareerChangeHelper::ORIGINAL_SITE_URL %></p>
+    </div>
+  </section>
 
   <footer class="blog-post__footer">
     <p><%= link_to '← Engineering Blog', blog_path %></p>

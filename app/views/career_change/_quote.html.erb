@@ -1,0 +1,11 @@
+<%# A line of Scott's from back then. locals: quote, slug (the week it is from) or source %>
+<figure class="career-story__quote">
+  <blockquote>“<%= quote %>”</blockquote>
+  <figcaption class="blog-meta">
+    <% if local_assigns[:slug] %>
+      From <%= link_to slug.tr('-', ' '), career_change_entry_path(slug) %>, 2014
+    <% else %>
+      <%= source %>
+    <% end %>
+  </figcaption>
+</figure>
