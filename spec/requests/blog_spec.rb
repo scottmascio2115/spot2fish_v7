@@ -240,11 +240,19 @@ RSpec.describe 'Engineering blog' do
 
     it 'lists each path on the index' do
       get blog_path
-      links = response.parsed_body.css('.blog-path-card a').pluck('href')
+      links = response.parsed_body.css('.blog-path-card h3 a').pluck('href')
       expect(links).to eq(BlogPath.published.map { |item| blog_learning_path_path(item.slug) })
       cards = response.parsed_body.css('.blog-path-card')
       expect(cards.map { |card| card.at_css('.blog-path-icon').text }).to eq(BlogPath.published.map(&:icon))
-      expect(cards.map { |card| card.at_css('p').text }).to eq(BlogPath.published.map(&:description))
+      expect(cards.map { |card| card.at_css('p').text }).to eq(BlogPath.published.map(&:teaser))
+    end
+
+    it 'opens the page of a path, with its full description, from the "more..." button' do
+      get blog_path
+      more = response.parsed_body.css('.blog-path-card .m3-btn').first
+      expect(more.text).to eq("more... about #{path.title}")
+      get more['href']
+      expect(response.parsed_body.at_css('.blog-post__summary').text).to eq(path.description)
     end
 
     it 'shows the posts of a path in reading order, and is in the sitemap' do

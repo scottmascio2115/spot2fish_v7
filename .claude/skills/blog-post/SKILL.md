@@ -39,7 +39,7 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 - If it still isn't a pass, Scott gets the post with the open findings, and he decides.
 - **Learning path check** (Scott, 2026-12-27), on every post once its text is settled, also one that was written earlier. Read the finished post, `content/blog/paths.yml` and the posts of any path that could fit, then pick one answer:
   - **Next step of a path:** the reader needs what the steps before it taught, and it adds something new. Put its slug at that place in the order, and read the path's `description` again: it has to promise what the path now teaches. A shared tag or topic isn't enough.
-  - **Start of a new path:** it and at least one published post that is in no path make a step 1 and a step 2. Add the path with its `icon` and `description`.
+  - **Start of a new path:** it and at least one published post that is in no path make a step 1 and a step 2. Add the path with its `icon`, `teaser` and `description`.
   - **No path:** it stands alone. That's a normal answer, so don't force it.
 
   It goes in one path at most. If it is already listed, check that the place is still right. Run `bin/rspec spec/models/blog_path_spec.rb`, and keep the answer with its reason for Scott.
