@@ -230,7 +230,7 @@ test.describe('every public page, as a guest', () => {
     await expectPage(page, '/blog', h1(/engineering blog/i));
     const card = page.locator('.blog-path-card a').first();
     const name = (await card.textContent())!.trim();
-    await card.click();
+    await page.getByRole('link', { name: `more... about ${name}` }).click();
     await expect(page).toHaveURL(/\/blog\/paths\/[a-z0-9-]+$/);
     await expect(h1(/./)(page)).toHaveText(name);
 

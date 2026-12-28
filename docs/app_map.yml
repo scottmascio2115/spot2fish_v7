@@ -1468,7 +1468,8 @@ features:
       Paths live in content/blog/paths.yml (BlogPath): unpublished posts in one
       are never named, the page only says more is on the way, and a path shows
       from two published posts. A post is in one path at most, and each path has
-      an icon and a description (the path spec fails otherwise). A page with an
+      an icon, a teaser of two sentences at most for its card and a description
+      for its own page (the path spec fails otherwise). A page with an
       address of its own can be listed and be a path step without becoming a post
       (BlogPage, content/blog/pages.yml; /agentic-flow is one): BlogPost.entries is
       posts plus pages, BlogPost.published only posts. Tags, search and sort swap the blog_posts Turbo
