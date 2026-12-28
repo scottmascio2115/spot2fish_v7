@@ -82,6 +82,11 @@ RSpec.describe CatchTime do
       end
       expect(described_class.read('2026-12-26T20:14', nil)).to eq('2026-12-26T20:14')
     end
+
+    # Zone data changes with the server's stack: a stored name may leave it.
+    it 'leaves a time to Rails, so UTC, with a zone this server no longer knows' do
+      expect(described_class.read('2026-12-26T20:14', 'Gone/Zone')).to eq('2026-12-26T20:14')
+    end
   end
 
   describe '.local' do

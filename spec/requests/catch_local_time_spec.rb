@@ -172,6 +172,21 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
       expect(record.reload.caught_at).to eq(Time.utc(2026, 12, 20, 4, 30))
     end
 
+    it 'a changed time is read in UTC, as the form showed it, when the server no longer knows the stored zone' do
+      record = logged(Time.utc(2026, 12, 20, 3, 15), zone: los_angeles)
+      # In SQL: the model would drop the name on its way in.
+      Catch.where(id: record.id).update_all("caught_at_zone = 'Gone/Zone'")
+      expect(record.reload.caught_at_zone).to eq('Gone/Zone')
+
+      get edit_catch_path(record)
+      expect(when_shown).to eq('2026-12-20T03:15')
+
+      patch catch_path(record), params: { catch: { caught_at: '2026-12-19T20:30' } }
+
+      expect(response).to redirect_to(catches_path)
+      expect(record.reload.caught_at).to eq(Time.utc(2026, 12, 19, 20, 30))
+    end
+
     it 'never takes a zone' do
       zoned = logged(Time.utc(2026, 12, 20, 3, 15), zone: los_angeles)
       old = logged(Time.utc(2026, 12, 20, 3, 15))
