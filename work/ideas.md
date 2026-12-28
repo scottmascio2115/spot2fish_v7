@@ -2256,3 +2256,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: `spec/helpers/ai_helper_spec.rb` still passes with the `sanitize` call bypassed, because Redcarpet already drops raw HTML.
 - Proposal: add an example that only the sanitizer catches (for example a `javascript:` link).
 - Risks: none; test only.
+
+## I-264: The migration guard skips `up` when an empty `down` sits on one line above it
+- Date: 2026-12-28 · Kind: health · Source: developer (PR 496) · Status: needs-scott
+- Problem: `bin/migration-guard` strips `down` with a regex. With `def down; end` on one line above `up`, it strips `up` too, so `drop_table :users` in that layout returns `pass` (reproduced 2026-12-28).
+- Proposal: read the migration with Prism, as `script/agent_loop/plain_table_drop.rb` in PR 496 does, instead of a regex.
+- Risks: gate_integrity, so Scott merges it.
