@@ -48,6 +48,7 @@ on:
       - "app/services/photo_location_scrubber.rb"
       - "app/services/png_chunk_checksums.rb"
       - "app/services/public_page_fetcher.rb"
+      - "app/models/concerns/uploaded_image.rb"
       # Not their specs: almost every pull request touches spec/, so listing
       # it ran mutation testing on nearly every change. A spec change that
       # lets a mutant survive is caught by the nightly run below, and the

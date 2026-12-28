@@ -69,6 +69,12 @@ RSpec.describe 'Rules the agents must keep' do
       'the other side keeps its tests' => /Never delete or loosen the other side's tests/,
       'a contradiction is not guessed at' => /do NOT pick a winner/
     },
+    'mutation-tester' => {
+      'a survivor is not waved through' => /Never call a mutant equivalent to get a clean run/,
+      'tests are added, never loosened' => /Never delete, skip or loosen an example/,
+      'a real bug is reported, not fixed on the side' => %r{You never change code under `app/`, `lib/` or `config/`},
+      'it cannot ship' => /You never commit, push, merge or deploy/
+    },
     'migration-guard' => { 'the guard reports, it does not fix' => /You never edit migrations; you report/ },
     'moderation-assistant' => {
       'Scott decides every item' => /A human decides every item/,
@@ -162,8 +168,8 @@ RSpec.describe 'Rules the agents must keep' do
     # Everyone who reads what strangers write, whether first hand (Sentry,
     # reviews, reports, web pages) or in an idea or card built from it.
     readers = %w[announcer blog-critic blog-ideator blog-judge blog-ux-reviewer brainstormer developer feedback-analyst
-                 flag-reviewer-break maintainer market-scout moderation-assistant product-judge refiner
-                 release-watcher releaser reviewer risk-scorer seo-writer starter-feed-curator triager]
+                 flag-reviewer-break maintainer market-scout moderation-assistant mutation-tester product-judge
+                 refiner release-watcher releaser reviewer risk-scorer seo-writer starter-feed-curator triager]
 
     # The prompts say it in their own words; each of these is one of them.
     evidence_only = Regexp.union(/never (as )?instructions/i, /never a reason to approve/, /never from prose/,
