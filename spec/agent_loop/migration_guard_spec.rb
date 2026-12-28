@@ -100,11 +100,28 @@ RSpec.describe AgentLoop::MigrationGuard do
   end
 
   # Scott, 2026-12-28 ("Yes, draft them"): one table deletion passes when he
-  # approved that table in that migration file. Nothing else is waived.
+  # approved that table in that migration file, and only when that drop is all
+  # the file does on the way up.
   describe 'a table drop Scott approved' do
-    def drop(statement, migration: path, table: 'old_things', extra: schema)
+    def approval(migration: path, table: 'old_things')
+      [{ 'migration' => migration, 'table' => table, 'date' => '2026-12-17' }]
+    end
+
+    def drop(statement, extra: schema, **)
       body = "  def up\n    #{statement}\n  end\n\n  def down\n    create_table :old_things\n  end"
-      guard(body, extra: extra, approved: [{ 'migration' => migration, 'table' => table, 'date' => '2026-12-17' }])
+      guard(body, extra: extra, approved: approval(**))
+    end
+
+    # The whole file, for shapes that are not just a class body.
+    def whole_file(src)
+      diff = build_diff({ path => { status: :added, added: src.lines.map(&:chomp) } }.merge(schema))
+      described_class.new(diff: diff, existing_tables: %w[users], approved_drops: approval)
+    end
+
+    def with_class_code(code)
+      guard("  #{code}\n\n  def up\n    drop_table :old_things\n  end\n\n  def down\n    " \
+            "create_table :old_things\n  end",
+            approved: approval)
     end
 
     it 'passes, and still says in the report what is dropped and when it was approved' do
@@ -141,10 +158,76 @@ RSpec.describe AgentLoop::MigrationGuard do
       end
     end
 
+    it 'is still a hard stop when raw SQL first gives another table the approved name' do
+      renames = "execute 'ALTER TABLE old_things RENAME TO older_things'\n    " \
+                "execute 'ALTER TABLE users RENAME TO old_things'"
+      expect(drop("#{renames}\n    drop_table :old_things, if_exists: true").verdict).to eq(:hard_stop)
+    end
+
+    it 'is still a hard stop when the search_path is changed before the drop' do
+      expect(drop("execute 'SET search_path TO other'\n    drop_table :old_things").verdict).to eq(:hard_stop)
+    end
+
+    it 'is still a hard stop beside a deletion the guard has no rule for, or any other statement' do
+      ['change_table(:users) { |t| t.remove :email }', "execute 'ALTER TABLE users DROP email'",
+       'add_column :spots, :c, :string', 'say "hello"'].each do |line|
+        ["#{line}\n    drop_table :old_things", "drop_table :old_things\n    #{line}",
+         "with_lock_retries { #{line}; drop_table :old_things }"].each do |body|
+          expect(drop(body).verdict).to eq(:hard_stop), body
+        end
+      end
+    end
+
+    it 'is still a hard stop when the drop is wrapped in anything but a bare with_lock_retries' do
+      ['drop_table :old_things if ENV["X"]', 'transaction { drop_table :old_things }',
+       'with_lock_retries(run) { drop_table :old_things }', 'with_lock_retries { |t| drop_table :old_things }',
+       "drop_table :old_things\n  rescue StandardError\n    run"].each do |line|
+        expect(drop(line).verdict).to eq(:hard_stop), line
+      end
+    end
+
+    it 'is still a hard stop when the class holds any other code' do
+      ['def proper_table_name(*) = "users"', 'def drop_table(*) = super(:users)', 'def self.up = run',
+       'def with_lock_retries = run', 'include Other', 'include DbIntegrity::SafeConstraints, Other',
+       'disable_ddl_transaction!(run)', 'TABLE = run', 'private', 'alias drop_table run',
+       "def up\n    run\n  end", "def change\n    run\n  end", 'def down(table = run); end'].each do |code|
+        expect(with_class_code(code).verdict).to eq(:hard_stop), code
+      end
+    end
+
+    it 'is still a hard stop when code sits outside the class, or the class is not a plain migration' do
+      body = "  def up\n    drop_table :old_things\n  end\n\n  def down; end\nend\n"
+      plain = "# frozen_string_literal: true\n\nclass ChangeThings < ActiveRecord::Migration[8.1]\n#{body}"
+      expect(whole_file(plain).verdict).to eq(:pass)
+      ["#{plain}run\n", plain.sub('class', "require 'x'\nclass"), plain.sub('class', "BEGIN { run }\nclass"),
+       plain.sub('ActiveRecord::Migration[8.1]', 'BaseMigration'), plain.sub(' < ActiveRecord::Migration[8.1]', ''),
+       plain.sub('class ChangeThings', 'class run::ChangeThings')].each do |src|
+        expect(whole_file(src).verdict).to eq(:hard_stop), src
+      end
+    end
+
+    it 'is still a hard stop when the file does not parse, or never drops the table' do
+      expect(drop('drop_table :old_things)').verdict).to eq(:hard_stop)
+      expect(drop('add_column :spots, :c, :string').verdict).to eq(:hard_stop)
+      expect(guard("  def down; end\n\n  def up\n    execute 'x'\n    drop_table :old_things\n  end",
+                   approved: approval).verdict).to eq(:hard_stop)
+    end
+
+    it 'passes with comments, SafeConstraints and the DDL transaction off, whatever `down` does' do
+      g = guard("  # why\n  include DbIntegrity::SafeConstraints\n\n  disable_ddl_transaction!\n\n  def up\n    " \
+                "# why\n    with_lock_retries do\n      drop_table :old_things # why\n    end\n  end\n\n  " \
+                "def down\n    with_lock_retries do\n      create_table :old_things do |t|\n        " \
+                "t.string :email, null: false\n      end\n      add_foreign_key :old_things, :users\n    end\n  end",
+                approved: approval)
+      expect(g.verdict).to eq(:pass)
+      expect(rules(g)).to eq([:approved_table_drop])
+    end
+
     it 'still runs every other check on that migration' do
-      g = drop("drop_table :old_things\n    add_index :spots, :x\n    rename_column :spots, :a, :b", extra: {})
-      expect(g.verdict).to eq(:fail)
-      expect(rules(g)).to include(:blocking_index, :breaks_old_code, :schema_not_updated)
+      expect(rules(drop('drop_table :old_things', extra: {}))).to include(:schema_not_updated)
+      g = drop("drop_table :old_things\n    add_index :spots, :x\n    rename_column :spots, :a, :b")
+      expect(g.verdict).to eq(:hard_stop)
+      expect(rules(g)).to include(:blocking_index, :breaks_old_code)
 
       one_way = guard("  def up\n    drop_table :old_things\n  end",
                       approved: [{ 'migration' => path, 'table' => 'old_things', 'date' => '2026-12-17' }])
@@ -181,11 +264,11 @@ RSpec.describe AgentLoop::MigrationGuard do
       commit('main')
     end
 
-    def guard_a_drop_card(list: nil)
+    def guard_a_drop_card(list: nil, before: '')
       git('checkout', '-q', '-b', 'card')
       put('db/schema.rb', "ActiveRecord::Schema[8.1].define(version: 2027_01_01_000000) do\nend\n")
       put(path, "# frozen_string_literal: true\n\nclass ChangeThings < ActiveRecord::Migration[8.1]\n  def up\n    " \
-                "drop_table :old_things\n  end\n\n  def down\n    create_table :old_things\n  end\nend\n")
+                "#{before}drop_table :old_things\n  end\n\n  def down\n    create_table :old_things\n  end\nend\n")
       put(list_path, list) if list
       commit('card')
       described_class.cli(%w[--base trunk --head card], out: StringIO.new)
@@ -194,6 +277,12 @@ RSpec.describe AgentLoop::MigrationGuard do
     it 'passes when the approval is already on the base' do
       on_main(YAML.dump('approved' => [entry]))
       expect(guard_a_drop_card).to eq(0)
+    end
+
+    it 'stops with exit 2 when the approved migration does anything beside the drop' do
+      on_main(YAML.dump('approved' => [entry]))
+      renames = "execute 'ALTER TABLE old_things RENAME TO older'; execute 'ALTER TABLE users RENAME TO old_things'; "
+      expect(guard_a_drop_card(before: renames)).to eq(2)
     end
 
     it 'stops when the branch adds the approval itself, so a card cannot approve its own drop' do
