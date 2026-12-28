@@ -16,4 +16,4 @@ Scott asked for this on 2026-12-28. When agents write the code and the tests, a 
 5. Open the pull request with the numbers of the first and the last run, the worst gap in plain words, and the reasons. `config/mutation.yml` and the workflow are merge gates, so Scott merges it, never you.
 6. Tell Scott in three lines: the file, how many mistakes went unnoticed, and the worst one. If there were none, say that.
 
-It costs one agent run a week. If two runs in a row find nothing worth a test, tell Scott, so he can make it monthly.
+It costs one agent run a week. The first one, on 2026-12-28, was a file of 113 lines with 40 mutants: about 110,000 tokens and 7 minutes. If two runs in a row find nothing worth a test, tell Scott, so he can make it monthly.
