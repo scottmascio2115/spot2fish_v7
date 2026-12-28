@@ -62,7 +62,7 @@ RSpec.describe 'Ruby examples in the blog posts' do
     healthy = run_load_test(200)
     broken = run_load_test(500)
 
-    expect(healthy).to match(/\A95 of 100 pages came back within \d+ ms, 0 failed\n\z/)
+    expect(healthy).to match(/\A95 of 100 pages came back within \d+ ms\n0 failed\n\z/)
     expect(broken).to include('10 failed')
   end
 

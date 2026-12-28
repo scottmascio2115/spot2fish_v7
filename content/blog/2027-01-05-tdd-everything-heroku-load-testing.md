@@ -2,140 +2,159 @@
 slug: tdd-everything-heroku-load-testing
 title: "TDD Everything Part 2: Load Testing My Heroku App for 5,000 Users I Don't Have Yet"
 date: 2027-01-05
-summary: I wrote down what my Heroku setup has to look like and how fast the app has to be, then checked the setup on Heroku and the speed on a test copy with 5,000 anglers in it. The speed test failed by a lot, and two pages that loaded far too much were the reason.
-cover: /blog/tdd-everything-heroku-load-testing/01-before-after.jpg
-cover_alt: Chart of page times before and after the fix, against the 500 ms goal
+summary: My app was fast every time I opened it, so I filled a copy with 5,000 made-up anglers and gave it a busy evening. It got slow enough that people would've left, and the reason was a page that shows 20 things and loaded about 5,000 to pick them. Here's how to find the same thing in yours.
+cover: /blog/tdd-everything-heroku-load-testing/01-discover.jpg
+cover_alt: Diagram of the Discover page, which loaded about 5,000 spots to show 20 before the fix and loads only the 20 after it
 position: 7
 tags: [tdd, testing, load-testing, heroku]
 published: false
 ---
 
-[Part 1](/blog/tdd-everything-code-agents-blog-post) was about writing the test first for things in my repo: the code, the settings, the agents, even the post. The server was the first thing that isn't, so I tried the same steps on Heroku. Two things came out of it. If I add a second server, the two of them could run out of database connections. And with 5,000 anglers in the database, some pages took 3.4 seconds.
+Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time. It had been fast every time I opened it. Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots and gave it the traffic of a busy evening. Half of all the pages took more than a second, some took almost five, and the app needed more memory than the server I rent for it has.
+
+It would've been easy to blame the server. But every time somebody opened Discover, the app loaded every public spot in the database, sorted them all, kept 20 and threw the rest away. It had been doing that all along. I just didn't have enough spots for anyone to feel it.
 
 ## Problem
 
-I want Spot2Fish to have 5,000 active anglers and 10,000 spots. Right now it runs on one [Basic dyno](https://devcenter.heroku.com/articles/dyno-sizes), which is Heroku's $7 a month server with half a gigabyte of memory. I couldn't have told you if that was enough. It's fine for the handful of people using it today, and that's all I knew.
+In [Part 1](/blog/tdd-everything-code-agents-blog-post) I wanted to know if my tests would notice a mistake. This was a mistake they couldn't notice. The tests for Discover create a few spots, open the page and check that the right ones show up, and they did. A test like that has no opinion about what happens with 10,000.
 
-I needed to know if Heroku was set up the way I thought it was, and if the app would hold up when a lot of people open it at once.
+What bothers me about this kind of bug is when it shows up. The page gets a little slower with every spot somebody adds, so it's fine while the app is small and at its worst on the first evening a lot of people come by. I'd like Spot2Fish to have 5,000 active anglers one day. Right now it has a handful, on a [Basic dyno](https://devcenter.heroku.com/articles/dyno-sizes), which is a small server from Heroku that costs $7 a month. I had no idea how far apart those two things were.
 
 ## Solution
 
-The setup is a lot like testing environment variables. `config/heroku.yml` says what production has to look like: how many dynos, the command they run, which settings have to be there, how many database connections the plan allows. `bin/heroku-check` asks Heroku's API and compares the two. It only reads, so it can't change anything.
+I went at it the way I would any other test, by writing down what should be true before finding out what was.
 
-It passed the first time, so I still hadn't seen it fail. I asked it something I expected to go red: could I run two dynos? `bin/heroku-check --dynos 2` failed for two reasons. The Basic plan only allows one. And two busy dynos can need 25 database connections, counting a few kept spare, on a [database plan](https://devcenter.heroku.com/articles/heroku-postgres-plans) that stops at 20. I'd have found that out on the day I needed the second dyno.
+"Fast enough" had to become a number first. If 4 in 100 of those 5,000 anglers are online on a busy evening, that's 200 people. If each of them opens a new page every 20 seconds, the app has to serve 10 pages a second. I decided that 95 out of 100 pages should come back within half a second, and that none of them should fail. I left the average out on purpose. If 90 pages are instant and 10 take five seconds, the average looks okay, and one in ten people is still sitting there waiting.
 
-You can do that math for your own app without any script. Every web thread can hold a database connection, and so can every background job thread. My app can open 11 on each dyno: 3 for web threads, 3 for background job threads and 5 the job queue uses to run itself. Two dynos is 22, plus 3 I keep free for migrations and a console, and that's 25. `heroku pg:info` shows how many your plan allows.
+Then an agent wrote the script that checks it. It fills an empty database with made-up anglers, spots and catches, starts the app the same way Heroku does, and opens pages at that speed for 40 seconds. It only runs against a copy on a test machine, and there's no way to point it at the live site.
 
-For the load I wrote the goals down before running anything, in `script/load_test/goals.yml`. Say 4 in 100 of those 5,000 anglers are online at the same time. That's 200 people on a busy evening. If each one opens a page every 20 seconds, that's 10 pages a second. I want 95 of every 100 pages back within 500 ms, no failed pages, and no more than 512 MB of memory, because that's all the dyno has.
+The goal was half a second, and the first run came back with 3.4 seconds. In TDD you want to see the test fail first, so I suppose that was a good start.
 
-The "95 of every 100" part is called the 95th percentile, or p95. An average hides the bad ones. If 90 pages take 50 ms and 10 take 5 seconds, the average is about half a second, which looks okay, and one page in ten still took 5 seconds.
+### Follow the slowest page
 
-`script/load_test.rb` fills an empty database with 5,000 anglers, 10,000 spots, 25,000 catches and 10,000 posts. Then it starts the app with the same command Heroku uses and opens pages at that rate for 40 seconds. It never touches the live site, and I left out any option to point it there.
+A load test tells you that something is slow and leaves you to find out what. Two pages stood out, Discover and the list of anglers, and they had the same thing wrong with them. This is Discover, simplified a little:
 
-It also doesn't run on Heroku. It runs on a test machine with 4 cores, and a Basic dyno shares its CPU with other people's apps. So it can tell me if a change made the app faster, and it'll catch a page that loads the whole database. It can't tell me what my dyno would do with 200 people.
+```
+# before
+Spot.public_spots.to_a
+  .sort_by(&:created_at)
+  .reverse.first(20)
 
-My script is long because it signs people in and mixes different pages. The core of it is small, and you can run this against your own app on your laptop:
+# after
+Spot.public_spots
+  .order(created_at: :desc)
+  .limit(20)
+```
+
+They look alike and give you the same 20 spots. The difference is who does the work. In the first one, `to_a` tells the database to hand over everything, and Ruby builds an object for each of about 5,000 spots before it gets to the sorting. In the second one the database does the sorting, which it's very good at, and hands over 20.
+
+![Discover before and after: it loaded about 5,000 spots to show 20, now it loads the 20. On the same busy evening, 95 of 100 pages went from 3.4 seconds to 0.13](/blog/tdd-everything-heroku-load-testing/01-discover.jpg)
+
+Before anything got fixed, the mistake got its own test, so I'd find out right away if it ever came back. It doesn't measure time, because a page that's slow on my machine might be fast on yours. It counts. Rails announces every batch of records it builds, so a test can listen in while the page loads and add them up:
 
 ```ruby
-require 'net/http'
-
-url = URI(ARGV.fetch(0, 'http://localhost:3000/'))
-seconds = ARGV.fetch(1, '20').to_i
-rate = 10 # pages a second
-
-start = Time.now
-pages = Array.new(rate * seconds) do |i|
-  Thread.new do
-    due = start + (i.to_f / rate)
-    sleep([due - Time.now, 0].max)
-    ok = begin
-      Net::HTTP.get_response(url, 'X-Forwarded-Proto' => 'https').is_a?(Net::HTTPSuccess)
-    rescue SystemCallError, SocketError, Timeout::Error, EOFError
-      false # refused, hung up on or timed out
-    end
-    [((Time.now - due) * 1000).round, ok]
-  end
-end.map(&:value)
-
-times = pages.map(&:first).sort
-p95 = times[(times.size * 0.95).ceil - 1]
-puts "95 of 100 pages came back within #{p95} ms, #{pages.count { |_, ok| !ok }} failed"
-```
-
-Give it a page that loads without signing in, because a redirect to the login page counts as failed here. Rails is a lot slower in development mode, so for numbers you can believe, run `bin/rails assets:precompile` and start the server with `RAILS_ENV=production` and a `DATABASE_URL` that points at a test database. It'll also want your secret key, and for a test `SECRET_KEY_BASE_DUMMY=1` makes one up. A lot of apps redirect to https in production, and the `X-Forwarded-Proto` header is there so yours doesn't.
-
-The line to notice is `due`. The clock starts when the page should've been asked for, even if the test is running behind. If the test waited for each page before asking for the next, a slow app would get fewer requests and look better than it is. Fill the database first, too. Mine probably would've passed with 50 spots in it.
-
-My own load test failed by a lot. The slowest 5 in 100 pages took 3.4 seconds or more, and the app used 561 MB, which is more than the dyno has.
-
-Two pages were doing it. Discover shows you 20 things at a time, and to pick them it loaded every public spot in the database, about 5,000 of them, along with every angler. The Anglers page did the same with the anglers. In a small database that takes no time at all, so nobody noticed.
-
-The failing specs went in first. They count what those two pages load, and they stayed red until neither page loaded every spot or every angler. For the spots, the fix was to ask the database for the newest 20 ids first, and only build those:
-
-```
-# before: builds every public spot, then keeps 20
-spots = Spot.public_spots.to_a.sort_by(&:created_at).reverse.first(20)
-
-# after: builds 20
-ids = Spot.public_spots.order(created_at: :desc).limit(20).pluck(:id)
-spots = Spot.where(id: ids).order(created_at: :desc)
-```
-
-If you only have one table, `limit(20)` on its own does it. Discover mixes spots with posts, so I get the ids and dates of both, merge them, and then build the ones that made the page.
-
-Rails announces every batch of records it builds, so a test can count them. This one uses my app's names, so swap in your own page and model:
-
-```ruby
-RSpec.describe 'Discover', type: :request do
-  it 'only builds the spots it shows' do
+RSpec.describe 'Discover',
+               type: :request do
+  it 'builds only what it shows' do
     owner = create(:user)
-    create_list(:spot, 45, :public, users: [owner])
+    create_list(:spot, 45, :public,
+                users: [owner])
     sign_in create(:user)
 
     built = 0
-    count = ->(*, info) { built += info[:record_count] if info[:class_name] == 'Spot' }
-    ActiveSupport::Notifications.subscribed(count, 'instantiation.active_record') { get '/discover' }
+    count = lambda do |*, rows|
+      if rows[:class_name] == 'Spot'
+        built += rows[:record_count]
+      end
+    end
+    event =
+      'instantiation.active_record'
+    ActiveSupport::Notifications
+      .subscribed(count, event) do
+        get '/discover'
+      end
 
-    expect(response).to have_http_status(:ok)
+    expect(response)
+      .to have_http_status(:ok)
     expect(built).to eq(20)
   end
 end
 ```
 
-My own version of this test said "at most 20" until this post got checked. A page that failed to load would build none, and none is at most 20, so it would've passed. Now it's exactly 20, plus a check that the page loaded. It runs in a normal test suite, so I don't have to wait for a load test to find out somebody did it again.
+With the old code this fails with 45, and it only needs 45 spots to do it. That's the part I like most. It took 10,000 spots to find the problem, and a tiny test that runs with all the others can keep it from coming back.
 
-The anglers were harder, because my app ranks them in Ruby, so it has to load the people it ranks. Now it only ranks the 500 who signed in most recently, and everybody else comes after them. Somebody who hasn't been here in months won't show up near the top, and I'm fine with that.
+With both pages fixed, I ran the same evening again. This time 95 out of 100 pages came back within 0.13 seconds, on the same machine, and the app used less than half the memory.
 
-There's a gap I know about. Searching for an angler by name still loads all of them, and Discover still loads every public spot nearby if you share your location. My load test doesn't open either one yet.
+### Try it on your own app
 
-Then I ran the same load test again. Now 95 of 100 pages come back within 127 ms, and the app uses 251 MB.
+You can look for this in your app without building what I built. All you need is one page, and a way to open it over and over at a steady pace:
 
-![Page times before and after, against the 500 ms goal](/blog/tdd-everything-heroku-load-testing/01-before-after.jpg)
+```ruby
+require 'net/http'
 
-Once it passed, I kept turning it up to see where it breaks. At 20 pages a second, which would be about 400 anglers online, it only just makes the goal. At 25 it can't keep up, and the slow pages take 5 seconds. These were shorter runs, 15 seconds each, so the first bar doesn't match the 127 ms from the 40-second one.
+URL = URI(ARGV.fetch(0))
+SECONDS = ARGV.fetch(1, '20').to_i
+RATE = 10 # pages a second
 
-![How the app does as the pages per second go up](/blog/tdd-everything-heroku-load-testing/02-capacity.jpg)
+def loaded?
+  Net::HTTP.get_response(URL)
+           .is_a?(Net::HTTPSuccess)
+rescue StandardError
+  false
+end
 
-The load test runs every night now on GitHub's machines, and on any pull request that touches those pages. The place where it breaks moves around there. With no change to the app, one run kept up with 30 pages a second and another only made it to 20. The busy evening passed every time, though. So I wouldn't read much into the exact number where yours breaks. Pick your goal and watch if it passes.
+start = Time.now
+total = RATE * SECONDS
+visits = Array.new(total) do |i|
+  Thread.new do
+    due = start + (i.to_f / RATE)
+    sleep([due - Time.now, 0].max)
+    ok = loaded?
+    [Time.now - due, ok]
+  end
+end.map(&:value)
+
+times = visits.map(&:first).sort
+p95 = times[(total * 0.95).ceil - 1]
+ms = (p95 * 1000).round
+passed = visits.count(&:last)
+
+puts "95 of 100 pages came back " \
+     "within #{ms} ms"
+puts "#{total - passed} failed"
+```
+
+Save it as `load.rb`, start your app on your laptop and run `ruby load.rb http://localhost:3000/your-page`. Pick a page that shows a list and doesn't need a login, because being sent to the login page counts as a failure here.
+
+Run it once with the few rows you have now. Then fill that table with as many rows as you hope to have in a year, and run it again. If the time barely moves, that page is fine. If it climbs with the number of rows, the page is loading things it doesn't show, and you've found it before your users did. The number itself doesn't mean much on a laptop, so look at how far apart the two are.
+
+There's one line in there that's easy to get wrong. The clock starts at `due`, the moment a visitor would have clicked, even if the app is still busy with the people before them. If the script waited for each page to finish before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is.
+
+### Then I tried to add a second server
+
+With the goal met, I kept turning up the traffic to see where it would give in. On that machine it held up with 400 people online, and with 500 some pages took five seconds again. (The exact point moves around from one run to the next, so I don't read much into it.)
+
+The usual answer to that is a second server, so I checked if I could add one. I keep a file that says how my Heroku setup should look, and a script that compares it with the real thing, `bin/heroku-check`. I asked it about two servers and it said no, for two reasons. My $7 plan only allows one, which I could have looked up. The other one would've surprised me on the day I needed it: together, the two could run out of database connections.
+
+Every part of an app that talks to the database at the same time as the others needs its own connection, and [the database plan](https://devcenter.heroku.com/articles/heroku-postgres-plans) sets how many you get. Mine allows 20. One copy of my app can use up to 11, for the web requests and the background jobs, so two copies can use 22. On a quiet day that would've worked fine. On the busy evening I'd bought the second server for, with a few more taken by whatever else needs the database, pages could have started to fail.
+
+You can check yours in a few minutes. Add up the web threads and job threads on one server, multiply by the number of servers you want, and compare that with what your database plan allows.
 
 ## Product lesson learned
 
-The easy answer to a slow app is to pay for a better server. The next one up, Standard-1X, is $25 a month and has the same half a gigabyte. I'd have been paying more, and Discover would still have been loading every spot in the database.
-
-I do know what to buy now, though. When one dyno isn't enough, I need a different dyno plan and a bigger database plan at the same time, and the two-dyno check stays red until I have both.
+Fixing the list of anglers meant deciding who gets seen. The app ranks people before it shows them, and it used to load everybody to do it. Now it only ranks the 500 who signed in most recently, and everyone else comes after them. If you haven't opened the app in months, you won't be near the top anymore. I'm fine with that, but it's a change to what people see, and it came out of what looked like a speed fix.
 
 ## Technical lesson learned
 
-I'm glad I had the 500 ms in a file before I saw the result. After seeing 3.4 seconds it's tempting to decide that 4 would be fine.
+Paying more wouldn't have fixed this. The next plan up is $25 a month and has the same amount of memory, and Discover would still have been loading every public spot to show 20. I'd look at what a page loads before I look at what the server costs.
 
-To do this for your own app, I'd start here:
+It doesn't tell me everything. The test machine isn't a Heroku server, so I know the app got a lot faster and I still don't know how many people that $7 can handle. To find out I'd have to rent a second copy and push it until it breaks. There are also two places I haven't fixed, because the load test doesn't go there yet: searching for an angler by name, and looking for spots near you. Both still load more than they show.
 
-1. Write down how many people you want online at once and how many seconds pass before each one opens another page. Divide the first by the second and you have pages a second.
-2. Pick a p95 you'd be happy with as a user.
-3. Fill a test database with as many rows as you hope to have in a year.
-4. Run it on your laptop, once for each page you care about. Fix the slowest one and run it again.
-5. Write down what your server has to look like, and check that too.
+If you want to know where your app stands, I'd do it in this order:
 
-I still don't know how many people one dyno can handle. For that I'd need a second copy of the app on Heroku to test against, and I haven't paid for one yet.
+1. Write down how many people you'd like to have online at once, and how long a page may take. Do it before you measure anything, or you'll talk yourself into whatever you get.
+2. Pick the page with the longest list and run the script above with a few rows, then with a lot of them.
+3. If it got slower, look for the place where your code loads everything and then picks.
+4. Write the test that counts, watch it fail, and then fix the page.
 
-The test also went easy on the app in one place. Spot2Fish has an AI fishing guide called Skipper that runs on Azure, and in this test nobody asked it anything. Part 3 is what happened when they did.
+The test went easy on the app in one way. Spot2Fish has an AI fishing guide called Skipper that gets its answers from Azure, and in my busy evening nobody asked it anything. In Part 3 a few people do, on a day when Azure is slow.
