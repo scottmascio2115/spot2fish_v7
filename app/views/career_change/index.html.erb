@@ -91,9 +91,12 @@
         <figcaption class="blog-meta">The Mudfish home page, October 2013, shown from the original code</figcaption>
       </figure>
       <p>
-        In May 2014 I landed on the name Spot2Fish, which was just more catchy. I kept rebuilding it to teach myself how
-        to write code. This is when each version started:
+        In May 2014 I landed on the name Spot2Fish, which was just more catchy. It has always been my breakable toy, an
+        idea I <%= link_to 'wrote about in week 6', career_change_entry_path('week-6') %>, from the book
+        <cite>Apprenticeship Patterns</cite> by Dave Hoover and Adewale Oshineye. It’s something I could practice with, an
+        app I could break or try something out on for fun, while honing my skills for the apps I couldn’t break.
       </p>
+      <p>I kept rebuilding it to teach myself how to write code. This is when each version started:</p>
       <dl class="career-story__versions">
         <% CareerChangeStory::VERSIONS.each do |started, version| %>
           <div>
@@ -109,7 +112,6 @@
           “I have to admit that things were pretty bad in the beginning.” The 2014 version, and what I said about it in 2015
         </figcaption>
       </figure>
-      <%= render 'career_change/gap', ask: 'why I kept starting over, and what the rebuilds taught me' %>
       <%= render 'career_change/gap', ask: 'from the apprenticeship to my first developer job, and from there to leading engineers' %>
     </div>
   </section>
