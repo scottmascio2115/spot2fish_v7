@@ -223,8 +223,11 @@ jobs:
         run: ruby script/rollback_safety.rb mixed
       - name: "Old release: its release command is a no-op on the new schema"
         # A rollback made by pushing the old commit (instead of a platform
-        # rollback) runs the old Procfile's release command.
+        # rollback) runs the old Procfile's release command. storage:verify is
+        # switched off for the same reason as in the migrate step above.
         working-directory: old_release
+        env:
+          SKIP_STORAGE_VERIFY: "1"
         run: |
           export PATH="$OLD_RELEASE_RUBY_BIN:$PATH"
           release="$(sed -n 's/^release: //p' Procfile)"

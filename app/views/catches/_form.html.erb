@@ -70,8 +70,15 @@
         </p>
       <% end %>
 
+      <%# S2F-230: "When?" is in the catch's zone, UTC without one. A fresh form's
+          zone is blank until the phone fills it in and changes the time to its own;
+          a refused save keeps both. Never on edit: the catch has its zone. %>
+      <% fresh_zone = action_name == 'new' && FeatureFlag.enabled?(:catch_local_time, current_user) %>
+      <% if fresh_zone || (catch.new_record? && catch.caught_at_zone) %>
+        <%= f.hidden_field :caught_at_zone, autocomplete: 'off', data: (fresh_zone ? { controller: 'catch-zone' } : {}) %>
+      <% end %>
       <%= f.md_text_field :caught_at, label: 'When?', type: 'datetime-local', required: true,
-                          value: (catch.caught_at || Time.current).strftime('%Y-%m-%dT%H:%M') %>
+                          value: CatchTime.field_text(catch) %>
 
       <%# Optional detail — collapsed for a fresh log, open when editing (so existing
           values are visible) or when a validation error needs fixing. %>

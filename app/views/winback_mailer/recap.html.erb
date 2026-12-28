@@ -23,7 +23,7 @@
       <% if @recap.measurements %>
         <p style="font-size: 16px; margin: 0;"><%= @recap.measurements %></p>
       <% end %>
-      <p style="font-size: 16px; margin: 0;"><%= best.caught_at.strftime('%b %-d, %Y') %></p>
+      <p style="font-size: 16px; margin: 0;"><%= best.local_caught_at.strftime('%b %-d, %Y') %></p>
       <% if spot_name %>
         <p id="winback-best-catch-spot" style="font-size: 16px; margin: 0;">at <%= spot_name %></p>
       <% end %>

@@ -14,11 +14,14 @@ class SpotPatterns
   READY_AT = 3
   TOP = 3
   TOP_MONTHS = 2
-  COLUMNS = %i[id fish_id bait_used caught_at length weight].freeze
+  COLUMNS = %i[id fish_id bait_used caught_at length weight caught_at_zone].freeze
   # How often an angler's "shown" marker may be rewritten (S2F-062).
   SEEN_THROTTLE = 1.hour
 
-  Row = Struct.new(*COLUMNS)
+  Row = Struct.new(*COLUMNS) do
+    # As Catch#local_caught_at.
+    def local_caught_at = CatchTime.local(caught_at, caught_at_zone)
+  end
 
   # Whether the panel (or its empty state) is on this spot page for this
   # viewer: an owner or co-owner with spot_patterns on. The one place the rule
@@ -67,9 +70,9 @@ class SpotPatterns
                        .map { |bait, size| [bait.upcase_first, size] }
   end
 
-  # Month numbers (1..12), most catches first, ties in calendar order.
+  # Month numbers (1..12) where the fish were caught, most catches first, ties in calendar order.
   def best_months
-    @best_months ||= rows.map { |row| row.caught_at.month }
+    @best_months ||= rows.map { |row| row.local_caught_at.month }
                          .tally
                          .sort_by { |month, size| [-size, month] }
                          .first(TOP_MONTHS)
@@ -97,7 +100,10 @@ class SpotPatterns
     best.length && !PersonalBests.by_weight?(rows) ? :length : :weight
   end
 
-  def last_caught_at = rows.map(&:caught_at).max
+  def last_caught_at = last_row&.local_caught_at
+
+  # Whether that is today where the last catch was.
+  def last_caught_today? = last_caught_at.present? && last_caught_at.to_date == last_caught_at.time_zone.today
 
   def species_name(fish_id) = species_names[fish_id]
 
@@ -106,6 +112,8 @@ class SpotPatterns
   def rows
     @rows ||= @user.catches.where(spot_id: @spot.id).pluck(*COLUMNS).map { |values| Row.new(*values) }
   end
+
+  def last_row = rows.max_by(&:caught_at)
 
   def species_names
     @species_names ||= Fish.where(id: rows.map(&:fish_id).uniq).pluck(:id, :name).to_h
