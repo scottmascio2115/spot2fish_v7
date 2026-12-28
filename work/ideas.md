@@ -1939,7 +1939,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-216: Waiting catches show two kinds of time
 - Kind: feature
 - Source: qa (S2F-203, PR 470)
-- Status: picked
+- Status: carded (S2F-230, S2F-231)
 - Problem: in the waiting card a catch from the form shows the time as typed, which opens in UTC, and a bite mode tap shows phone time. Two fish caught together can look hours apart.
 - Evidence: 4:14 AM next to 8:14 PM for a phone in Los Angeles, 2026-12-26. The catch form's "When?" opens in UTC for everyone, queue or not.
 - Proposal: open "When?" in the angler's own time zone and store it with its zone, everywhere the form is used.
@@ -2232,3 +2232,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Slice 1 (S): a public page, `/printable-fishing-log`, with a clean one-page sheet (date, water, weather, then 15 rows of time, species, length, weight, bait, notes), a Print button and a short guide to what is worth writing down. A print stylesheet hides everything but the sheet, so no PDF library is needed. A sign-up button says "Full sheet? Type it in and see what works", counted as signup source `printable_log`. Slice 2 (M): "Type in a sheet", a signed-in page that takes one date and one of your spots, then up to 15 rows, and saves them as private catches together. Flag `printable_log`.
 - Value: medium  ·  Effort: S (slice 1)
 - Risks: a page with only a table would be thin, so the guide needs real advice, and the page a sitemap entry, title and description. Logged-out visitors get a 404 until the flag is on for everyone, so add the sitemap entry only then. The public stylesheet is at its size budget (I-248); load the print rules on this page alone. Adding the word to `User::SIGNUP_SOURCES` must keep the existing Do Not Track rule, and today's shared-catch panel must not count it. The sheet should carry no space for coordinates, because paper gets lost. Slice 2 must save all rows or none, keep what was typed after an error, and use the same own-spot rule as `catch_params`. Overlap: I-029 logs many of one species in one entry and I-151 starts from photos; this starts from paper. No migration, API or AI. Admin metric: signups from `printable_log` in 7 days, and how many logged a catch within 7 days.
+
+## I-260: nokogiri advisories turn bundle-audit, and so every CI gate, red
+- Date: 2026-12-28 · Kind: health · Source: orchestrator · Status: carded
+- Problem: `bundle-audit` fails on every branch since 2026-12-28: nokogiri 1.19.7 has GHSA-6hw9-9f4r-6qjx, GHSA-gqcm-cgjr-rj43 and GHSA-m2m9-x8hc-cr69 (High). GHSA-gqcm-cgjr-rj43 (memory use in `Nokogiri::HTML5`) is the one that can matter on our Ruby; the other two are JRuby only.
+- Proposal: update nokogiri to 1.19.8 or later, nothing else, and ship it before any other card.
+- Risks: a native gem; link unfurling and sanitizing use it.
