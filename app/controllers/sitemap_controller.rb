@@ -14,7 +14,6 @@ class SitemapController < ApplicationController
     @fish = Fish.ordered.to_a
     @blog_posts = BlogPost.published
     @blog_paths = BlogPath.published
-    @career_change_entries = CareerChangeEntry.all
 
     respond_to(&:xml)
   end
