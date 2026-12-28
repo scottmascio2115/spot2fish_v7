@@ -1,3 +1,5 @@
+@use '../tokens/breakpoints' as bp;
+
 // Public, crawlable SEO pages (PublicSpotsController + MarketingController).
 // Uses the shared M3 design tokens so the marketing surface matches the app.
 
@@ -6,6 +8,20 @@
   align-items: center;
   gap: 0.25rem;
   flex-wrap: wrap;
+
+  // Two rows on a phone, not three.
+  @include bp.down(sm) {
+    justify-content: flex-end;
+    gap: 0.125rem;
+
+    .m3-btn {
+      padding-inline: 0.5rem;
+    }
+
+    .m3-btn--filled {
+      padding-inline: 1rem;
+    }
+  }
 }
 
 .m3-public-main {
