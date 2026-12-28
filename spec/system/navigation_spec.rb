@@ -41,6 +41,7 @@ RSpec.describe 'Navigation', :js, type: :system do
         expect(page).to have_link(href: discover_path)
         expect(page).to have_link(href: profiles_path)
         expect(page).to have_link(href: ai_fishing_guide_path)
+        expect(page).to have_link('Engineering Blog', href: blog_path)
       end
     end
   end
