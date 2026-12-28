@@ -1468,7 +1468,8 @@ features:
       Paths live in content/blog/paths.yml (BlogPath): unpublished posts in one
       are never named, the page only says more is on the way, and a path shows
       from two published posts. A post is in one path at most, and each path has
-      an icon and a description (the path spec fails otherwise). A page with an
+      an icon, a teaser of two sentences at most for its card and a description
+      for its own page (the path spec fails otherwise). A page with an
       address of its own can be listed and be a path step without becoming a post
       (BlogPage, content/blog/pages.yml; /agentic-flow is one): BlogPost.entries is
       posts plus pages, BlogPost.published only posts. Tags, search and sort swap the blog_posts Turbo
@@ -1579,6 +1580,9 @@ features:
       controllers (dismissible: a close button removes its element, then
       focuses an optional focus-target selector without scrolling, given
       tabindex=-1 if needed).
+      Every nav bar (home, public pages, app bar and drawer) links the
+      Engineering Blog by name, for visitors who don't fish. Below 1440px the
+      app bar shows labels without icons, so all its links fit.
     routes: []
     code:
       - app/helpers/application_helper.rb
@@ -1606,6 +1610,7 @@ features:
       - app/javascript/controllers/theme_controller.js
       - app/javascript/controllers/dismissible_controller.js
     specs:
+      - spec/requests/blog_nav_spec.rb
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
       - spec/builders/combobox_fields_spec.rb

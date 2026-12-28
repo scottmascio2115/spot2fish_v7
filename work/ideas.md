@@ -424,6 +424,16 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: medium  ·  Effort: S
 - Risks: privacy: none leaves the browser, and it uses the same rounded coordinates the page already shows, so a non-owner learns nothing new (sun times at 1 km rounding differ by seconds). Time zone: the device zone is right at the water but wrong when planning a trip in another zone from home; label the zone shown ("times in your phone's time zone") rather than add a time-zone lookup. Polar and high-latitude edge cases (no sunset) must render "no sunset" rather than NaN. Admin metric: none moves directly; measure as share of spot-page views followed by a catch or bite-mode session at that spot the next day (a cheap count on /admin), next to weekly active anglers.
 
+## I-220: Light and moon: put today and tomorrow side by side on a phone
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: on a phone the Light and moon card stacks tomorrow under today, so it is 475px tall at 390px wide and pushes the bite report form more than half a screen further down the spot page.
+- Evidence: flag-rollout anglers review of `spot_light_times` admins -> pct:25, 2026-12-26 (approved; recommended before the flag goes to everyone). `app/views/spots/_light_times.html.erb` uses `col-6` for each day, but `app/assets/stylesheets/base/_layout.scss` only applies plain `.col-N` from the `sm` breakpoint up, so both days take the full width on a phone.
+- Proposal: show the two days side by side on phones, or a shorter tomorrow, reusing existing layout styles (application.css is near its size budget). Check at 390px and 320px wide, in light and dark: the moon line may wrap, but nothing may overflow.
+- Value: low  ·  Effort: S
+- Risks: do not change what `.col-N` does everywhere: other pages rely on it stacking.
+
 ## I-039: Invite a buddy to your trip with a link, and they land in it after signing up
 - Kind: feature
 - Source: brainstormer
@@ -865,6 +875,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: remove `WantToTry.enabled?` and its uses: app/services/want_to_try.rb (`chip?` keeps the owner rule, `clear_for_catch!` keeps the ownership subquery), app/controllers/spots_controller.rb (the filter keeps its `@tab == 'mine'` guard; `want_to_try` is always permitted), app/views/spots/index.html.erb and app/views/spots/_form.html.erb. Drop the flag wording in the comments of app/services/want_to_try.rb and app/views/admin/dashboard/_want_to_try.html.erb and in docs/app_map.yml. Remove the flag-off examples and `FeatureFlag` stubs in spec/services/want_to_try_spec.rb and spec/requests/ (want_to_try, want_to_try_catch, bite_mode, spots, admin), and keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the feature, the column and the /admin panel.
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
+
+## I-260: Retire flag delete_confirm
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `delete_confirm` (the "are you sure?" question before deleting a catch, spot or trip, S2F-210) has been on for everyone since 2026-12-25T10:01:39Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-28 12:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main b3502a5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: always render the question: drop the `FeatureFlag.enabled?(:delete_confirm, current_user)` condition, keeping the text, in app/views/catches/edit.html.erb, app/views/spots/edit.html.erb and app/views/trips/show.html.erb. Remove the flag-off examples and the flag stubs in spec/requests/ (catches, spots, trips); keep the "on" examples, the system specs and the e2e journeys green. Drop the flag wording from docs/app_map.yml and the spec and e2e comments. Delete its `docs/feature_flags.yml` entry.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no code (the shell shows the same web question).
 
 ## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
 - Kind: polish
@@ -1856,7 +1877,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-205: S2F-220 not released: main's CI gate went red because the iPhone tests got no Mac runner
 - Kind: health
 - Source: release
-- Status: picked
+- Status: done (resolved without a fix card, 2026-12-26: PR 469's merge 904f3b9d deployed cd18eecd as v310; post-deploy gate and Sentry watch passed)
 - Fixes: S2F-220
 - Release attempt: 1
 - Problem: cd18eecd (PR 466) merged but Heroku never released it. Production stays on v309 (32adf9ac). The flag is off, so anglers see no difference.
@@ -1865,6 +1886,16 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: no app code is at fault: cd18eecd has the same tree (1f7c8832) as PR head 587f16e3, where XCUITest and CI gate passed. It needs a fresh green run on main: Scott re-runs the iOS UI run and then the CI gate run, or the next merge to main that leaves iOS UI not applicable deploys it (that release then needs its own watch). Do not build a fix card unless both fail. Any change to the CI workflows is gate_integrity, Scott's call.
 - Value: medium  ·  Effort: S
 - Risks: agents get 403 on re-running workflows.
+
+## I-206: The rollback check still boots a release from July, not the one we would roll back to
+- Kind: health
+- Source: releaser (S2F-221, 2026-12-26)
+- Status: new
+- Problem: `db/rollback_safety.yml` names `954fc19c` (schema 20260705222036) as the deployed release, but production has moved on many times since. The "Old release on the new schema" check proves the wrong pair, so a migration that breaks the release we would really roll back to could pass CI.
+- Evidence: `db/rollback_safety.yml` on f1b168de; production was v311 (f1b168de) on 2026-12-26. The file says to update both values after every deploy that stays.
+- Proposal: set both values to the live release and give one step of the loop (the release-watcher's records) the job of keeping them current.
+- Value: medium  ·  Effort: S
+- Risks: check whether the file counts as gate_integrity before carding; if so it is Scott's.
 
 ## I-186: Back shows the logbook without a catch that was just sent
 - Kind: health
