@@ -424,6 +424,16 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: medium  ·  Effort: S
 - Risks: privacy: none leaves the browser, and it uses the same rounded coordinates the page already shows, so a non-owner learns nothing new (sun times at 1 km rounding differ by seconds). Time zone: the device zone is right at the water but wrong when planning a trip in another zone from home; label the zone shown ("times in your phone's time zone") rather than add a time-zone lookup. Polar and high-latitude edge cases (no sunset) must render "no sunset" rather than NaN. Admin metric: none moves directly; measure as share of spot-page views followed by a catch or bite-mode session at that spot the next day (a cheap count on /admin), next to weekly active anglers.
 
+## I-220: Light and moon: put today and tomorrow side by side on a phone
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: on a phone the Light and moon card stacks tomorrow under today, so it is 475px tall at 390px wide and pushes the bite report form more than half a screen further down the spot page.
+- Evidence: flag-rollout anglers review of `spot_light_times` admins -> pct:25, 2026-12-26 (approved; recommended before the flag goes to everyone). `app/views/spots/_light_times.html.erb` uses `col-6` for each day, but `app/assets/stylesheets/base/_layout.scss` only applies plain `.col-N` from the `sm` breakpoint up, so both days take the full width on a phone.
+- Proposal: show the two days side by side on phones, or a shorter tomorrow, reusing existing layout styles (application.css is near its size budget). Check at 390px and 320px wide, in light and dark: the moon line may wrap, but nothing may overflow.
+- Value: low  ·  Effort: S
+- Risks: do not change what `.col-N` does everywhere: other pages rely on it stacking.
+
 ## I-039: Invite a buddy to your trip with a link, and they land in it after signing up
 - Kind: feature
 - Source: brainstormer
