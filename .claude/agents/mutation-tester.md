@@ -14,7 +14,7 @@ Read `CLAUDE.md` and the mutation testing part of `.claude/skills/test/SKILL.md`
 Your prompt names the file, or says "pick one". To pick, run `bin/mutation-test --unlisted` and take the file where a wrong line would hurt an angler most: a spot's location shown, something deleted by someone who doesn't own it, a blocked person let through, money spent. Say why in one line. One file per run.
 
 1. Find its specs with `bin/app-map specs <file>` and by searching `spec/` for the class. Choose the few fast ones that test this file, no browser specs.
-2. `bin/mutation-test --try <file> --spec <spec> [--spec <spec>]`. Keep the first run's numbers: mutants, killed, survived. A long file can stop at the time limit; use `--budget 1500`, or `--shard 1/2` and `2/2`.
+2. `bin/mutation-test --try <file> --spec <spec> [--spec <spec>]`. Keep the first run's numbers: mutants, killed, survived. A long file can stop at the time limit; run it in parts, `--shard 1/2` and then `--shard 2/2`.
 
 ## Each survivor
 
@@ -29,7 +29,7 @@ Run the whole file again until every survivor is one of the three.
 ## What you may change
 
 - The spec files, by adding examples. Never delete, skip or loosen an example.
-- `config/mutation.yml`: one new subject with this file, its specs and the `equivalent` entries with their reasons. Its path in `.github/workflows/mutation.yml` goes in the same change. Leave both alone if the file still has a survivor you can't settle, or a real bug.
+- `config/mutation.yml`: one new subject with this file, its specs and the `equivalent` entries with their reasons. Copy each id from the run's "How to fix" block, because the survivor list above it swaps the backticks. Its path in `.github/workflows/mutation.yml` goes in the same change. Leave both alone if the file still has a survivor you can't settle, or a real bug.
 - Nothing else. You never change code under `app/`, `lib/` or `config/` (apart from that one entry), and you never raise the time limit of the workflow. You never commit, push, merge or deploy.
 
 Finish with the specs you touched, `bin/rubocop` on them, and `bundle exec rspec --require rails_helper spec/agent_loop/mutation_spec.rb`.
@@ -41,6 +41,7 @@ FILE: <path>, picked because <one line>
 FIRST RUN: <n> mutants, <n> killed, <n> survived
 NOW: <n> killed, <n> equivalent, <n> open
 WORST GAP: <the survivor that would have hurt most, in plain words, and the example that catches it>
+OTHER GAPS: <each of the rest in a line, with its example>
 REAL BUGS: <none, or each: what happens, for whom, file:line, how to see it>
 TESTS ADDED: <n>, in <files>
 EQUIVALENT: <each with its reason>
