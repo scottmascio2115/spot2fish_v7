@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: in_dev
+status: in_checks
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 499
 ---
 
 ## Why
@@ -76,3 +76,89 @@ The wait between steps 1 and 3 was 10 to 20 ms on a fast machine and about 270 m
 ## Log
 - 2026-12-28 refiner: created from I-261; cause reproduced locally
 - 2026-12-28 judge: approve (gate 1 round 1). Flag none is an exception; `application.js` ceiling stays 167,300 B for S2F-230, S2F-231 and this card (Judge lines added, overlaps filled in).
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/499, head `3d432b9a`.
+
+Quick checks, 2026-12-28, all passed: `bin/verify --fast` (2,925 examples, 0 failures, 64 pending), `bin/lint`, `bin/tests-accompany-code`, `yarn test:coverage` (560 tests), `bin/changed-lines-coverage --only js` (6 of 6 lines, 4 of 4 branch arms), `yarn budget`. `CI gate`: still running at hand-off.
+
+Red first (unchanged code; the unit tests against an empty `restore_scroll.js`):
+- `bin/e2e e2e/pages.spec.ts -g "reader's place" --repeat-each 5`: "going back the moment a post opens keeps the reader's place in the blog list" failed 5 of 5, `Expected: < 5, Received: 1442`. A temporary probe printed place 1442, landed 0. The unchanged line-208 test passed 5 of 5 in the same run.
+- `yarn vitest run spec/javascript/restore_scroll.test.js`: "drops a scroll event that arrives between Back and the restored page": `expected "vi.fn()" to not be called at all, but actually been called 2 times`
+- same command: "records scrolling again once the restored page renders": `expected "vi.fn()" to be called 1 times, but got 2 times`
+- The other three unit examples guard behaviour that must not change, so they passed before the fix too.
+
+After the fix:
+- Criterion 4, both blog tests with `--repeat-each 20`: normal speed 40 of 40; CPU slowed 12 times 40 of 40 (throttling not committed).
+- `bin/e2e e2e/turbo.spec.ts`: both tests passed.
+
+Size: `application.js` 166,960 B gzipped (166900 B without the module); limit left at 167,100.
+
+Files: `app/javascript/restore_scroll.js` (new), `app/javascript/application.js`, `spec/javascript/restore_scroll.test.js` (new), `e2e/pages.spec.ts`, `script/bundle_budget.mjs`, `docs/app_map.yml`, `docs/test_reliability.md`.
+
+For the reviewer:
+- `script/bundle_budget.mjs` has a line the card did not foresee: `restore_scroll.js: 300`. esbuild also builds every top-level file on its own (as for `frame_missing.js`), and `yarn budget` fails on a bundle without a budget. No existing limit changed.
+- Holding ends only on `turbo:before-render`, as the card says. From reading Turbo, not tested: if a Back that needs a fetch is replaced by a visit that renders no page (a frame link that also updates the address), scrolling stays unrecorded until the next page render.
+
+## Review
+Round 1, 2026-12-28. Range `a7a8b079..3d432b9a` (`git diff` on the merge base with `main` at `27c683c8`). `CI gate` on `3d432b9a`: completed, success.
+
+Verdict: approve
+
+Findings: none blocking.
+
+Criteria:
+1. Met. Own probe (place 900 px): landed 0 with the module left out of the bundle, 900 with it.
+2. Met. The line-208 test is unchanged. Both blog tests passed 5 of 5 each here.
+3. Met. Unit examples for the render, for no state and for another script's state.
+4. Not repeated at 20 or with the CPU slowed; the developer's 40 of 40 twice is taken from `## Dev`.
+
+Does the hold ever fail to end? Each case was run in Chromium against this head's bundle and one without the module, then checked for whether a listener added after Turbo's still heard scrolls:
+
+| Case | Result with the module |
+| --- | --- |
+| Back needs a fetch, reader clicks a tag filter (frame link that advances the address) | Ends; place kept (900, and 1,100 after more scrolling). Same as without |
+| Back's fetch fails, or is stopped (`window.stop()`) | Turbo reloads the page, which resets the module |
+| Back answered with a 500 | Ends: the error page renders through `turbo:before-render` |
+| Back over an in-page `#` link | Ends |
+| Back to a non-Turbo page (`/up`), then Forward | Ends |
+| Two Backs 5 ms apart, then Forward | Ends; both places kept |
+| Back needs a fetch, reader submits a form outside a frame that answers with a turbo stream (simulated form) | Stays held until the next page render |
+
+- The last row is the only one found that stays held, and it does no harm: Turbo has cancelled the Back, so the old page is on screen under the list's address, and the dropped positions belong to the wrong page. Leaving and coming back landed at 900, the right place; without the module it landed at 350.
+- The frame-link worry in `## Dev` ("For the reviewer") does not happen: a frame link that updates the address also makes Turbo send `turbo:before-render`, with `willRender` false.
+- iOS shell: read, not run. Nothing in `ios/Spot2fish` or `app/javascript` drives web history, so native back does not go through `popstate` and the hold does not start. XCUITest passed in CI.
+
+Optional:
+- `app/javascript/restore_scroll.js:13`: the capture listener also stops scroll events from elements inside the page while holding. Nothing in `app/javascript` listens for those today; `event.target === document` would limit it to the page's own scroll, but would let through the synthetic event `blog_list_controller.js:28` sends on `window`.
+- If Back lands while the post is still rendering, that render's `turbo:before-render` could end the hold early and the old fault could return. From reading Turbo, not reproduced; no worse than before this change.
+
+Review-only principles: 1 n/a, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (the two new-behaviour unit tests and the e2e test failed first per `## Dev`; the three guard examples pass either way, as stated there), 10 n/a, 11 ok (no new UI; the e2e test runs at 390 px), 12 ok
+
+## QA
+2026-12-28, round 1, head `3d432b9a`. No commits pushed. `CI gate` is green on this head, as are `Playwright e2e`, `Tests accompany code` and `Changed JS lines are tested`.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. A quick Back keeps the place on the blog | pass | `e2e/pages.spec.ts` "going back the moment a post opens keeps the reader's place in the blog list": 20 of 20. With the module emptied it failed 3 of 3 (1,442 px off). The unit example passes. |
+| 2. Normal Back, focus and status line unchanged | pass | `e2e/pages.spec.ts` "filtering the blog keeps the reader's place and the keyboard focus": 20 of 20. `blog_list_controller.test.js` passes. |
+| 3. Scrolling is recorded again; other history entries never stop it | pass | `restore_scroll.test.js`: 5 of 5. `e2e/turbo.spec.ts` "navigates without full reloads...": 20 of 20. In the app, the place was kept after an anchor jump and Back, a Back answered with a 500, and a Back overtaken by a link or a tag filter. |
+| 4. 20 runs in a row, normal and slowed 12 times | pass | Both blog tests: 40 of 40 at normal speed, 40 of 40 slowed (throttling not committed). |
+
+Running app (Chromium, signed in, Pixel 7 and desktop sizes, normal speed and CPU slowed 12 times; the same bundle without the module for comparison):
+- Blog, feed within its first page, and spots list to spot page: slow and quick Back, slow Forward, and quick Back then Forward all landed on the exact place. Without the module, quick Back landed at 0 on all three.
+- Also kept with the module, checked at normal speed: a spot page as the page returned to, a feed filter, a wheel still turning during Back, two Backs in a row, and Back then Forward before anything rendered.
+- Feed with a second page loaded by infinite scroll: exact place when Back came 50 ms or more after the next page opened.
+
+Not blocking, not caused by this card:
+- Feed with a second page loaded, Back at the very moment the next page opens, or while it is still loading: the reader lands at the end of the first page (phone 17,351 to about 11,976; desktop 11,144 to about 7,942). Turbo has not stored its copy of the feed yet, so it fetches `/feed` again and gets only the first page. Without the module the reader lands at 0, so this card improves it. Worth its own idea.
+- If Back has to fetch the page and the reader scrolls the old page meanwhile, they now return to their saved place, not to where they scrolled the old page.
+- The developer's worry (a Back overtaken by a tag filter leaves scrolling unrecorded) did not happen: the filter's visit also fires `turbo:before-render`.
+- `Cannot read properties of null (reading 'invalidateSize')` appears in the page with and without the module (map code).
+
+Mutations of `restore_scroll.js`: 5 of 6 killed. The survivor, `stopPropagation` for `stopImmediatePropagation`, behaves the same here, because the listener runs first, in the capture phase on `window`.
+
+Ran: `bin/verify --fast` (passed), `bin/spec-for` on `restore_scroll.js` and `application.js`, `bin/app-map --check`, `yarn budget` (`application.js` 167.0 of 167.1 kB).
+Not covered: Safari/WebKit (not installed here) and the iOS app (out of scope). `SPEC_CLOCK` runs do not apply: no dated records. No flag. No file from `config/mutation.yml` is touched.
+
+Verdict: pass

@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, frontend, spot-privacy, admin, test]
 attempts: { review: 1, qa: 0, tests: 1, conflicts: 0, refine: 1 }
-risk: red/high
+risk: auto_merge/high
 pr: 490
 ---
 
@@ -173,7 +173,13 @@ Verdict: approve
 
 History: round 1 (2026-12-28, head `bf14eef1`): changes, 2 findings (an e2e flake with no idea of its own; a 500 when editing a catch whose stored zone the server lost).
 
-Diff identity: same (catch-up, 2026-12-28), so the round 2 approval below stands for head `303311252cd0fb665552b623b94b67fc2cb2d83b`.
+Diff identity: same (second catch-up, 2026-12-28), so the approval stands for head `b7a610a50785b43f478f99b971a19e5f14c5b457`.
+- old base `f7aa08000e0b3cc48967b5f1782585abc6eddd25`, old head `8da05fa575b534e789ff0505508ce5704cf7e59b`, new main `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, new head `b7a610a50785b43f478f99b971a19e5f14c5b457`.
+- `bin/catch-up-check`: exit 0, clean. Compared by hand too: the same diff for every file (`index` lines ignored), and the same added and removed lines in `docs/app_map.yml`.
+- **Test-only commit `8da05fa5`, read in full, no finding:** `spec/requests/catches_spec.rb` +31, the only file changed since `30331125`. Two `PATCH /catches/:id` examples through the real controller, no stubs, nothing removed or loosened: "When?" sent as shown keeps the stored seconds while another field is saved, and a changed one is read in the catch's zone. By reading, both fail without the change. Not run by me; `RSpec (non-system)` is green on the new head.
+- **CI:** `CI gate` is green on `b7a610a5`. This replaces the CI notes of the earlier rounds below.
+
+Earlier catch-up: Diff identity: same (catch-up, 2026-12-28), so the round 2 approval below stands for head `303311252cd0fb665552b623b94b67fc2cb2d83b`.
 - old base `b3502a5355f4bd916fe5d63020d1e8d6dd029d59`, old head `a81bf04ebfed0ff66cfe6a276cafe03d4ee64e3f`, new main `f7aa08000e0b3cc48967b5f1782585abc6eddd25`, new head `303311252cd0fb665552b623b94b67fc2cb2d83b`. This spans both catch-up merges.
 - `bin/catch-up-check`: exit 0, clean. Compared by hand too: every file but `docs/app_map.yml` has the same diff (`index` lines ignored), and that file has the same added and removed lines. The card's app, config and migration changes were read again at the new head.
 - CI on the new head: `Brakeman + bundle-audit` is now green; `CI gate` was still running at the last look, so it is not a pass yet. It must be green before release. This replaces the CI paragraph below, which is about `a81bf04e`.
@@ -243,17 +249,17 @@ Head `a81bf04e` against main `b3502a53`, 2026-12-28. Same scratch database and p
 Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-230/visual/`
 
 ## Conflicts
-History: 2026-12-28 catch-up 1 (main `4fefbbdf`, head `aea22332`), resolved, clean; catch-up 2 (main `f7aa0800`), below.
+History: 2026-12-28 catch-up 1 (main `4fefbbdf`, head `aea22332`) and catch-up 2 (main `f7aa0800`, head `30331125`), both resolved, clean; catch-up 3 (main `27c683c8`), below.
 
-- Merged main `f7aa0800` into the branch. Git reported no conflicts and nothing was edited by hand. New head `303311252cd0fb665552b623b94b67fc2cb2d83b`, pushed.
-- Only `docs/app_map.yml` changed on both sides, in different entries; git kept both.
-- Quick check on the new head: `bin/verify --fast` passed (4,795 examples, 0 failures, 64 pending; 447 Vitest). `yarn budget` passed: `application.js` is still within 167,100 B (main's `yarn.lock` change is development tools only). Not run: the card's browser journeys (`bin/e2e`), `bin/lint` (no view or JS file conflicted). `CI gate` on the new head: not waited for.
+- Merged main `27c683c8` into the branch. Git reported no conflicts and nothing was edited by hand. New head `b7a610a50785b43f478f99b971a19e5f14c5b457`, pushed.
+- No file changed on both sides. Main brought blog changes, their specs and `work/` records.
+- Quick check on the new head: `bin/verify --fast` passed (4,797 examples, 0 failures, 64 pending; 447 Vitest). Not run: `bin/e2e`, `bin/lint` (nothing conflicted). `CI gate` on the new head: not waited for.
 
 Verdict: resolved
 
 Catch-up: clean
-- old base `4fefbbdf12ec5cdd83c9d86e15f073f3058d1c57`, old head `aea22332b4757a41ecd75f0d104cb3c7a3c4162a`, new main `f7aa08000e0b3cc48967b5f1782585abc6eddd25`, new head `303311252cd0fb665552b623b94b67fc2cb2d83b`
-- `bin/catch-up-check` exit 0: "registry docs/app_map.yml changed on both sides: allowed"
+- old base `f7aa08000e0b3cc48967b5f1782585abc6eddd25`, old head `8da05fa575b534e789ff0505508ce5704cf7e59b`, new main `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, new head `b7a610a50785b43f478f99b971a19e5f14c5b457`
+- `bin/catch-up-check` exit 0, no reasons listed
 
 ## Migrations
 Verdict: pass
@@ -286,20 +292,18 @@ Round trip (scratch database `spot2fish_guard_s2f_230`, dropped after):
 Also run: `spec/migrations/add_caught_at_zone_to_catches_spec.rb` and `rollback_roundtrip_spec.rb`, 9 examples, 0 failures. Not run: the `Rollback safety` and `Upgrade path` workflows (CI).
 
 ## Risk
-Verdict: red
+Verdict: auto_merge
 
-History: round 1 (2026-12-28, head `303311252cd0fb665552b623b94b67fc2cb2d83b`, main `f7aa0800`): red (below).
+History: round 1 (2026-12-28, head `30331125`, main `f7aa0800`): red (`Playwright e2e` failed on `e2e/pages.spec.ts:208`; script `more_tests`, 1 gap). Round 2 (head `8da05fa5`): auto_merge, gap closed. Round 3 (below).
 
-- **Why red:** `CI gate` completed `failure` on this head. The only failed job behind it is `Playwright e2e`: 355 passed, 1 failed, `e2e/pages.spec.ts:208` "filtering the blog keeps the reader's place and the keyboard focus" (`Expected: < 5`, `Received: 1394`). This is the flake filed as I-261; the card's diff has no blog file or `pages.spec.ts` change. It is still a failed check. `XCUITest (app + dev server)` was still running at the last look; every other check that applies succeeded (RSpec system and non-system, Vitest, the 4 mutation jobs, Brakeman + bundle-audit).
-- **Script:** `more_tests` (exit 1), tier high, 105 structural points: auth +20 (`catch_form_from_phone.rb`), spot_privacy +20 (spot form and patterns views), schema +15, config +15 (`filter_parameter_logging.rb`), jobs_mail +5, admin +5, size +25. 43 files, 1,432 lines.
+Head `b7a610a50785b43f478f99b971a19e5f14c5b457`, main `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, 2026-12-28. The delta since round 2 is the catch-up merge of main; `bin/catch-up-check` (run again here) says clean, exit 0.
+
+- **Script:** `auto_merge` (exit 0), tier high, 105 structural points: auth +20 (`catch_form_from_phone.rb`), spot_privacy +20 (spot form and patterns views), schema +15, config +15 (`filter_parameter_logging.rb`), jobs_mail +5, admin +5, size +25. 44 files, 1,463 lines.
 - **Coverage:** changed lines 100% (50/50); the tier needs 95%. No uncovered lines.
-- **Local run:** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs here): 7,406 examples, 0 failures, 64 pending. System specs rely on CI, where `RSpec (system)` is green.
-- **Hard stops:** none. The `docs/feature_flags.yml` change only adds a new off entry.
-
-Gaps:
-1. `app/controllers/catches_controller.rb:74` (`update` now passes `changed_catch_params`): `request_spec_not_updated`, high tier. No uncovered lines. Add to `spec/requests/catches_spec.rb` a request example of `PATCH /catches/:id` on a zoned catch: sending "When?" as the edit form showed it, with another field changed, saves that field and leaves `caught_at` to the second; a changed "When?" is read in the catch's zone. `spec/requests/catch_local_time_spec.rb` already exercises this path, so the gap is the script's rule about the controller's own spec, not untested behaviour.
-
-To clear the red: `CI gate` green on the head to be merged (a re-run of the failed job if it is the I-261 flake, or the flake's own fix). Adding the spec for gap 1 makes a new head, which starts CI again.
+- **Local run:** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs here): 7,387 examples, 0 failures, 64 pending. System specs rely on CI, where `RSpec (system)` is green.
+- **CI on this head:** `CI gate` completed `success`; of 38 check runs the others are `success` or `skipped` (`Already passed on its pull request?`), none failed.
+- **Hard stops:** none.
+- **Gaps:** none (0).
 
 ## Tests
 History: round 1 (2026-12-28), gap 1 closed.
@@ -312,3 +316,7 @@ New head `8da05fa575b534e789ff0505508ce5704cf7e59b` (was `30331125`), test-only:
 - **Bugs found:** none.
 - **`bin/risk-score`:** `auto_merge` (exit 0), tier high, 105 structural points, changed lines 100% (50/50), no gaps, no hard stops.
 - **Still open:** `CI gate` on the new head, not waited for. The blog flake I-261 was not touched and can turn it red again.
+
+## Release
+- 2026-12-28 releaser, before merge: live is Heroku v331, commit 27c683c8d5f898b22e98346b81553f7cdf4d13cf (rollback target). Checks re-run on head b7a610a50785b43f478f99b971a19e5f14c5b457: `CI gate` success (includes the old-release-on-new-schema check), hard stops none, slot free, PR mergeable and contains main. Approval: Scott, 14:56Z decision card "Merge PR 489, then 490".
+- 2026-12-28 releaser: not merged. Auto mode denied the merge call (reason given: Destructive or Unwanted Actions). Not retried. PR 490 is still open; production stays on v331 (27c683c8).

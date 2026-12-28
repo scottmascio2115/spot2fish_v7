@@ -2262,3 +2262,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: `bin/migration-guard` strips `down` with a regex. With `def down; end` on one line above `up`, it strips `up` too, so `drop_table :users` in that layout returns `pass` (reproduced 2026-12-28).
 - Proposal: read the migration with Prism, as `script/agent_loop/plain_table_drop.rb` in PR 496 does, instead of a regex.
 - Risks: gate_integrity, so Scott merges it.
+
+## I-271: A very early Back to a long feed lands at the end of page one
+- Date: 2026-12-28 · Kind: health · Source: qa (S2F-233) · Status: new
+- Problem: with more than one page of the feed loaded, pressing Back at the instant the next page opens lands the reader at the end of page one (phone: 17,351 px down to about 11,976). Turbo has not stored its copy of the feed yet, so it fetches only page one. Before S2F-233 the reader landed at the top.
+- Proposal: keep the loaded pages (or the page count) in the feed's address or history state, using the same `seed` and `at`.
+- Risks: feed paging must stay deterministic.
