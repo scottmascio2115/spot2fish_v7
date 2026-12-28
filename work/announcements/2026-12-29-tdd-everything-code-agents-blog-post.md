@@ -1,6 +1,7 @@
 ---
 source: blog:tdd-everything-code-agents-blog-post
-status: approved
+status: posted
+urn: urn:li:share:7543391951455379456
 approved_by: scott
 blog: content/blog/2026-12-29-tdd-everything-code-agents-blog-post.md
 images:
