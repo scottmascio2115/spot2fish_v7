@@ -2240,7 +2240,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Risks: a native gem; link unfurling and sanitizing use it.
 
 ## I-261: The blog filter journey sometimes loses the reader's place after Back
-- Date: 2026-12-28 · Kind: health · Source: reviewer (S2F-230) · Status: new
+- Date: 2026-12-28 · Kind: health · Source: reviewer (S2F-230) · Status: carded
 - Problem: `e2e/pages.spec.ts:208` "filtering the blog keeps the reader's place and the keyboard focus" failed once in CI on PR 490 (scroll 1,719 px off after Back). That PR runs nothing on `/blog`; the test passed 10 of 10 locally on the same head and in CI on main. Cause not found: could be the test, or a real slip on slow phones.
 - Proposal: reproduce it with a slowed page or late images, then fix the page or the test's wait. Never skip it.
 - Risks: a flake here reddens every branch's CI gate.
