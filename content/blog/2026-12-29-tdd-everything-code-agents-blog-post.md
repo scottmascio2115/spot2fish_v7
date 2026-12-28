@@ -65,11 +65,15 @@ Save it as `timeout_spec.rb`, run it with `rspec timeout_spec.rb`, and all four 
 
 ### Give the job to an agent
 
-A script can make the mistakes. In Spot2Fish one does that every night, for some of the files where a wrong line could leak a spot or run up my AI bill. The photo upload code wasn't one of them yet. What it can't do is tell you what a survivor means, or write the test you're missing, and reading through them is slow work that I'd never keep up with. An agent is good at it.
+Nobody is going to do that by hand for a whole app, so I split the work between a script and an agent.
 
-So mine gets one new file a week. It runs the script, goes through every mutant that survived and asks what input would show the difference. Then it writes the missing test, or explains why that change can't matter. It isn't allowed to touch the app's code, and I'm the one who merges.
+The script does the breaking. It changes one line, runs the tests, writes down whether any of them failed, puts the line back and moves on to the next change. In Spot2Fish it already runs every night on some of the files where a mistake could leak a spot or run up my AI bill.
 
-Monday was its first run, on the code that handles photo uploads. The script made 40 mutants and 11 survived. Three of those couldn't change anything. The other eight were real gaps, and the photo ID was the worst of them. The code itself was right the whole time, but if a later change had broken it, nothing would have gone red. Six new tests cover all eight. The one for the photo ID stores a spare file between two uploads, so the two numbers can't match both times.
+What you get at the end is a list of changes that no test caught, and somebody has to go through it. Some of them are harmless. The rest mean a test is missing, and you still have to figure out which test and write it. I'd never keep up with that, so it's the agent's job. Once a week it picks a file the nightly script doesn't cover yet, runs the script on it and works through the list. For each change it either writes the missing test or explains why the change is harmless. It isn't allowed to touch the app's code, and I'm the one who merges.
+
+It ran for the first time on Monday, on the code that handles photo uploads. The script made 40 changes, and my tests missed 11 of them. Three were harmless. The other eight were real gaps, and the worst was the one I started with, where the cleanup job gets the wrong ID. My code was right the whole time, but if somebody had broken it in any of those eight ways, every test would still have passed.
+
+The agent wrote six new tests, and now all eight get caught. The test for the wrong ID makes sure the photo's two IDs are different numbers, so mixing them up makes it fail.
 
 If agents write your tests, I'd set one of these up this week. In Claude Code you can type `/schedule` ([here's how that works](https://code.claude.com/docs/en/routines)) and give it something like this:
 
