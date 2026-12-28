@@ -47,19 +47,21 @@ module CatchTime
     nil
   end
 
-  # What "When?" sent, as the moment it was in `zone` (a zone_name). Without a
-  # zone, or not in the field's own format (an ISO time with Z), it is returned
-  # as it came, for Rails to read.
+  # What "When?" sent, as the moment it was in `zone`. Without a zone this
+  # server knows, or not in the field's own format (an ISO time with Z), it is
+  # returned as it came, for Rails to read (in UTC). A stored zone can be one
+  # the server knew once: its zone data changes with the stack.
   def read(text, zone)
-    return text unless zone && text.is_a?(String) && text.match?(FIELD_TEXT)
+    name = zone_name(zone)
+    return text unless name && text.is_a?(String) && text.match?(FIELD_TEXT)
 
-    moment(ActiveSupport::TimeZone['UTC'].parse(text).to_time, TZInfo::Timezone.get(zone))
+    moment(ActiveSupport::TimeZone['UTC'].parse(text).to_time, TZInfo::Timezone.get(name))
   rescue ArgumentError # a month 13
     text
   end
 
-  # `time` in the zone, or in UTC without one.
-  def local(time, zone) = time&.in_time_zone(Time.find_zone(zone) || 'UTC')
+  # `time` in the zone, or in UTC without one this server knows, as `read` does.
+  def local(time, zone) = time&.in_time_zone(zone_name(zone) || 'UTC')
 
   # What "When?" shows for a catch: its time in its zone, or now when it has
   # none (a refused save that came without one).
