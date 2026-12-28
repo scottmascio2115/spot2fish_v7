@@ -34,6 +34,42 @@ RSpec.describe UploadedImage do
     it 'returns nil for something that is not a form upload' do
       expect(described_class.scrub_location({ io: StringIO.new('x'), filename: 'x.png' })).to be_nil
     end
+
+    # A form upload can be closed and still be stored: Active Storage reopens it.
+    it 'removes the location from an upload whose file has already been closed' do
+      tempfile = Tempfile.new(['gps', '.jpg'], binmode: true)
+      tempfile.write(file_fixture('gps.jpg').binread)
+      tempfile.close
+      photo = ActionDispatch::Http::UploadedFile.new(tempfile: tempfile, filename: 'gps.jpg', type: 'image/jpeg')
+
+      post = create(:post, user: user, body: 'hi', photo: photo)
+
+      expect(PhotoMetadata.exif(post.photo.download)[:gps_entries]).to eq(0)
+    end
+
+    it 'logs the kind of failure, never its message, which can name the file' do
+      fail_scrub
+      allow(Rails.logger).to receive(:error)
+
+      described_class.scrub_location(upload)
+
+      expect(Rails.logger).to have_received(:error).with('[uploads] Location scrub failed: IOError').once
+    end
+  end
+
+  describe '.problems_with' do
+    def photo_of(byte_size)
+      ActiveStorage::Blob.new(filename: 'catch.jpg', content_type: 'image/jpeg', byte_size: byte_size)
+    end
+
+    it 'accepts a photo of exactly 25 MB' do
+      expect(described_class.problems_with(photo_of(25.megabytes))).to be_empty
+    end
+
+    it 'refuses a photo one byte over, and tells the angler the limit in MB' do
+      expect(described_class.problems_with(photo_of(25.megabytes + 1)))
+        .to eq(['is too large (the limit is 25 MB)'])
+    end
   end
 
   describe 'the re-scrub after a failed upload scrub' do
@@ -93,6 +129,34 @@ RSpec.describe UploadedImage do
       post.photo = upload
       post.save!
       expect(enqueued.size).to eq(1)
+    end
+
+    # An attachment and its blob have separate ids, which are often equal in a
+    # test database. The spare blob moves them apart, so for at least one of
+    # the two photos they differ.
+    it 'is queued for the photo itself, not for another file that shares its attachment id' do
+      fail_scrub
+      first = create(:post, user: user, body: 'one', photo: upload)
+      ActiveStorage::Blob.create_and_upload!(io: StringIO.new('spare'), filename: 'spare.txt')
+      second = create(:post, user: user, body: 'two', photo: upload)
+
+      expect(enqueued.pluck(:blob_id)).to eq([first.photo.blob.id, second.photo.blob.id])
+    end
+
+    it 'is not queued for a photo whose save was undone inside a transaction that still commits' do
+      fail_scrub
+      post = build(:post, user: user, body: 'hi')
+
+      ActiveRecord::Base.transaction do
+        post.save!
+        ActiveRecord::Base.transaction(requires_new: true) do
+          post.update!(photo: upload)
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      expect(Post.find(post.id).photo).not_to be_attached
+      expect(enqueued).to be_empty
     end
 
     it 'is not queued when a later assignment to the same attachment scrubs cleanly' do

@@ -16,9 +16,12 @@
     <a href="<%= root_path %>" class="m3-landing-topbar__brand">
       <img src="<%= asset_path('logo_black.png') %>" alt="Spot2Fish">
     </a>
-    <button type="button" class="m3-btn m3-btn--text" data-action="click->auth-toggle#showLogin">
-      Log in
-    </button>
+    <nav class="m3-public-nav" aria-label="Primary">
+      <%= link_to 'Engineering Blog', blog_path, class: 'm3-btn m3-btn--text' unless turbo_native_app? %>
+      <button type="button" class="m3-btn m3-btn--text" data-action="click->auth-toggle#showLogin">
+        Log in
+      </button>
+    </nav>
   </header>
 
   <section class="m3-landing-hero">
