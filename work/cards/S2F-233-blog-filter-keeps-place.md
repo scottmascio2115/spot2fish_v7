@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: in_review
+status: in_qa
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -246,3 +246,27 @@ Head `3ba5b0fabea6c5c4cb6530451262c2280be28343`, main `f441ef7a4b07c48846218ee9f
 - Merged `23d9b0ab` (PR 490) without conflicts. This card's own code is unchanged; only the numbers in the `script/bundle_budget.mjs` comment changed (55 B added, 3 B left).
 - **Size:** `application.js` 167,152 B gzipped; the limit stays 167,200 B.
 - **Passed:** `yarn budget`, `yarn test` (586), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, and `bin/e2e` for the blog tests, "catch time" and "catch form offline" (47 passed). `bin/verify --fast` was not repeated here. `CI gate`: still running at hand-off.
+
+## Review (round 3, catch-up)
+2026-12-28, head `255e9de346eee89a1f4d556d66a51ed20da74d73`, stacked on S2F-230 (PR 490) at `23d9b0ab`. Last approved: `3ba5b0fa` on `25e69e2d`.
+
+Verdict: approve
+
+Findings: none blocking.
+
+Diff identity: differs only as expected. `25e69e2d..3ba5b0fa` and `23d9b0ab..255e9de3` are the same line for line except two numbers in the `script/bundle_budget.mjs` comment (54 to 55 B, 8 to 3 B). `bin/catch-up-check` therefore reports "not clean", for that file only. I read the whole diff again.
+
+- **Merge `f2dda0e1`:** nothing lost. It equals git's own merge of its two parents, and what it brings in is exactly S2F-230's `25e69e2d..23d9b0ab`.
+- **Numbers, measured here:** `application.js` is 167,152 B; 167,097 B at `23d9b0ab`, and the same on this head without the module. So the module adds 55 B and S2F-230 alone leaves 3 B under 167,100, as the comment says.
+- **Limit:** 167,200 B is the measured size rounded up to the next 100 B and under the judge's 167,300 B. 48 B are left. S2F-231 can raise it by 100 B at most before it goes back to the judge.
+- **With S2F-230's new Back fix:** no conflict found. That fix sets field values and has no scroll or history code.
+- **Run on this head:** both blog tests, the Turbo back/forward test, and "catch time" and "catch form offline" on desktop and phone: 39 of 39 with the sign-in setups. Vitest 586 of 586. `yarn budget` and `bin/app-map --check` pass.
+- **Criterion 4:** the 20-run and slowed-CPU runs were not repeated on this head; QA's last ones were on `3ba5b0fa`.
+
+Before merging:
+- `CI gate` was still running on this head when this was written, with nothing red so far. This approval does not replace it.
+- PR 490 merges first. Its code is judged in its own review, not here. If its head moves, this approval no longer covers the stack.
+
+Review-only principles: 1 n/a, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (tests unchanged; red first per `## Dev`), 10 n/a, 11 ok (no new UI; the e2e test runs at 390 px), 12 ok
+
+History: round 1 `3d432b9a` approve; round 2 `3ba5b0fa` approve.

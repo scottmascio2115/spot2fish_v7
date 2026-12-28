@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -341,3 +341,28 @@ Verdict: fail
 - **Known limit:** if the time put back has the same digits as the current UTC time, to the minute, it counts as untouched.
 - **Size:** `application.js` 167,097 B gzipped, limit still 167,100 B (3 B left), after a trim in `offline_catch_form_controller.js` (no behaviour change).
 - **Passed:** `bin/verify --fast` (4,824 examples, 0 failures, 64 pending), `bin/lint`, `bin/tests-accompany-code`, `yarn test`, `bin/changed-lines-coverage --only js` (13/13 lines, 14/14 arms), and `bin/e2e` for "catch time", "catch form offline" and "smart catch" (36 passed). `CI gate`: still running at hand-off.
+
+## Review (answer to the QA finding, 2026-12-28)
+Verdict: approve
+
+Head `23d9b0ab238cbc9f9fdf1c7e399f7181fa078629`, main and merge base `f441ef7a4b07c48846218ee9f9619825e4ff6d56`. History: round 1 changes (2 findings), round 2 approve, three clean catch-ups; last approved head `25e69e2d`. Those rounds are in the `## Review` section above.
+
+**Rest of the PR: unchanged.** `25e69e2d` is an ancestor and the merge base is the same. Of the PR's 44 files, 40 have an identical diff. The new part is the other 4 (+112/-6), read in full.
+
+Findings: none open.
+
+Checked:
+- **The fix** (`catch_zone_controller.js:15-25`): the cause given is right. Material's text field ignores a changed `value` attribute only after typing (`dirty`), and `formStateRestoreCallback` doesn't set that. The field's value is now read before the attribute changes and put back when it differs from what the server opened with. Material's field is defined before Stimulus connects, so the value is always there to read.
+- **Tests first:** `802dfcb1` (tests only) comes before `23d9b0ab` (code only). With the old controller, exactly the 3 "keeps what the browser put back" unit tests fail (run here). The other new unit tests are guards that also pass without the fix. The test's stand-in field behaves as Material's source does, and the e2e journey uses the real one. The journey's red run is the developer's; I did not repeat it.
+- **Run here, on a scratch copy of this head:** the two Vitest files, 85 passed; `bin/e2e` "catch time" and "catch form offline", 34 passed (desktop and mobile).
+- **Turbo visit and Back:** seen in a browser as the developer says. "When?" shows the time the form opened with, and a typed weight is empty too. Accepted: every field of the form behaves alike, and nothing is converted twice. The QA finding was about "When?" alone being lost.
+- **Restored time with the digits of the current UTC time:** seen in a browser; it becomes the phone's current time. Accepted: it needs a match on date, hour and minute at the moment of Back, and in the US that is a time 5 to 8 hours ahead. The field shows the result before saving.
+- **The trim** (`offline_catch_form_controller.js:89-90`): no behaviour change. `value` is still read before the attribute is set, and `type` doesn't change in between.
+- **Size:** `application.js` is within its unchanged limit (`script/bundle_budget.mjs`, run here).
+- **Scope:** only the QA finding and the trim. No test removed or loosened, no check disabled, no new output of the zone. `docs/app_map.yml` is still true.
+
+Optional: "Design decisions" says the controller changes the attribute, "never the property". It now also writes the property, but only to put back the value that was there, which is what that rule was for.
+
+**CI is not a pass yet.** At the last look `CI gate` was still running: `Playwright e2e` and 2 mutation jobs in progress, `XCUITest` queued, every other check green or skipped as already passed. It must be green on this head before release.
+
+Review-only principles (new part; the rest as in round 2): 1 ok, 2 n/a, 3 n/a (none added), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (3 unit tests fail without the fix; the others are named as guards above), 10 n/a, 11 ok (the journey runs at phone width), 12 ok
