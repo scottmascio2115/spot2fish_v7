@@ -1,8 +1,8 @@
 ---
 id: S2F-232
 title: The security check passes again (nokogiri 1.19.8)
-status: ready_to_release
-idea: I-260
+status: released
+idea: I-270
 branch: card/S2F-232-nokogiri-security-bump
 depends_on: []
 touches_schema: false
@@ -114,3 +114,24 @@ Round 1 (2026-12-28): head `5cb5277f5593b17ead61f5ce42cb4f360e287d22` against ma
 - Local specs: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, system specs cannot start Chrome here): 7318 examples, 0 failures, 64 pending; line coverage 98.39% overall. System specs rely on `CI gate` ("RSpec (system)" green on this head). The pending list includes Azurite storage specs (not reachable here); "Storage specs (Azurite)" is green in CI.
 - Sanity check: not raised. The diff is only the six nokogiri version lines (1.19.7 to 1.19.8), and the script's verdict (exit 0) stands. This is a native gem in production; "Runtime smoke", "Production boot" and "Heroku buildpacks build, release and web" are green on this head.
 - 2026-12-28 releaser: NOT merged. Every pre-merge check passed on `5cb5277f`, but auto mode's classifier denied the merge call ([Destructive or Unwanted Actions]). Not retried.
+
+## Release
+2026-12-28: Scott merged PR 489 himself at 15:49:04Z (`4fefbbdf12ec5cdd83c9d86e15f073f3058d1c57`, a merge commit). The releaser made no merge call this time.
+
+- Previous release, the rollback target: v327, `b3502a5355f4bd916fe5d63020d1e8d6dd029d59` (`bin/release-watch current` at 15:49Z, still live).
+- One release with PR 495 (`94029ac27f791ee0dd8f29edb30f04094418030a`, blog path cards, merged by Scott at 15:48Z): one watch, and rolling back to v327 undoes both.
+- No catch-up: 489 went in without first being brought up to date with 495. They share no file (489 is `Gemfile.lock` only), so main's CI on `4fefbbdf`, which Heroku waits for, is what tests them together.
+- `4fefbbdf` differs from `94029ac2` only in `Gemfile.lock` (the six nokogiri lines).
+- CI on main was still running when this was written. Next: release-watcher on `4fefbbdf`.
+
+Release watcher, 2026-12-28:
+
+- Heroku: v328, commit `4fefbbdf12ec5cdd83c9d86e15f073f3058d1c57`, live 16:23:39Z; previous v327 (`b3502a5355f4bd916fe5d63020d1e8d6dd029d59`). `94029ac2` was not released alone: v327 stayed live until v328, which carries PR 495 and PR 489.
+- CI on `4fefbbdf`: `CI gate` success 16:22:10Z; no failed job. The wait was mostly the macOS `iOS UI` run (finished about 16:21Z); live 34.6 minutes after the merge, inside the 35.
+- Post-deploy gate: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52336177164 (curl checks and Playwright smoke).
+- Sentry watch, `--since 2026-12-28T16:23:39Z`, foreground windows: healthy at 16:34:22Z (6 checks), 16:42:36Z (5), 16:50:44Z (5), 16:54:50Z (3). No reasons. Covers the 30 minutes.
+- This watch is weak evidence: I-163 (Sentry has received no error events since 2026-12-17) is open in `work/ideas.md`, and a quiet watch does not show that errors would have arrived. It was not tested here.
+- `monitor.yml`: latest run 2026-12-27 17:29Z (green), before this release, so it says nothing about it.
+- Undone: nothing. No flag. No new idea.
+
+Status: released

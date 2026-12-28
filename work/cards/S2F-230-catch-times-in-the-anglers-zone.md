@@ -236,3 +236,16 @@ Head `a81bf04e` against main `b3502a53`, 2026-12-28. Same scratch database and p
 **Not looked at:** the win-back email, the personal best notice, the shared page for a catch with a zone, the offline form, the iOS app.
 
 Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-230/visual/`
+
+## Conflicts
+History: 2026-12-28 catch-up 1, resolved (no conflicts).
+
+- Merged main `4fefbbdf` (S2F-232 nokogiri bump, PR 495 learning path cards) into the branch. Git reported no conflicts and nothing was edited by hand. New head `aea22332b4757a41ecd75f0d104cb3c7a3c4162a`, pushed.
+- Only `docs/app_map.yml` changed on both sides. Main changed its blog entry, this card its catch entries; git kept both.
+- Quick check on the new head: `bin/verify --fast` passed (4,777 examples, 0 failures, 64 pending; 447 Vitest). The run included the card's request, service and model specs. Not run: the card's browser journeys (`bin/e2e`), `bin/lint` (no view or JS file conflicted). `CI gate` on the new head: not waited for.
+
+Verdict: resolved
+
+Catch-up: clean
+- old base `b3502a5355f4bd916fe5d63020d1e8d6dd029d59`, old head `a81bf04ebfed0ff66cfe6a276cafe03d4ee64e3f`, new main `4fefbbdf12ec5cdd83c9d86e15f073f3058d1c57`, new head `aea22332b4757a41ecd75f0d104cb3c7a3c4162a`
+- `bin/catch-up-check` exit 0: "registry docs/app_map.yml changed on both sides: allowed"
