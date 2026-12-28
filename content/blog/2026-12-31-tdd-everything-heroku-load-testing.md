@@ -2,7 +2,7 @@
 slug: tdd-everything-heroku-load-testing
 title: "TDD Everything Part 2: Load Testing My Heroku App for 5,000 Users I Don't Have Yet"
 date: 2026-12-31
-summary: My fishing app felt fast, but only a handful of people use it. So I filled a copy with 5,000 made-up anglers and gave it the traffic of a busy evening. Some pages took almost five seconds. When I went looking for the reason, I found a page that loaded 5,000 spots just to show 20. Here's how I fixed it, with a short script you can run on your own app.
+summary: My fishing app felt fast, but only a handful of people use it. So I filled a copy with 5,000 made-up anglers and gave it the traffic of a busy evening. Some pages took more than three seconds. When I went looking for the reason, I found a page that loaded 5,000 spots just to show 20. Here's how I fixed it, with a short script you can run on your own app.
 cover: /blog/tdd-everything-heroku-load-testing/01-discover.jpg
 cover_alt: Diagram of the Discover page, which loaded about 5,000 spots to show 20 before the fix and loads only the 20 after it
 position: 7
@@ -10,7 +10,7 @@ tags: [tdd, testing, load-testing, heroku]
 published: true
 ---
 
-Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time. It had been fast every time I opened it. Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots, half of them public, and gave it the traffic of a busy evening. Half of all the pages took more than a second, some took almost five, and the app needed more memory than the server I rent for it has.
+Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time. It had been fast every time I opened it. Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots, half of them public, and gave it the traffic of a busy evening. Some pages took more than three seconds, and the app needed more memory than the server I rent for it has.
 
 It would've been easy to blame the server. But every time somebody opened Discover, the app loaded every public spot in the database, sorted them all, kept 20 and threw the rest away. It had been doing that all along. I just didn't have enough spots for anyone to feel it.
 
@@ -132,7 +132,7 @@ There's one line in there that's easy to get wrong. The clock starts at `due`, t
 
 ### What about a second server?
 
-I still wanted to know what I'd do when the server ran out of room, so I kept turning up the traffic to see where it would give in. On that machine it held up with 400 people online, and with 500 some pages took five seconds again. (The exact point moves around from one run to the next, so I don't read much into it.)
+I still wanted to know what I'd do when the server ran out of room, so I kept turning up the traffic to see where it would give in. On that machine it held up with 400 people online, and with 500 some pages took more than five seconds. (The exact point moves around from one run to the next, so I don't read much into it.)
 
 The usual answer to that is a second server, so I checked if I could add one. I keep a file that says how my Heroku setup should look, and a script that compares it with the real thing, `bin/heroku-check`. I asked it about two servers and it said no, for two reasons. My $7 plan only allows one, which I could have looked up. The other one would've surprised me on the day I needed it: together, the two could run out of database connections.
 
