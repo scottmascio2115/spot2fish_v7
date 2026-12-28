@@ -34,9 +34,9 @@ export const BUDGETS = {
   // limit, and would repeat it on every shared card.
   // +300 for the /blog list (keyboard focus, Back and the screen reader's result
   // survive a filter), which adds about 200 B after its listeners moved to the
-  // page's HTML. +100 for S2F-233, which adds 54 B (a quick Back keeps the
+  // page's HTML. +100 for S2F-233, which adds 55 B (a quick Back keeps the
   // reader's place) on top of S2F-230 (catch times in the angler's zone), merged
-  // first, which alone leaves 8 B under the old limit.
+  // first, which alone leaves 3 B under the old limit.
   "application.js": 167_200,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
