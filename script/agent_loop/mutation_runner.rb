@@ -299,9 +299,9 @@ module AgentLoop
 
     def chosen(subjects, options)
       return [tried(subjects, options)] if options[:try]
-      return subjects if options[:subjects].empty?
 
-      picked = subjects.select { |subject| options[:subjects].include?(subject.file) }
+      picked = subjects
+      picked = subjects.select { |s| options[:subjects].include?(s.file) } if options[:subjects].any?
       raise ArgumentError, 'no such subject in the config' if picked.empty?
 
       picked
@@ -311,10 +311,20 @@ module AgentLoop
     # survivors are known before it is added.
     def tried(subjects, options)
       file = options[:try]
+      raise ArgumentError, "#{file} is not a file of this repository" unless repository_file?(file)
       raise ArgumentError, "#{file} is already in config: use --subject" if subjects.any? { |s| s.file == file }
       raise ArgumentError, '--try needs at least one --spec' if options[:specs].empty?
 
       Subject.new(name: file, file:, specs: options[:specs], only: [], equivalent: {})
+    end
+
+    # Listed by git under exactly this name: the worker writes the mutants to
+    # this path in its copy, so `..` or a linked file could reach a real one.
+    def repository_file?(file)
+      files, status = Open3.capture2('git', 'ls-files', '-co', '--exclude-standard', '-z')
+      raise 'git ls-files failed' unless status.success?
+
+      files.split("\0").include?(file) && File.file?(file) && !File.symlink?(file)
     end
 
     # The critical files (spec/coverage/floor.rb) no subject covers yet: what

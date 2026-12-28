@@ -12,7 +12,7 @@ Scott asked for this on 2026-12-28. When agents write the code and the tests, a 
 1. `git fetch origin main`. If a pull request from an earlier run is still open, don't start another: remind Scott of it in one line and stop.
 2. Branch from `origin/main` as `claude/mutation-<date>`, and spawn the `mutation-tester` with the file, or with "pick one".
 3. Don't take its word for it. Check the diff: only spec files, one new subject in `config/mutation.yml` and its path in the workflow; no example removed or loosened. Then run `bin/mutation-test --subject <file>` yourself. It has to end in `ok`. Read every `equivalent` reason, and send back one you can't confirm from the code.
-4. A real bug it found goes to `work/ideas.md` as a health idea, with `Source: maintainer`. A location leak or a way past a permission check is told to Scott at once, and not written in the pull request, which is public.
+4. A real bug it found goes to `work/ideas.md` as a health idea, with `Source: maintainer`. A location leak or a way past a permission check is told to Scott at once, and written neither there nor in the pull request, because both are public.
 5. Open the pull request with the numbers of the first and the last run, the worst gap in plain words, and the reasons. `config/mutation.yml` and the workflow are merge gates, so Scott merges it, never you.
 6. Tell Scott in three lines: the file, how many mistakes went unnoticed, and the worst one. If there were none, say that.
 
