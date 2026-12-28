@@ -1000,3 +1000,4 @@ the bottom. Format:
 - 2026-12-28 21:08Z orchestrator: the When? reset on Back is fixed in PR 490 (23d9b0ab) and carried into PR 499 (255e9de3). A real change, so both go back through review, QA and the pre-merge checks.
 - 2026-12-28 21:14Z orchestrator: review approved PR 490 at 23d9b0ab and PR 499 at 255e9de3, 0 findings each. QA and visual checks next.
 - 2026-12-28 23:12Z orchestrator: QA and visual passed PR 490 (23d9b0ab) and PR 499 (255e9de3). CI gate: green on 499; red on 490, whose iPhone job was cancelled. Plan: one merge of PR 499, which contains 490, pressed by Scott; risk score running. Filed I-272.
+- 2026-12-28 23:12Z orchestrator: PR 499 at 255e9de3 (S2F-233 with S2F-230) scores auto_merge, high tier, 100% changed-line coverage, no hard stop. Ready for one merge commit, pressed by Scott because auto mode denied the releaser twice on PR 490. PR 490 is not merged on its own: its gate is red (iPhone job never got a Mac).
