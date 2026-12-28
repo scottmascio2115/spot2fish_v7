@@ -1603,6 +1603,7 @@ features:
       - app/javascript/application.js
       - app/javascript/admin.js
       - app/javascript/frame_missing.js
+      - app/javascript/restore_scroll.js
       - app/javascript/material/**
       - app/javascript/controllers/application.js
       - app/javascript/controllers/index.js
@@ -1627,6 +1628,7 @@ features:
       - spec/requests/expired_session_spec.rb
       - spec/requests/turbo_form_redirect_format_spec.rb
       - spec/javascript/frame_missing.test.js
+      - spec/javascript/restore_scroll.test.js
       - spec/javascript/turbo_runtime.test.js
       - spec/javascript/controllers_manifest.test.js
       - spec/javascript/controllers/nav_drawer_controller.test.js
@@ -1640,7 +1642,11 @@ features:
       - e2e/turbo.spec.ts
       - e2e-visual/**
     skills: [frontend]
-    notes: Turbo hover prefetch is off app-wide on purpose (expensive GETs).
+    notes: >-
+      Turbo hover prefetch is off app-wide on purpose (expensive GETs).
+      restore_scroll.js drops the scroll events that arrive between Back or
+      Forward and the restored page, so Turbo cannot save the left page's
+      position as the restored page's place.
 
   - id: observability
     name: Production health signals

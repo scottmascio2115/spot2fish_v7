@@ -39,6 +39,8 @@ export const BUDGETS = {
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,
+  // Built on its own only because it sits beside application.js, which bundles it.
+  "restore_scroll.js": 300,
   "application.css": 21_000,
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
   // /blog only, likewise. +300 for tags, title search and learning paths,
