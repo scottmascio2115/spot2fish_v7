@@ -8,8 +8,8 @@
 #
 # After a deploy that stays, set both values to the release now running: the
 # full commit sha, and the `version:` from that commit's db/schema.rb.
-deployed_release: 954fc19c270b4a3277ddff5e1c08990ce112a600
-deployed_schema_version: 20260705222036
+deployed_release: b3502a5355f4bd916fe5d63020d1e8d6dd029d59
+deployed_schema_version: 20261225100000
 
 # Migrations newer than `deployed_schema_version` whose `down` cannot run.
 # Version => the reason, quoted. A migration that is not listed here must roll
