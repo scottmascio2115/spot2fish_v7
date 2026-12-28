@@ -866,6 +866,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
 
+## I-260: Retire flag delete_confirm
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `delete_confirm` (the "are you sure?" question before deleting a catch, spot or trip, S2F-210) has been on for everyone since 2026-12-25T10:01:39Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-28 12:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main b3502a5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: always render the question: drop the `FeatureFlag.enabled?(:delete_confirm, current_user)` condition, keeping the text, in app/views/catches/edit.html.erb, app/views/spots/edit.html.erb and app/views/trips/show.html.erb. Remove the flag-off examples and the flag stubs in spec/requests/ (catches, spots, trips); keep the "on" examples, the system specs and the e2e journeys green. Drop the flag wording from docs/app_map.yml and the spec and e2e comments. Delete its `docs/feature_flags.yml` entry.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no code (the shell shows the same web question).
+
 ## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
 - Kind: polish
 - Source: release
