@@ -1290,7 +1290,8 @@ RSpec.describe 'Admin', type: :request do
 
         expect(response).to have_http_status(:ok)
         expect(section.at_css('.admin-section__title').text.strip).to eq('Catch times')
-        expect(tiles).to eq('Catches from the form' => '3', 'With a time zone' => '2', 'Share with a time zone' => '67%')
+        expect(tiles).to eq('Catches from the form' => '3', 'With a time zone' => '2',
+                            'Share with a time zone' => '67%')
         expect(response.body).not_to include('Boise')
         expect(section.to_html).not_to include(angler.display_name, angler.email)
         expect(section.css('a, table, tr, li')).to be_empty

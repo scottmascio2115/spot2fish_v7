@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
-import CatchZoneController, { phoneTime } from "../../../app/javascript/controllers/catch_zone_controller.js"
+import CatchZoneController, { fieldTime } from "../../../app/javascript/controllers/catch_zone_controller.js"
 import { flush, mount, teardown } from "../test_helper.js"
 
 // S2F-230: the catch form's hidden zone field. The server opens "When?" in UTC;
@@ -32,7 +32,7 @@ describe("catch_zone_controller", () => {
   it.each([
     ["America/Los_Angeles", "2026-12-26T20:14"],
     ["America/New_York", "2026-12-26T23:14"],
-    ["Asia/Kathmandu", "2026-12-27T09:59"],
+    ["Australia/Darwin", "2026-12-27T13:44"],
   ])("opens in the phone's zone: %s", async (name, local) => {
     phoneIn(name)
     await open()
@@ -80,10 +80,9 @@ describe("catch_zone_controller", () => {
     expect([zone().value, when().value]).toEqual(["", "2026-12-27T04:14"])
   })
 
-  it("phoneTime is now without a date", () => {
+  it("fieldTime is UTC for a form without a zone", () => {
     phoneIn("America/Los_Angeles")
-    vi.useFakeTimers({ now: new Date("2026-06-01T06:00:20Z") })
-    expect(phoneTime()).toBe("2026-05-31T23:00")
-    vi.useRealTimers()
+    const moment = new Date("2026-06-01T06:00:20Z")
+    expect([fieldTime(moment, "America/Los_Angeles"), fieldTime(moment, "")]).toEqual(["2026-05-31T23:00", "2026-06-01T06:00"])
   })
 })

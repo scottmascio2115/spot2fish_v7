@@ -301,7 +301,8 @@ features:
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
       Behind catch_share_link the owner's own public catches carry a Share
-      button (see catch_share).
+      button (see catch_share). Behind catch_local_time "When?" opens in the
+      phone's own time and the catch is shown on the day it was there (S2F-230).
     routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
     code:
       - app/controllers/catches_controller.rb
@@ -310,6 +311,7 @@ features:
       - app/controllers/concerns/client_catch_answers.rb
       - app/controllers/concerns/catch_form_from_phone.rb
       - app/services/client_catch.rb
+      - app/services/catch_time.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
       - app/services/smart_catch_defaults.rb
@@ -326,6 +328,7 @@ features:
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
       - app/javascript/controllers/catch_prefill_controller.js
+      - app/javascript/controllers/catch_zone_controller.js
       - app/javascript/controllers/offline_bite_controller.js
       - app/javascript/controllers/offline_catch_form_controller.js
       - app/javascript/controllers/offline_waiting_controller.js
@@ -334,6 +337,7 @@ features:
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
       - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
       - db/migrate/20261224100000_create_deleted_catch_uuids.rb
+      - db/migrate/20261228090000_add_caught_at_zone_to_catches.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -344,6 +348,9 @@ features:
       - spec/requests/bite_mode_qa_spec.rb
       - spec/requests/catch_client_uuid_spec.rb
       - spec/requests/offline_catch_queue_spec.rb
+      - spec/requests/catch_local_time_spec.rb
+      - spec/services/catch_time_spec.rb
+      - spec/migrations/add_caught_at_zone_to_catches_spec.rb
       - spec/controllers/concerns/client_catch_answers_spec.rb
       - spec/controllers/concerns/catch_form_from_phone_spec.rb
       - spec/services/client_catch_spec.rb
@@ -362,6 +369,7 @@ features:
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
       - spec/javascript/controllers/catch_prefill_controller.test.js
+      - spec/javascript/controllers/catch_zone_controller.test.js
       - spec/javascript/controllers/offline_bite_controller.test.js
       - spec/javascript/controllers/offline_catch_form_controller.test.js
       - spec/javascript/controllers/offline_waiting_controller.test.js
@@ -440,10 +448,23 @@ features:
       above it, half a second later so that a double tap stays on Save. Right
       after a catch is stored, Save on the emptied form sends nothing until
       something is filled in. Queuing also resets
-      the fields' attributes, which Turbo's Back copies. "When?" has no zone
-      and is UTC: compare it with timeOf (queue.js), never Date.parse. A form
+      the fields' attributes, which Turbo's Back copies. A queued time with Z is
+      a moment ("When?" of a form with a zone, S2F-230); one without is UTC:
+      compare it with timeOf (queue.js), never Date.parse. A form
       catch in the queue is the one with a share choice (fromForm): it goes to
       POST /catches as JSON with late=1, and bite mode's Undo last skips it.
+      Catch times (S2F-230, flag catch_local_time): caught_at is the moment, in
+      UTC, and catches.caught_at_zone the IANA zone it was logged in (nil = not
+      known, read and shown in UTC; old catches are never rewritten). CatchTime
+      holds every rule: which names count, reading "When?" in a zone (first of a
+      repeated hour, a skipped time moved on, as browsers do) and showing it.
+      Show any catch date from Catch#local_caught_at, never caught_at. The flag
+      only decides whether a new form carries the blank zone field that
+      catch_zone_controller.js fills in; create takes a zone whatever the flag,
+      update never does, and drops a "When?" equal to what the form showed (no
+      seconds, no second 1:30 AM). The zone hints at where the angler is: it is on
+      no page but the angler's own new form, in no JSON answer and filtered from logs.
+      Bite mode and the phone's queue don't keep it yet (S2F-231).
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -1063,6 +1084,12 @@ features:
       queries, zero-filled, newest week first, next to weekly_active_anglers) on
       every dashboard load, whatever the flag stage. Late is the sent_late mark
       only, never worked out from caught_at.
+      Catch times panel (S2F-230, the catch_local_time metric):
+      admin/dashboard/_catch_times, right after the catches sent late panel,
+      renders AdminMetrics#catch_time_stats (one aggregate query, last 7 days,
+      AnglerActivity.anglers only: catches from the form, not bite mode or sent
+      late, how many have a time zone, form_pct a whole percent, 0 with none) on
+      every dashboard load, whatever the flag stage. Never which zones.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,

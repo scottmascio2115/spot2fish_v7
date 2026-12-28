@@ -36,7 +36,7 @@ module UpgradePath
     # existing row must have afterwards.
     NEW_COLUMNS = {
       'catches' => { 'trophy_revoked_at' => nil, 'logged_via' => nil, 'client_uuid' => nil,
-                     'sent_late' => false },
+                     'sent_late' => false, 'caught_at_zone' => nil },
       'spots' => { 'want_to_try' => false },
       'trips' => { 'creator_id' => nil },
       'user_spots' => { 'light_times_seen_at' => nil },

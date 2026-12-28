@@ -15,7 +15,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
   let(:turbo) { { 'Accept' => 'text/vnd.turbo-stream.html, text/html' } }
   # December 26, 8:44 PM in Los Angeles.
   let(:now) { Time.utc(2026, 12, 27, 4, 44, 31) }
-  let(:saved) { user.catches.sole }
+  # Not user.catches: sign_in shares the object, with the catch a refused save built.
+  let(:saved) { Catch.where(user:).sole }
 
   before { sign_in user }
 
@@ -68,8 +69,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
     end
 
     it 'shows the day in the card of the turbo stream too' do
-      post catches_path, params: { catch: { fish_id: bass.id, caught_at: '2026-12-26T20:30', caught_at_zone: new_york } },
-                         headers: turbo
+      fields = { fish_id: bass.id, caught_at: '2026-12-26T20:30', caught_at_zone: new_york }
+      post catches_path, params: { catch: fields }, headers: turbo
 
       expect(response.body).to include('Dec 26, 2026')
     end
@@ -325,9 +326,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
       spot = create(:spot, :public, users: [user], name: 'Harbor Pier', city: 'Duluth', state: 'Minnesota')
       record = logged(Time.utc(2026, 12, 26, 3, 30), zone: 'America/Boise', public: true, spot:)
       uuid = SecureRandom.uuid
-      post catches_path, as: :json,
-                         params: { client_uuid: uuid, angler_id: user.id,
-                                   catch: { fish_id: bass.id, caught_at: '2026-12-26T20:30', caught_at_zone: 'America/Boise' } }
+      fields = { fish_id: bass.id, caught_at: '2026-12-26T20:30', caught_at_zone: 'America/Boise' }
+      post catches_path, as: :json, params: { client_uuid: uuid, angler_id: user.id, catch: fields }
       expect(response.parsed_body).to eq('client_uuid' => uuid, 'result' => 'saved')
       sign_out user
 

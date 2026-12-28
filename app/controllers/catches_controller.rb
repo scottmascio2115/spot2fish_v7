@@ -71,7 +71,7 @@ class CatchesController < ApplicationController
   end
 
   def update
-    if @catch.update(catch_params)
+    if @catch.update(changed_catch_params)
       respond_with_saved_cards('Catch was successfully updated.')
     else
       render :edit, status: :unprocessable_content

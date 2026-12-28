@@ -29,7 +29,8 @@ RSpec.describe CatchTime do
         'America/Mendoza' => 'America/Argentina/Mendoza', 'Asia/Calcutta' => 'Asia/Kolkata',
         'Asia/Katmandu' => 'Asia/Kathmandu', 'Asia/Rangoon' => 'Asia/Yangon', 'Asia/Saigon' => 'Asia/Ho_Chi_Minh',
         'Atlantic/Faeroe' => 'Atlantic/Faroe', 'Europe/Kiev' => 'Europe/Kyiv',
-        'Pacific/Enderbury' => 'Pacific/Kanton', 'Pacific/Ponape' => 'Pacific/Pohnpei', 'Pacific/Truk' => 'Pacific/Chuuk'
+        'Pacific/Enderbury' => 'Pacific/Kanton',
+        'Pacific/Ponape' => 'Pacific/Pohnpei', 'Pacific/Truk' => 'Pacific/Chuuk'
       }
 
       # Production may not have the old names at all (Ubuntu's tzdata-legacy).
@@ -43,45 +44,43 @@ RSpec.describe CatchTime do
   end
 
   describe '.read' do
-    def read(text, zone) = described_class.read(text, zone)
-
     it 'reads a typed time in the zone' do
-      expect(read('2026-12-26T20:14', los_angeles)).to eq(Time.utc(2026, 12, 27, 4, 14))
-      expect(read('2026-07-04T20:30', new_york)).to eq(Time.utc(2026, 7, 5, 0, 30))
-      expect(read('2026-07-04T20:30:45', new_york)).to eq(Time.utc(2026, 7, 5, 0, 30, 45))
+      expect(described_class.read('2026-12-26T20:14', los_angeles)).to eq(Time.utc(2026, 12, 27, 4, 14))
+      expect(described_class.read('2026-07-04T20:30', new_york)).to eq(Time.utc(2026, 7, 5, 0, 30))
+      expect(described_class.read('2026-07-04T20:30:45', new_york)).to eq(Time.utc(2026, 7, 5, 0, 30, 45))
     end
 
     it 'reads the repeated hour as the first' do
-      expect(read('2026-11-01T01:30', new_york)).to eq(Time.utc(2026, 11, 1, 5, 30))
-      expect(read('2026-11-01T01:30', los_angeles)).to eq(Time.utc(2026, 11, 1, 8, 30))
+      expect(described_class.read('2026-11-01T01:30', new_york)).to eq(Time.utc(2026, 11, 1, 5, 30))
+      expect(described_class.read('2026-11-01T01:30', los_angeles)).to eq(Time.utc(2026, 11, 1, 8, 30))
       # Either side of it is ordinary.
-      expect(read('2026-11-01T00:59', new_york)).to eq(Time.utc(2026, 11, 1, 4, 59))
-      expect(read('2026-11-01T02:00', new_york)).to eq(Time.utc(2026, 11, 1, 7, 0))
+      expect(described_class.read('2026-11-01T00:59', new_york)).to eq(Time.utc(2026, 11, 1, 4, 59))
+      expect(described_class.read('2026-11-01T02:00', new_york)).to eq(Time.utc(2026, 11, 1, 7, 0))
     end
 
     # Ireland's winter time is the one its zone data calls daylight time.
     it 'reads the repeated hour as the first where winter is the "daylight" time' do
-      expect(read('2026-10-25T01:30', 'Europe/Dublin')).to eq(Time.utc(2026, 10, 25, 0, 30))
+      expect(described_class.read('2026-10-25T01:30', 'Europe/Dublin')).to eq(Time.utc(2026, 10, 25, 0, 30))
     end
 
     it 'moves a skipped time an hour on' do
-      expect(read('2026-03-08T02:30', new_york)).to eq(Time.utc(2026, 3, 8, 7, 30)) # 3:30 AM EDT
-      expect(read('2026-03-08T02:30', los_angeles)).to eq(Time.utc(2026, 3, 8, 10, 30)) # 3:30 AM PDT
-      expect(read('2026-03-08T01:59', new_york)).to eq(Time.utc(2026, 3, 8, 6, 59))
-      expect(read('2026-03-08T03:00', new_york)).to eq(Time.utc(2026, 3, 8, 7, 0))
+      expect(described_class.read('2026-03-08T02:30', new_york)).to eq(Time.utc(2026, 3, 8, 7, 30)) # 3:30 AM EDT
+      expect(described_class.read('2026-03-08T02:30', los_angeles)).to eq(Time.utc(2026, 3, 8, 10, 30)) # 3:30 AM PDT
+      expect(described_class.read('2026-03-08T01:59', new_york)).to eq(Time.utc(2026, 3, 8, 6, 59))
+      expect(described_class.read('2026-03-08T03:00', new_york)).to eq(Time.utc(2026, 3, 8, 7, 0))
     end
 
     # Lord Howe Island moves its clocks by 30 minutes; a phone does the same.
     it 'moves a skipped time by as much as the clocks did' do
-      expect(read('2026-10-04T02:15', 'Australia/Lord_Howe')).to eq(Time.utc(2026, 10, 3, 15, 45))
+      expect(described_class.read('2026-10-04T02:15', 'Australia/Lord_Howe')).to eq(Time.utc(2026, 10, 3, 15, 45))
     end
 
     it 'leaves anything else to Rails, as it came' do
       ['2026-12-27T04:14:00.000Z', '2026-12-26T20:14-08:00', '2026-12-26 20:14', '2026-12-26', '', 'soon',
        '2026-13-26T20:14', '2026-12-26T25:14', "2026-12-26T20:14\nx", nil, 7].each do |value|
-        expect(read(value, los_angeles)).to equal(value)
+        expect(described_class.read(value, los_angeles)).to equal(value)
       end
-      expect(read('2026-12-26T20:14', nil)).to eq('2026-12-26T20:14')
+      expect(described_class.read('2026-12-26T20:14', nil)).to eq('2026-12-26T20:14')
     end
   end
 
