@@ -1,7 +1,7 @@
 ---
 id: S2F-220
 title: A spot's page shows today's and tomorrow's first light, sunrise, sunset, last light and moon
-status: needs_scott       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released       # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-038
 branch: card/S2F-220-spot-light-and-moon-card
 depends_on: []
@@ -304,3 +304,14 @@ Release watcher, 2026-12-25: **not released**.
 - Needs Scott: re-run iOS UI, then CI gate, on cd18eecd. Otherwise the next merge to main with a green gate deploys this code too and must be watched.
 
 Status: needs_scott
+
+Release watcher, 2026-12-26: **released** (replaces the 2026-12-25 "not released" above).
+- Deployed 904f3b9d809676cb42f75cf5625e0c6f3b3e71be (records PR 469, merged by Scott 01:42:06Z; carries cd18eecd) as Heroku v310, live 01:45:44Z. Previous: v309 (32adf9ac).
+- CI gate on 904f3b9d: success, https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51879058608/job/160393869277
+- Post-deploy gate: success (curl checks and Playwright smoke), https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51879493523
+- Sentry watch since 01:45:44Z, all healthy, no reasons: windows ending 01:56:32Z (9 min, 6 checks), 02:05:39Z (8 min, 5), 02:15:17Z (8 min, 5), 02:17:23Z (1 min, 2; covers minute 30).
+- Standing signals: no uptime issue seen since the release; latest monitor.yml run (2026-12-25 17:55Z, before the release) green.
+- I-163: no application error event seen. The newest error event returned is 2026-12-17T17:21:34Z, so "healthy" carries little error signal.
+- Flag: spot_light_times is off; no flag changed during the watch (Heroku still on v310 at 02:17Z). Nothing undone. No new fix idea.
+
+Status: released
