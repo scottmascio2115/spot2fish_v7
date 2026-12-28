@@ -1,6 +1,7 @@
 ---
 source: blog:tdd-everything-heroku-load-testing
-status: draft
+status: approved
+approved_by: scott
 blog: content/blog/2026-12-31-tdd-everything-heroku-load-testing.md
 images:
   - path: work/announcements/images/2026-12-31-tdd-everything-heroku-load-testing/01-discover.jpg
@@ -28,7 +29,7 @@ Most viewed Spot2Fish Engineering Blog posts
 
 ## Notes for Scott
 
-- Goes out Thursday 2026-12-31 at 7:00 AM ET (Scott, 2026-12-28), after the blog post answers 200, and only after his "post it" about this draft.
+- Goes out Thursday 2026-12-31 at 7:00 AM ET (Scott, 2026-12-28), after the blog post answers 200. He approved both on 2026-12-28.
 - Every fact is from the blog post.
 - Most viewed list: read from production view counts on 2026-12-28, about 12:55Z. Read again just before posting; only this list may change.
 - Privacy check: no user data, locations or internals. The image is the post's diagram.
