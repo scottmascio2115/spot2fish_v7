@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -366,3 +366,82 @@ Optional: "Design decisions" says the controller changes the attribute, "never t
 **CI is not a pass yet.** At the last look `CI gate` was still running: `Playwright e2e` and 2 mutation jobs in progress, `XCUITest` queued, every other check green or skipped as already passed. It must be green on this head before release.
 
 Review-only principles (new part; the rest as in round 2): 1 ok, 2 n/a, 3 n/a (none added), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (3 unit tests fail without the fix; the others are named as guards above), 10 n/a, 11 ok (the journey runs at phone width), 12 ok
+
+## Visual (head 23d9b0ab, 2026-12-28)
+Verdict: pass
+
+History: the `## Visual` section above passed `a81bf04e`. This is head `23d9b0ab238cbc9f9fdf1c7e399f7181fa078629` against main `f441ef7a`: same scratch database and port, `catch_local_time`, `offline_catch_queue` and the other catch flags on, browser in Los Angeles.
+
+**Compared (21 page captures x 4: desktop 1280 px and Pixel 7, light and dark):** `/`, `/discover`, `/feed` (the suite's fixed anchor, and a current one that is full of cards), `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, `/catches/new`, `/catches/1` and its edit form, `/spots/6` and its edit form, `/spots/new`, `/spots/510`, `/blog`, `/blog?tag=releases`, one post. Twice at 1% tolerance, once at zero.
+
+**Differences**
+- `/admin`, all four, every run: **intended** (criterion 6, "`/admin` shows counts only"). The new Catch times panel matches its neighbours, light and dark; on a phone its three cards wrap two and one. I looked at the panel and the two sections after it; the rest of the page moves down and was not read section by section. `admin-desktop.png`, `admin-phone-main-branch-dark.png`
+- `/catches/new`, zero tolerance only: **intended** (criterion 1). Only digits in "When?" change: 09:17 PM on main, 01:27 PM here. `new-form-phone-main-branch-diff.png`
+- `/profiles` (order of anglers) and the full feed ("2 minutes ago", "12 minutes ago"), zero tolerance only: **noise**. Main differs from itself in the same way.
+- Every other page is pixel-identical outside the masks (maps, charts, `time` elements).
+
+**Walk as QA Angler (desktop light, phone light, phone dark), the same steps on main and here**
+- The new part: a time changed to 8:30 PM, then a full page load away and Back. "When?" still shows 8:30 PM. The refused save and the edit form show it too.
+- The logbook card, the catch page and the spot form's catch picker say Dec 27, not Dec 28. After a save without signal the cleared form shows the phone's time and the saved message.
+- Against main, only the "When?" digits on the fresh and the cleared form differ, and "Last catch" in What works here on the phone (1 day ago on main, about 17 hours ago here): **intended**, 8:30 PM is now read in Los Angeles. `last-catch-main-branch.png`
+- No sideways scroll. The one script error, "Failed to fetch" from saving without signal, is on main too. `forms-phone.png`, `cards.png`
+
+**Already on main, not this card:** the Trophy Case hint breaks into three narrow columns; the plus icon in "Log a catch here" is oversized and off-centre; a refused save says "highlighted fields" but the empty species field is not highlighted; just after a save the "Log a Catch" page shows its heading, an empty body and the message.
+
+**Not looked at:** the win-back email, the shared page for a catch with a zone, the flag-off form, the iOS app. Map tiles are blocked in this session.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-230/visual/head-23d9b0ab/`
+
+## QA (round 2, 2026-12-28, head `23d9b0ab`)
+Verdict: pass
+
+Head `23d9b0ab238cbc9f9fdf1c7e399f7181fa078629`. History: round 1 `a81bf04e` pass; then the QA finding of 2026-12-28, found on PR 499's head `3ba5b0fa`. No tests added, nothing pushed.
+
+**The finding is fixed.** Same steps in Chromium, desktop and Pixel 7: change "When?" to yesterday 8:30 PM, type a weight, load another page in full, go Back. Both values stay and the saved catch has the right time, with the flag on and off, in Los Angeles, New York, Kolkata, Berlin and UTC. With the old controller put back, the same script shows "now" in all five zones and saves the wrong time.
+
+**Neighbours, flag on and off, desktop and phone** (Los Angeles; also Kolkata where marked *):
+
+| Case | Result |
+| --- | --- |
+| Validation error page (new form), time left alone or changed there, leave, Back * | time kept, saved right |
+| Edit form, untouched or changed, leave, Back; phone in the catch's zone or in Berlin * | time kept; a changed time is read in the catch's zone |
+| Refused edit (422), leave, Back | time kept, saved right |
+| Forward after Back, twice; Back, Forward, Back; changed again after Back * | time and weight kept, saved right |
+| Reload * | the whole form starts afresh, "When?" is now; same with the flag off |
+| The browser's own page cache (really used: `persisted: true`) | time and zone kept |
+| Untouched; emptied; typed on the keyboard; left by a full-load link | kept as left |
+| Back, then saved without signal | sent with the right time; the cleared form shows now |
+| iOS app's user agent (New York; Chromium, not the app) | time kept, saved right |
+| Turbo visit, Back | "When?" shows the opening time, so a change is lost; same with the flag off, accepted in review |
+
+**Not blocking: the known limit is wider than the review says.** If the time put back has the same digits as the current UTC time, it becomes now. In the US that is a time hours ahead, so it hardly matters. East of UTC it is a past time: in Berlin in winter, a catch set to exactly one hour ago became now (seen, desktop and phone). It needs a match to the minute at the moment of Back. Worth an idea before the flag goes to everyone, if anglers east of UTC matter.
+
+| # | Result | Evidence on this head |
+| --- | --- | --- |
+| 1 | pass | "an evening catch keeps its own day" (both zones), desktop and phone; request and Vitest examples |
+| 2 | pass | "a simple catch waits and is logged once", desktop and phone; `catch_time_spec.rb`, `offline_catch_form_controller.test.js` |
+| 3 | pass | "a refused save keeps the time", "editing from another time zone changes nothing", "Back keeps what the angler left in the form", desktop and phone; request examples |
+| 4 | pass | `catch_local_time_spec.rb`, `catch_spec.rb`, `catch_time_spec.rb`; browser with the flag off as above |
+| 5 | pass | `catch_local_time_spec.rb` (one example per place) and the service specs; not looked at again in a browser |
+| 6 | pass | admin journey, desktop and phone; request, Sentry, filter and admin specs |
+
+- **Run here:** `bin/e2e` "catch time", "catch form offline" and the admin journey: 36 passed. The card's 14 Ruby spec files: 642 examples, 0 failures, on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`. The two Vitest files: 85 passed. `bin/verify --fast`: passed (4,824 examples, 0 failures, 64 pending; 454 Vitest). `yarn budget`: `application.js` within its limit. `bin/spec-for` was not run separately.
+- **CI:** `CI gate` is red on this head. The one check that did not pass is `XCUITest (app + dev server)`, `cancelled`; I did not look into why. Everything else that ran is green. It must be green before release.
+- **Not covered:** Safari and the real iOS app.
+- **Screenshots:** `/mnt/project-files/feature-loop-2026-12-28/S2F-230/qa-23d9b0ab/` (the form after Back, flag on and off, desktop and phone).
+
+## Risk (head 23d9b0ab, 2026-12-28)
+Verdict: red
+
+History: round 1 (`30331125`): red (`Playwright e2e`; 1 gap). Round 2 (`8da05fa5`): auto_merge. Round 3 (`b7a610a5`): auto_merge. Round 4 (`25e69e2d`): red (no macOS runner). Round 5 below.
+
+Head `23d9b0ab238cbc9f9fdf1c7e399f7181fa078629`, main `f441ef7a4b07c48846218ee9f9619825e4ff6d56`.
+
+- **Why red:** `CI gate` on this head completed `failure`. The one check that did not pass is `XCUITest (app + dev server)`, `cancelled` on both attempts of [run 52385226598](https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52385226598): "The job was not acquired by Runner of type hosted even after multiple attempts". No step ran, so no test passed or failed on this head.
+- **It ships through PR 499:** head `255e9de3` contains this head and its `CI gate` is green, XCUITest included. That verdict is `auto_merge` (S2F-233's card). It does not make this head's gate green, and PR 490 is not to be merged on its own.
+- **Script:** `auto_merge` (exit 0), tier high, 105 structural points (auth +20, spot_privacy +20, schema +15, config +15, jobs_mail +5, admin +5, size +25), 44 files, 1,571 lines.
+- **Coverage:** changed lines 100% (50/50); the tier needs 95%. Taken from the full run at `255e9de3` (7,414 examples, 0 failures, 64 pending); no `.rb` file differs between the two heads.
+- **Hard stops:** none. **Gaps:** none (0).
+- **Migrations pass (`30331125`): still holds.** The migration and `db/schema.rb` are byte-identical at `23d9b0ab` (blobs `d9fab939`, `0a262940`), as are `script/upgrade_path` and `spec/migrations`. `bin/migration-guard` run again at `255e9de3`: pass.
+- **Privacy pass (`bf14eef1`): its files are not all byte-identical.** `app/services/catch_time.rb`, `catch_zone_controller.js` and `offline_catch_form_controller.js` changed since. I read that delta: an unknown stored zone is read as UTC, and a time the browser restored in "When?" is kept. No new output, log or request field carries the zone, so the pass stands on that reading, not on identity. The migration is identical. LOW I-262 (privacy policy) still stands before the flag goes past admins.
+- **Rollback:** see S2F-233's card, `## Risk (head 255e9de3)`.

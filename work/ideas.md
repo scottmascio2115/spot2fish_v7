@@ -2268,3 +2268,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: with more than one page of the feed loaded, pressing Back at the instant the next page opens lands the reader at the end of page one (phone: 17,351 px down to about 11,976). Turbo has not stored its copy of the feed yet, so it fetches only page one. Before S2F-233 the reader landed at the top.
 - Proposal: keep the loaded pages (or the page count) in the feed's address or history state, using the same `seed` and `at`.
 - Risks: feed paging must stay deterministic.
+
+## I-272: After Back, a catch time that equals the current UTC time becomes now
+- Date: 2026-12-28 · Kind: health · Source: qa (S2F-230) · Status: new
+- Problem: with `catch_local_time` on, if the "When?" the browser puts back has the same digits as the current UTC time, to the minute, the form takes it for its own default and changes it to now. East of UTC that can be a real past time: in Berlin in winter, a catch set to exactly one hour ago became now (seen on desktop and phone). In the US it only touches times hours ahead.
+- Proposal: mark a changed "When?" in the form itself, instead of comparing digits. Judge before the flag goes to everyone.
+- Risks: `application.js` is close to its size limit.

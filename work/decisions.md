@@ -999,3 +999,4 @@ the bottom. Format:
 - 2026-12-28 20:52Z orchestrator: PR 499 at 3ba5b0fa: review approve, QA pass, risk red only because the iPhone job found no simulator (0 tests ran). QA found a fault in S2F-230 (Back resets a changed When?), so S2F-230 goes back to a developer (qa 1); the fix is carried into PR 499.
 - 2026-12-28 21:08Z orchestrator: the When? reset on Back is fixed in PR 490 (23d9b0ab) and carried into PR 499 (255e9de3). A real change, so both go back through review, QA and the pre-merge checks.
 - 2026-12-28 21:14Z orchestrator: review approved PR 490 at 23d9b0ab and PR 499 at 255e9de3, 0 findings each. QA and visual checks next.
+- 2026-12-28 23:12Z orchestrator: QA and visual passed PR 490 (23d9b0ab) and PR 499 (255e9de3). CI gate: green on 499; red on 490, whose iPhone job was cancelled. Plan: one merge of PR 499, which contains 490, pressed by Scott; risk score running. Filed I-272.

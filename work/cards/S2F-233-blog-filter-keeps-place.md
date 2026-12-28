@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: in_qa
+status: in_checks
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: red/high
+risk: auto_merge/high
 pr: 499
 ---
 
@@ -270,3 +270,65 @@ Before merging:
 Review-only principles: 1 n/a, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (tests unchanged; red first per `## Dev`), 10 n/a, 11 ok (no new UI; the e2e test runs at 390 px), 12 ok
 
 History: round 1 `3d432b9a` approve; round 2 `3ba5b0fa` approve.
+
+## Visual (head 255e9de3, 2026-12-28)
+Verdict: pass
+
+History: the `## Visual` section above passed `3d432b9a`. This is head `255e9de346eee89a1f4d556d66a51ed20da74d73`, stacked on S2F-230 (`23d9b0ab`), against main `f441ef7a`: same scratch database and port, browser in Los Angeles.
+
+**Compared (21 page captures x 4: desktop 1280 px and Pixel 7, light and dark):** the suite's default pages, plus a full feed, the catch form, a catch and its edit form, two spots, the spot forms, `/blog`, `/blog?tag=releases` and one post. Twice at 1% tolerance, once at zero.
+
+**Differences: none from this card**
+- `/admin` (new Catch times panel) and the "When?" digits on `/catches/new`: **intended**, they come from S2F-230. `/admin` is pixel-identical to S2F-230's head.
+- `/profiles` order and "minutes ago" in the feed, zero tolerance only: **noise**. Main differs from itself in the same way.
+- `/catches/1`, phone dark, one zero-tolerance run: **noise**. A few pixels at a card corner, one colour step out of 255; the other runs match.
+- The three blog pages are pixel-identical to main.
+
+**Walk (desktop light, phone light, phone dark), the same steps on main, S2F-230 and here**
+- Filter the blog by Releases, open a post, go Back the moment it opens: main and S2F-230 land at the top (0 px); here the list is back at the reader's place (776 px on desktop, 1,280 px on the phone). **Intended** (criterion 1). `quick-back-phone-230-then-233.png`, `quick-back-desktop-230-then-233.png`
+- Back at a normal pace returns to the same place, and Forward returns to the reader's place in the post (900 px). The post opens at its top. `blog-phone-walk.png`
+- The catch form, logbook, catch and spot screens match S2F-230's, except the clock digits. No sideways scroll.
+
+**Not looked at:** the iOS app. Map tiles are blocked in this session. The faults already on main are listed in S2F-230's section for `23d9b0ab`.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-233/visual/head-255e9de3/`
+
+## QA (round 3, 2026-12-28, head `255e9de3`)
+Verdict: pass
+
+Head `255e9de346eee89a1f4d556d66a51ed20da74d73`, on top of S2F-230 at `23d9b0ab`. History: round 1 `3d432b9a` pass; round 2 `3ba5b0fa` pass, with a finding for S2F-230. No tests added, nothing pushed.
+
+| Criterion | Result | Evidence on this head |
+| --- | --- | --- |
+| 1. A quick Back keeps the place on the blog | pass | "going back the moment a post opens keeps the reader's place in the blog list": 20 of 20. With the module emptied: 3 of 3 failed, 1,442 px off. `restore_scroll.test.js` passes. |
+| 2. Normal Back, focus and status line unchanged | pass | "filtering the blog keeps the reader's place and the keyboard focus": 20 of 20. `blog_list_controller.test.js` passes. |
+| 3. Scrolling is recorded again; other history entries never stop it | pass | `restore_scroll.test.js` passes. `e2e/turbo.spec.ts`: both tests, 5 of 5 each. |
+| 4. 20 runs in a row, normal and slowed 12 times | pass | Both blog tests: 40 of 40 at normal speed, 40 of 40 slowed (throttling not committed). |
+
+- **S2F-230's finding, on this head too: fixed.** The full set of its Back checks (S2F-230's QA round 2) passed with the flag on and off, desktop and phone: 106 of 106 each way. The browser's own page cache keeps the changed time too.
+- **S2F-230 journeys here:** "catch time" and "catch form offline", desktop and phone: 34 passed.
+- **Run here:** `yarn test` 586 passed; `yarn budget` (`application.js` within 167,200 B); `bin/app-map --check`; `bin/verify --fast` passed (4,824 examples, 0 failures, 64 pending; 459 Vitest). `bin/spec-for` was not run separately. `SPEC_CLOCK` runs: only on S2F-230's head; this card adds no Ruby.
+- **CI:** `CI gate` is green on this head, `XCUITest` included.
+- **Not covered:** Safari and the iOS app.
+
+## Risk (head 255e9de3, 2026-12-28)
+Verdict: auto_merge
+
+History: round 1 (head `3ba5b0fa`): red (XCUITest ran no tests, `CI gate` failed; script `auto_merge`). The `## Risk` section above is that round.
+
+Head `255e9de346eee89a1f4d556d66a51ed20da74d73`, main `f441ef7a4b07c48846218ee9f9619825e4ff6d56`. This is the verdict for merging PR 499 with a merge commit. It is the whole diff against main, so it ships S2F-233 and S2F-230 (PR 490, `23d9b0ab`) together.
+
+- **CI:** `CI gate` `success`. Every check run is `success` or `skipped` (`Already passed on its pull request?`). `XCUITest (app + dev server)` really ran this time (`bin/ios-test`, full suite, "all checks passed"), on both cards together.
+- **Script:** `auto_merge` (exit 0), tier high, 105 structural points, 50 files, 1,683 lines: auth +20 (`catch_form_from_phone.rb`), spot_privacy +20 (spot form and patterns views), schema +15, config +15 (`filter_parameter_logging.rb`), jobs_mail +5, admin +5, size +25. All 105 points are S2F-230's.
+- **Coverage:** changed Ruby lines 100% (50/50); the tier needs 95%. No uncovered lines. S2F-233 adds no Ruby.
+- **Local run at this head:** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs here): 7,414 examples, 0 failures, 64 pending. System specs rely on CI, where `RSpec (system)` is green.
+- **Hard stops:** none.
+- **Gaps:** none (0). No raise of the script's score.
+- **Not proven:** S2F-230's own head has a red `CI gate` (its card). Safari and the real iOS app were not walked.
+
+Rollback (production v332, `f441ef7a`):
+- Roll the code back to v332. Do not roll the migration back: `catches.caught_at_zone` is nullable, and `f441ef7a` never names it (`git grep`, no hits).
+- The `Old release on the new schema` check boots `954fc19c` (`db/rollback_safety.yml`), not v332. For v332 the assurance is the additive column and the grep, not a CI boot.
+- Stored catches keep the right moment. v332 shows them on the UTC day.
+- `catch_local_time` is at stage `off` in the registry (production settings not read). `flag-off` hides the zone field on new forms only; zoned catches keep their zone display. Where the flag was on, a form opened before a code rollback and sent after it would be read as UTC.
+- The blog Back fix (`restore_scroll.js`) has no flag and applies to every page: undo it by rolling back or reverting.
