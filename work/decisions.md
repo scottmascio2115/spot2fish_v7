@@ -995,3 +995,5 @@ the bottom. Format:
 - 2026-12-28 19:25Z orchestrator: auto mode denied the merge of PR 490 (releaser, one attempt). Scott asked to press Merge. Filed I-271.
 - 2026-12-28 19:32Z orchestrator: S2F-233 visual pass. The coordinator attached Scott's words on the block (15:54Z "we are up to 15 prs open, lets work to get those merged today", 18:37Z "continue merging prs"), so the releaser tries PR 490 once more.
 - 2026-12-28 releaser: S2F-230 (PR 490) not merged; auto mode denied the merge call a second time. Not retried. Production stays on v331 (27c683c8).
+- 2026-12-28 20:22Z orchestrator: S2F-230 at 25e69e2d: diff identity same, but CI gate red because the iPhone tests got no Mac runner (both attempts). Nothing failed. PR 499 (3ba5b0fa) contains that head; if its own gate goes green with XCUITest, merging 499 with a merge commit ships both, as S2F-202 did for S2F-220 on 12-25.
+- 2026-12-28 20:52Z orchestrator: PR 499 at 3ba5b0fa: review approve, QA pass, risk red only because the iPhone job found no simulator (0 tests ran). QA found a fault in S2F-230 (Back resets a changed When?), so S2F-230 goes back to a developer (qa 1); the fix is carried into PR 499.

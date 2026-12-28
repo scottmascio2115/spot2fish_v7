@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -14,8 +14,8 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [migration, frontend, spot-privacy, admin, test]
-attempts: { review: 1, qa: 0, tests: 1, conflicts: 0, refine: 1 }
-risk: auto_merge/high
+attempts: { review: 1, qa: 1, tests: 1, conflicts: 0, refine: 1 }
+risk: red/high
 pr: 490
 ---
 
@@ -173,7 +173,12 @@ Verdict: approve
 
 History: round 1 (2026-12-28, head `bf14eef1`): changes, 2 findings (an e2e flake with no idea of its own; a 500 when editing a catch whose stored zone the server lost).
 
-Diff identity: same (second catch-up, 2026-12-28), so the approval stands for head `b7a610a50785b43f478f99b971a19e5f14c5b457`.
+Diff identity: same (third catch-up, 2026-12-28), so the approval stands for head `25e69e2d681fbf69d85860810862bf18c561712e`.
+- old base `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, old head `b7a610a50785b43f478f99b971a19e5f14c5b457`, new main `f441ef7a4b07c48846218ee9f9619825e4ff6d56`, new head `25e69e2d681fbf69d85860810862bf18c561712e`.
+- `bin/catch-up-check`: exit 0, clean. Compared by hand too: the two diffs are the same in all 44 files (`index` lines ignored). None of the files `main` brought in is one the card changes.
+- **CI:** `CI gate` was still running on `25e69e2d` at the last look, waiting for `XCUITest` (queued); every other check that ran is green. Not a pass yet: it must be green before release.
+
+Earlier catch-up: Diff identity: same (second catch-up, 2026-12-28), so the approval stood for head `b7a610a50785b43f478f99b971a19e5f14c5b457`.
 - old base `f7aa08000e0b3cc48967b5f1782585abc6eddd25`, old head `8da05fa575b534e789ff0505508ce5704cf7e59b`, new main `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, new head `b7a610a50785b43f478f99b971a19e5f14c5b457`.
 - `bin/catch-up-check`: exit 0, clean. Compared by hand too: the same diff for every file (`index` lines ignored), and the same added and removed lines in `docs/app_map.yml`.
 - **Test-only commit `8da05fa5`, read in full, no finding:** `spec/requests/catches_spec.rb` +31, the only file changed since `30331125`. Two `PATCH /catches/:id` examples through the real controller, no stubs, nothing removed or loosened: "When?" sent as shown keeps the stored seconds while another field is saved, and a changed one is read in the catch's zone. By reading, both fail without the change. Not run by me; `RSpec (non-system)` is green on the new head.
@@ -249,16 +254,16 @@ Head `a81bf04e` against main `b3502a53`, 2026-12-28. Same scratch database and p
 Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-230/visual/`
 
 ## Conflicts
-History: 2026-12-28 catch-up 1 (main `4fefbbdf`, head `aea22332`) and catch-up 2 (main `f7aa0800`, head `30331125`), both resolved, clean; catch-up 3 (main `27c683c8`), below.
+History: 2026-12-28 catch-up 1 (main `4fefbbdf`, head `aea22332`), catch-up 2 (main `f7aa0800`, head `30331125`) and catch-up 3 (main `27c683c8`, head `b7a610a5`), all resolved, clean; catch-up 4 (main `f441ef7a`), below.
 
-- Merged main `27c683c8` into the branch. Git reported no conflicts and nothing was edited by hand. New head `b7a610a50785b43f478f99b971a19e5f14c5b457`, pushed.
-- No file changed on both sides. Main brought blog changes, their specs and `work/` records.
-- Quick check on the new head: `bin/verify --fast` passed (4,797 examples, 0 failures, 64 pending; 447 Vitest). Not run: `bin/e2e`, `bin/lint` (nothing conflicted). `CI gate` on the new head: not waited for.
+- Merged main `f441ef7a` into the branch. Git reported no conflicts and nothing was edited by hand. New head `25e69e2d681fbf69d85860810862bf18c561712e`, pushed.
+- No file changed on both sides. Main brought gem updates (`Gemfile.lock`), the approved table drops in the migration guard with their specs, the `rollback-safety.yml` change, docs and `work/` records.
+- Quick check on the new head: `bin/migration-guard --base origin/main` passed (1 migration); `bin/verify --fast` passed (4,824 examples, 0 failures, 64 pending; 447 Vitest). Not run: `bin/e2e`, `bin/lint` (nothing conflicted). `CI gate` on the new head: not waited for.
 
 Verdict: resolved
 
 Catch-up: clean
-- old base `f7aa08000e0b3cc48967b5f1782585abc6eddd25`, old head `8da05fa575b534e789ff0505508ce5704cf7e59b`, new main `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, new head `b7a610a50785b43f478f99b971a19e5f14c5b457`
+- old base `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, old head `b7a610a50785b43f478f99b971a19e5f14c5b457`, new main `f441ef7a4b07c48846218ee9f9619825e4ff6d56`, new head `25e69e2d681fbf69d85860810862bf18c561712e`
 - `bin/catch-up-check` exit 0, no reasons listed
 
 ## Migrations
@@ -292,16 +297,18 @@ Round trip (scratch database `spot2fish_guard_s2f_230`, dropped after):
 Also run: `spec/migrations/add_caught_at_zone_to_catches_spec.rb` and `rollback_roundtrip_spec.rb`, 9 examples, 0 failures. Not run: the `Rollback safety` and `Upgrade path` workflows (CI).
 
 ## Risk
-Verdict: auto_merge
+Verdict: red
 
-History: round 1 (2026-12-28, head `30331125`, main `f7aa0800`): red (`Playwright e2e` failed on `e2e/pages.spec.ts:208`; script `more_tests`, 1 gap). Round 2 (head `8da05fa5`): auto_merge, gap closed. Round 3 (below).
+History: round 1 (2026-12-28, head `30331125`): red (`Playwright e2e`; script `more_tests`, 1 gap). Round 2 (head `8da05fa5`): auto_merge, gap closed. Round 3 (head `b7a610a5`, main `27c683c8`): auto_merge. Round 4 (below).
 
-Head `b7a610a50785b43f478f99b971a19e5f14c5b457`, main `27c683c8d5f898b22e98346b81553f7cdf4d13cf`, 2026-12-28. The delta since round 2 is the catch-up merge of main; `bin/catch-up-check` (run again here) says clean, exit 0.
+Head `25e69e2d681fbf69d85860810862bf18c561712e`, main `f441ef7a4b07c48846218ee9f9619825e4ff6d56`, 2026-12-28. The delta since round 3 is the catch-up merge of main; `bin/catch-up-check` (run again here) says clean, exit 0.
 
+- **Why red:** `CI gate` on this head completed `failure`. Its one failed job is iOS UI `XCUITest (app + dev server)`, conclusion `cancelled` on both attempts of [run 52371806373](https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52371806373). Attempt 2 is annotated "The job was not acquired by Runner of type hosted even after multiple attempts", so no macOS runner picked it up. No test failed, but XCUITest has not run on this head.
+- **What would clear it:** re-run the iOS UI failed job, then re-run `CI gate` (`docs/ci.md`, "No macOS runner"; the automatic requeue acts only on a first attempt and is used up). Then score again. No code or test change is asked for. Not re-run by me.
 - **Script:** `auto_merge` (exit 0), tier high, 105 structural points: auth +20 (`catch_form_from_phone.rb`), spot_privacy +20 (spot form and patterns views), schema +15, config +15 (`filter_parameter_logging.rb`), jobs_mail +5, admin +5, size +25. 44 files, 1,463 lines.
 - **Coverage:** changed lines 100% (50/50); the tier needs 95%. No uncovered lines.
-- **Local run:** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs here): 7,387 examples, 0 failures, 64 pending. System specs rely on CI, where `RSpec (system)` is green.
-- **CI on this head:** `CI gate` completed `success`; of 38 check runs the others are `success` or `skipped` (`Already passed on its pull request?`), none failed.
+- **Local run:** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs here): 7,414 examples, 0 failures, 64 pending. System specs rely on CI, where `RSpec (system)` is green.
+- **Other checks on this head:** every other check run is `success` or `skipped` (`Already passed on its pull request?`), including `RSpec`, `Playwright e2e`, the 4 mutation jobs and `Old release on the new schema`.
 - **Hard stops:** none.
 - **Gaps:** none (0).
 
@@ -321,3 +328,7 @@ New head `8da05fa575b534e789ff0505508ce5704cf7e59b` (was `30331125`), test-only:
 - 2026-12-28 releaser, before merge: live is Heroku v331, commit 27c683c8d5f898b22e98346b81553f7cdf4d13cf (rollback target). Checks re-run on head b7a610a50785b43f478f99b971a19e5f14c5b457: `CI gate` success (includes the old-release-on-new-schema check), hard stops none, slot free, PR mergeable and contains main. Approval: Scott, 14:56Z decision card "Merge PR 489, then 490".
 - 2026-12-28 releaser: not merged. Auto mode denied the merge call (reason given: Destructive or Unwanted Actions). Not retried. PR 490 is still open; production stays on v331 (27c683c8).
 - 2026-12-28 releaser, second attempt (about 19:28Z): checks re-run on head b7a610a5 (main 27c683c8, `CI gate` success, `Old release on the new schema` success, hard stops none, slot free, v331 current). Auto mode denied the merge call again (reason given: Destructive or Unwanted Actions). Stopped: no other method, no retry. PR 490 is still open; production stays on v331 (27c683c8).
+
+### QA finding, 2026-12-28 (found on PR 499's stacked head 3ba5b0fa, belongs to this card)
+Verdict: fail
+1. With `catch_local_time` on, leaving the catch form by a full page load and pressing Back resets a changed "When?" to now, while every other typed field stays. Yesterday 8:30 PM became today 12:33 PM (6 of 6 runs; not with the flag off, and not caused by S2F-233). Likely cause: `catch_zone_controller.js` overwrites the value the browser restored. Fix: never overwrite a value the angler or the browser put there; add a unit test and an e2e journey that fail first.

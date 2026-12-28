@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: red/high
 pr: 499
 ---
 
@@ -100,40 +100,42 @@ For the reviewer:
 - `script/bundle_budget.mjs` has a line the card did not foresee: `restore_scroll.js: 300`. esbuild also builds every top-level file on its own (as for `frame_missing.js`), and `yarn budget` fails on a bundle without a budget. No existing limit changed.
 - Holding ends only on `turbo:before-render`, as the card says. From reading Turbo, not tested: if a Back that needs a fetch is replaced by a visit that renders no page (a frame link that also updates the address), scrolling stays unrecorded until the next page render.
 
+Catch-up, 2026-12-28, head `3ba5b0fabea6c5c4cb6530451262c2280be28343`:
+- Merged PR 490's branch (S2F-230) at `25e69e2d`, which contains main `f441ef7a`. No conflicts. PR 490 must merge first, with a merge commit.
+- `application.js` is 167,146 B gzipped (167,092 B without this module). Its limit goes from 167,100 to 167,200 B, per the Judge line; no other limit changed. This replaces the "Size" line above.
+- Passed: `yarn budget`, `bin/verify --fast` (4,824 examples, 0 failures, 64 pending; 452 JS tests), `bin/lint`, `bin/tests-accompany-code`, `bin/app-map --check`, and both blog tests with `bin/e2e e2e/pages.spec.ts -g "reader's place"`. The 20-run and slowed-CPU runs were not repeated.
+- `CI gate`: not finished at hand-off.
+
 ## Review
-Round 1, 2026-12-28. Range `a7a8b079..3d432b9a` (`git diff` on the merge base with `main` at `27c683c8`). `CI gate` on `3d432b9a`: completed, success.
+Round 2 (catch-up), 2026-12-28. Old range `a7a8b079..3d432b9a`, new range `25e69e2d..3ba5b0fa` (stacked on S2F-230, PR 490).
+
+Diff identity: differs, in one file, so this round is a review of the whole new diff and not a carried-over verdict. `bin/catch-up-check` reports "not clean" for `script/bundle_budget.mjs` only. A line-by-line comparison of the two diffs shows nothing else but moved line numbers in `docs/app_map.yml`. QA and the pre-merge checks need a pass on `3ba5b0fa` too.
 
 Verdict: approve
 
 Findings: none blocking.
 
-Criteria:
-1. Met. Own probe (place 900 px): landed 0 with the module left out of the bundle, 900 with it.
-2. Met. The line-208 test is unchanged. Both blog tests passed 5 of 5 each here.
-3. Met. Unit examples for the render, for no state and for another script's state.
-4. Not repeated at 20 or with the CPU slowed; the developer's 40 of 40 twice is taken from `## Dev`.
+The changed file, `script/bundle_budget.mjs`: `application.js` limit 167,100 to 167,200 B, with the reason beside it and in the commit.
+- Measured here: 167,146 B, and 167,092 B without the module. So the module adds 54 B and the comment's numbers are right.
+- It is the measured size rounded up to the next 100 B, as the Judge line says, and under the judge's 167,300 B ceiling. No other limit changed.
 
-Does the hold ever fail to end? Each case was run in Chromium against this head's bundle and one without the module, then checked for whether a listener added after Turbo's still heard scrolls:
+Do S2F-230 and this card interact? No fault found.
+- By reading: S2F-230 adds a Stimulus controller that sets the "When?" value and the zone when the catch form connects. It has no scroll, history or Turbo listener, and moves nothing on the page. This card only stops `scroll` events, and only between Back and the next render. On Back, the form connects after that render has started, when the hold is already over.
+- By running, both in one bundle on `3ba5b0fa`: S2F-230's four "catch time" journeys on desktop and phone (two of the four go Back to the catch form), both blog tests and the Turbo back/forward test: 13 of 13 with the two sign-in setups, one run. Unit tests of the four files concerned: 87 of 87.
 
-| Case | Result with the module |
-| --- | --- |
-| Back needs a fetch, reader clicks a tag filter (frame link that advances the address) | Ends; place kept (900, and 1,100 after more scrolling). Same as without |
-| Back's fetch fails, or is stopped (`window.stop()`) | Turbo reloads the page, which resets the module |
-| Back answered with a 500 | Ends: the error page renders through `turbo:before-render` |
-| Back over an in-page `#` link | Ends |
-| Back to a non-Turbo page (`/up`), then Forward | Ends |
-| Two Backs 5 ms apart, then Forward | Ends; both places kept |
-| Back needs a fetch, reader submits a form outside a frame that answers with a turbo stream (simulated form) | Stays held until the next page render |
+Criteria: 1 to 3 met, tests unchanged since round 1 and passing on this head. 4: the 20-run and slowed-CPU runs were not repeated on this head, by the developer or here.
 
-- The last row is the only one found that stays held, and it does no harm: Turbo has cancelled the Back, so the old page is on screen under the list's address, and the dropped positions belong to the wrong page. Leaving and coming back landed at 900, the right place; without the module it landed at 350.
-- The frame-link worry in `## Dev` ("For the reviewer") does not happen: a frame link that updates the address also makes Turbo send `turbo:before-render`, with `willRender` false.
-- iOS shell: read, not run. Nothing in `ios/Spot2fish` or `app/javascript` drives web history, so native back does not go through `popstate` and the hold does not start. XCUITest passed in CI.
+Before merging:
+- `CI gate` on `3ba5b0fa` was still running when this was written (RSpec, Playwright, mutation and XCUITest unfinished; nothing red). This approval does not replace it.
+- PR 490 merges first. PR 499 targets `main`, so until then it also carries S2F-230's changes, which this review did not judge.
 
 Optional:
-- `app/javascript/restore_scroll.js:13`: the capture listener also stops scroll events from elements inside the page while holding. Nothing in `app/javascript` listens for those today; `event.target === document` would limit it to the page's own scroll, but would let through the synthetic event `blog_list_controller.js:28` sends on `window`.
+- `app/javascript/restore_scroll.js:13`: the capture listener also stops scroll events from elements inside the page while holding. Nothing in `app/javascript` listens for those today.
 - If Back lands while the post is still rendering, that render's `turbo:before-render` could end the hold early and the old fault could return. From reading Turbo, not reproduced; no worse than before this change.
 
 Review-only principles: 1 n/a, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (the two new-behaviour unit tests and the e2e test failed first per `## Dev`; the three guard examples pass either way, as stated there), 10 n/a, 11 ok (no new UI; the e2e test runs at 390 px), 12 ok
+
+History: round 1, 2026-12-28, `a7a8b079..3d432b9a`: approve, no findings, `CI gate` green. It tried seven ways for the hold to stay on; only a form answered with a turbo stream during a fetched Back did, harmlessly, until the next render.
 
 ## QA
 2026-12-28, round 1, head `3d432b9a`. No commits pushed. `CI gate` is green on this head, as are `Playwright e2e`, `Tests accompany code` and `Changed JS lines are tested`.
@@ -163,6 +165,44 @@ Not covered: Safari/WebKit (not installed here) and the iOS app (out of scope). 
 
 Verdict: pass
 
+### Round 2, 2026-12-28, head `3ba5b0fa` (S2F-233 on top of S2F-230)
+No commits pushed; no tests added. History: round 1 `3d432b9a` pass (above).
+
+| Criterion | Result | Evidence on this head |
+| --- | --- | --- |
+| 1. A quick Back keeps the place on the blog | pass | `e2e/pages.spec.ts` "going back the moment a post opens...": 20 of 20. With the module left out of the bundle: 3 of 3 failed, 1,442 px off. Unit example passes. |
+| 2. Normal Back, focus and status line unchanged | pass | "filtering the blog keeps the reader's place...": 20 of 20. `blog_list_controller.test.js` passes. |
+| 3. Scrolling is recorded again; other history entries never stop it | pass | `restore_scroll.test.js` passes. `e2e/turbo.spec.ts` "navigates without full reloads...": 20 of 20. |
+| 4. 20 runs in a row, normal and slowed 12 times | pass | Both blog tests: 40 of 40 at normal speed, 40 of 40 slowed (throttling not committed). |
+
+- **S2F-230 journeys:** `bin/e2e e2e/journeys.spec.ts -g "catch time|catch form offline"`: 32 of 32, desktop and phone.
+- **Size:** `yarn budget` passes, `application.js` 167.1 of 167.2 kB.
+
+Back to a half-filled catch form (throwaway script, not committed; Los Angeles, desktop and Pixel 7, with this bundle and with the module left out; left at 260 px):
+
+| How the angler left | Place after Back | What is in the form |
+| --- | --- | --- |
+| Turbo visit, quick Back | Phone 260; desktop 185, the bottom of the page now that "Add details" is closed. Without the module: 0 on both | A fresh form; "When?" is the phone's time now |
+| Turbo visit, normal Back | 260, same without the module | Species kept; weight, bait and notes empty; "When?" is the phone's time now |
+| Full page load, then Back | 260 on the phone, 185 on desktop, same without the module | Species text, weight, bait and notes kept, species pick lost; "When?" see the finding |
+
+So the module changes only the place, never the form's contents. The form had a new UUID each time, and finishing it (setting "When?" again) logged one catch at the right time. After a quick Back, a catch saved offline waited, was sent once, and had the right time.
+
+Finding, from S2F-230, not from this card (same without the module):
+- **With `catch_local_time` on, a full-load Back resets a changed "When?" to now, while the other typed fields stay.** Yesterday 8:30 PM became today 12:33 PM, so a catch saved without looking gets the wrong time. With the flag off, 8:30 PM stays.
+- Repro: flag on, `/catches/new`, change "When?" and type a weight, load another page in full (not a Turbo link), go Back. 6 of 6 runs with this bundle.
+- Likely cause, from reading the code: the browser puts the typed time back without marking the field as typed in, and the hidden zone field is blank again, so `catch_zone_controller.js` sets the `value` attribute and overwrites it. Its comment says a typed time stays.
+- Limits: Playwright turns off the browser's own page cache, which may hide this in a real browser. Not tried in Safari or the iOS app. A plain reload empties the whole form with the flag on or off.
+- The flag's stage is `off`, so nobody gets this on release. Fix it before the flag goes to admins. No existing test covers it.
+
+Gates: `bin/verify --fast` passed (4,824 examples, 0 failures, 64 pending; 452 Vitest). `bin/spec-for` on the card's JS and budget files passed (2,979 examples, 0 failures, 64 pending; 84 Vitest). `bin/app-map --check` OK. `catch_local_time`, `catch_time` and `catches` specs: 202 examples, 0 failures under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`.
+
+CI: `CI gate` is red; the one failed job is `XCUITest (app + dev server)`, see `## Risk`. RSpec, Playwright, mutation, `Tests accompany code` and `Changed JS lines are tested` are green. The gate must be green before release.
+
+Run in a separate checkout (`S2F-233-qa2`, removed), because other agents were running e2e in and beside this card's worktree.
+
+Verdict: pass
+
 ## Visual
 2026-12-28, round 1, head `3d432b9a` against its own base `a7a8b079`, same scratch database and port.
 
@@ -177,3 +217,27 @@ Not caused by this card (same on the base): on the phone spot page at the top of
 Not covered: maps, videos, dates and the onboarding tour card are masked by the suite, and map tiles are blocked in this session. Scroll position after Back is QA's, not checked here.
 
 Verdict: pass
+
+## Risk
+Verdict: red
+
+History: round 1 (2026-12-28, head `3ba5b0fa`): red (XCUITest ran no tests, `CI gate` failed; script `auto_merge`).
+
+Head `3ba5b0fabea6c5c4cb6530451262c2280be28343`, main `f441ef7a4b07c48846218ee9f9619825e4ff6d56`. This is the whole diff against main: it is stacked on S2F-230 (PR 490, `25e69e2d`), and merging PR 499 ships both cards.
+
+- **Why red:** `CI gate` completed `failure`. The one failed check is `XCUITest (app + dev server)` ([run 52377367968](https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52377367968/job/162008734747), attempt 1). **XCUITest did not run:** 0 tests total, 0 passed, 0 failed. `bin/ios-test` booted simulator `2842ADE0-EA39-4B18-B79F-3874B9EB5ECE` (iPhone 17, Xcode 26.6), then `xcodebuild` exited with "Unable to find a device matching the provided destination specifier" and listed only placeholder iOS destinations.
+- **Reading of it:** a fault on the hosted runner, not in this diff (neither card changes `ios/`, `bin/ios-test` or the workflow; the same workflow passed on main `f441ef7a`). The automatic requeue does not cover it, because it acts only on a job that ran no step.
+- **What XCUITest has and has not seen:** last passes were on `3d432b9a` (S2F-233 alone, run 52354331293) and `b7a610a5` (S2F-230, run 52357426825). It has never run on the two together, nor on S2F-230's own head `25e69e2d` (no runner, run 52371806373, attempt 2).
+- **What would clear it:** a fresh iOS UI run that really executes the tests (re-run the failed job, then `CI gate`, as `docs/ci.md` describes for a run that got no usable runner; or a new push), then score again. No code or test change is asked for. Nothing was re-run by me.
+- **Script:** `auto_merge` (exit 0), tier high, 105 structural points, 50 files, 1,575 lines. It does not read CI.
+
+| Part | Points and factors | Changed lines |
+| --- | --- | --- |
+| S2F-230 (main to `25e69e2d`) | all 105: auth +20 (`catch_form_from_phone.rb`), spot_privacy +20 (spot form and patterns views), schema +15 (migration, `schema.rb`), config +15 (`filter_parameter_logging.rb`), jobs_mail +5, admin +5, size +25 | the Ruby lines scored below; migration and flag `catch_local_time` |
+| S2F-233 (`25e69e2d` to head) | 7 files: `restore_scroll.js` (new, 15 lines), one import in `application.js`, bundle budget, app map, a doc and two specs; no flag, and it applies to every page | JS only: CI "Changed JS lines are tested" green (developer measured 6 of 6 lines, 4 of 4 branches) |
+
+- **Coverage:** changed Ruby lines 100% (50/50); the tier needs 95%. No uncovered lines.
+- **Local run:** own worktree and database, `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs here): 7,414 examples, 0 failures, 64 pending. `RSpec (system)` is green in CI on this head.
+- **Other checks on this head:** all `success` or `skipped` (`Already passed on its pull request?`), including `RSpec`, `Playwright e2e`, the 4 mutation jobs, `Old release on the new schema` and `Deployed schema migrates to this commit`.
+- **Hard stops:** none.
+- **Gaps:** none (0). No raise of the script's score.
