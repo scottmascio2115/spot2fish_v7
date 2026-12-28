@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -332,3 +332,12 @@ New head `8da05fa575b534e789ff0505508ce5704cf7e59b` (was `30331125`), test-only:
 ### QA finding, 2026-12-28 (found on PR 499's stacked head 3ba5b0fa, belongs to this card)
 Verdict: fail
 1. With `catch_local_time` on, leaving the catch form by a full page load and pressing Back resets a changed "When?" to now, while every other typed field stays. Yesterday 8:30 PM became today 12:33 PM (6 of 6 runs; not with the flag off, and not caused by S2F-233). Likely cause: `catch_zone_controller.js` overwrites the value the browser restored. Fix: never overwrite a value the angler or the browser put there; add a unit test and an e2e journey that fail first.
+
+### Dev answer to the QA finding, 2026-12-28 (PR 490, head `23d9b0ab238cbc9f9fdf1c7e399f7181fa078629`)
+1. Fixed in `catch_zone_controller.js`. Cause: Material's text field lets a changed `value` attribute overwrite a value the browser put back (only typing protects it). The controller now puts back what was in the field.
+- **Red first** (commit before the fix): `yarn test catch_zone_controller.test.js`: 3 failed, e.g. expected `2026-12-25T20:30`, received `2026-12-26T20:14`. `bin/e2e e2e/journeys.spec.ts -g "catch time: Back"`: failed on desktop and mobile, expected `2026-12-27T20:30`, received `2026-12-28T12:51`.
+- **Covered:** Back after a full load, changed (twice in a row, then saved) and untouched: new journey "catch time: Back keeps what the angler left in the form" and unit tests. An untouched form keeps the time it was opened with, as with the flag off. Turbo Back: the existing evening journeys. The browser's page cache: unit test only; Chromium here would not use that cache, so it was not seen in a real browser.
+- **Unchanged, for the reviewer:** after a Turbo visit and Back, "When?" shows the time the form opened with and other typed fields are empty too: Turbo's copy never holds typed values.
+- **Known limit:** if the time put back has the same digits as the current UTC time, to the minute, it counts as untouched.
+- **Size:** `application.js` 167,097 B gzipped, limit still 167,100 B (3 B left), after a trim in `offline_catch_form_controller.js` (no behaviour change).
+- **Passed:** `bin/verify --fast` (4,824 examples, 0 failures, 64 pending), `bin/lint`, `bin/tests-accompany-code`, `yarn test`, `bin/changed-lines-coverage --only js` (13/13 lines, 14/14 arms), and `bin/e2e` for "catch time", "catch form offline" and "smart catch" (36 passed). `CI gate`: still running at hand-off.

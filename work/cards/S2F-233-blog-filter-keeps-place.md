@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: in_checks
+status: in_review
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -241,3 +241,8 @@ Head `3ba5b0fabea6c5c4cb6530451262c2280be28343`, main `f441ef7a4b07c48846218ee9f
 - **Other checks on this head:** all `success` or `skipped` (`Already passed on its pull request?`), including `RSpec`, `Playwright e2e`, the 4 mutation jobs, `Old release on the new schema` and `Deployed schema migrates to this commit`.
 - **Hard stops:** none.
 - **Gaps:** none (0). No raise of the script's score.
+
+### Dev, 2026-12-28: S2F-230's Back fix merged in (PR 499, head `255e9de346eee89a1f4d556d66a51ed20da74d73`)
+- Merged `23d9b0ab` (PR 490) without conflicts. This card's own code is unchanged; only the numbers in the `script/bundle_budget.mjs` comment changed (55 B added, 3 B left).
+- **Size:** `application.js` 167,152 B gzipped; the limit stays 167,200 B.
+- **Passed:** `yarn budget`, `yarn test` (586), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, and `bin/e2e` for the blog tests, "catch time" and "catch form offline" (47 passed). `bin/verify --fast` was not repeated here. `CI gate`: still running at hand-off.
