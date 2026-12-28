@@ -227,6 +227,24 @@ RSpec.describe AgentLoop::Mutation do
       expect(cli('--try', 'app/models/trip.rb', '--spec', 'spec/models/trip_spec.rb', '--list'))
         .to match([2, '', /already in config/])
     end
+
+    # The path is written to in each worker's copy, so `..` could reach a real file.
+    it 'refuses --try for a path that is not a plain file of the repository' do
+      ['../outside.rb', "#{Dir.pwd}/app/models/follow.rb", 'app/../app/models/follow.rb', './app/models/trip.rb',
+       'config/master.key', 'app/models/no_such_file.rb'].each do |path|
+        expect(cli('--try', path, '--spec', 'spec/models/follow_spec.rb', '--list'))
+          .to match([2, '', /is not a file of this repository/]), path
+      end
+    end
+
+    it 'does not pass a config without subjects' do
+      Tempfile.create(['empty', '.yml']) do |file|
+        file.write("subjects: []\n")
+        file.close
+
+        expect(cli('--config', file.path, '--list')).to match([2, '', /no such subject in the config/])
+      end
+    end
   end
 
   describe described_class::Report do
