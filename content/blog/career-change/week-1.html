@@ -1,0 +1,106 @@
+---
+slug: week-1
+label: Week 1
+from: 2014-02-24
+to: 2014-02-28
+quote: All this work just to get one test to pass?
+patterns:
+- name: Growth Mindset
+  anchor: growth_1
+- name: Emptying the Cup
+  anchor: empty_1
+- name: Construct Your Curriculum
+  anchor: construct_1
+---
+<p>My apprenticeship at Neo has finally started and I could not be happier. I accepted the position on January 3rd, and I have spent the last month and a half preparing both mentally and logistically for this new adventure. logistically, I bought a car, found an apartment in Columbus, and moved my stuff from Chicago to Columbus. These tasks seem small, but the time adds up, and I am happy everything fell into place.</p>
+
+<p>The mental part of my preparation was spent writing and reading as much code as possible. I kept sharp in Ruby on Rails by doing daily exercises. Additionally, through tutorials and watching presentations, I tried my best to learn Ember and Javascript. I also attended Codemash and read Dave Hoover's book Apprenticeship Patterns.</p>
+
+<p>Having a growth mindset entails a belief that you can be better and everything can be improved if you’re prepared to work at it. The book sums up a growth mindset by stating “effort is what makes you smart or talented.” I strongly agree with having a growth mindset. This stems from my time spent as a college basketball player. At that level of play, everyone is tall, strong, and fast, and you quickly realize the players that separate themselves are the players that work the hardest and practice the most. This directly translates to programming. The harder I work at programming, the better I am at it.</p>
+
+<p>Emptying the cup is a concept of clearing your mind of the way you were taught or your previous views of how things should be done. By clearing your mind of how things should be done or the way you were taught, you leave yourself open to learn how your more experienced mentors and leaders would solve a problem or write code. This concept is interesting for me because my beliefs of how code should be written or what frameworks to use stem from my time at Dev BootCamp. I am very interested in how Neo accomplishes their goals and what frameworks and strategies Neo uses.</p>
+
+<p>Construct your curriculum is exactly what it sounds like: construct a curriculum of subjects you want to learn, and develop a plan to learn those topics; either through books, presentations, or conferences.</p>
+
+<p>During my apprenticeship, I want to keep these three concepts at the front of my mind and through this weekly retrospective, I will track my focus and progress. Each week I will give an example of how I stuck to the concept of each: growth mindset, emptying the cup, and construct your own curriculum. I will refrain from talking about my feelings or expressing how awesome people are at Neo. It is a given that I am super excited to be at Neo and everyone is great and incredibly helpful!</p>
+
+<p>My first assignment alongside James, the other apprentice, is to implement drag and drop feature onto the internal Lunch and Learn app. Neo uses the lunch and Learn app to plan lunch time talks every Tuesday and Friday.</p>
+
+<p>This was my first time taking a code base, reading through it, and figuring out what it does. The code base was rather extensive, and it took some time for James and I to "connect the dots" and figure out how every model and method connected to each other.</p>
+
+<p id="empty_1">This code base was a good example of <mark>emptying the cup</mark>. I tried to refrain from saying 'I would have made this app a different way' or 'lets change this to a way I was taught.' Keeping this open mindset the whole time was very beneficial, and I walked away with a better understanding of the different ways an app can be built.</p>
+
+<p id="construct_1">The code base we were given used Slim. Slim is a lightweight template engine similar to Haml. I have no prior experience using Slim or Haml, and I really liked using both of them. It seems more people use Haml and I decided to <mark>construct a curriculum</mark> to learn Haml this week. In this curriculum, I explored the internet for code examples and articles talking about Haml. I also created a Rails blog using haml forcing myself to write HTML in Haml. I also found that this HTML to Haml converter http://html2haml.heroku.com/ was a great resource.</p>
+
+<p>Writing tests for the Lunch and Learn app helped us discover a lot of bugs. This one simple failing integration test caused us to overhaul the app database and schema design. James and I affectionately called this test the 'pizza test' :</p>
+
+<pre><code>it 'should let you see the events if your are not signed in' do
+  factorygirl.create(:event)
+  visit '/'
+
+  expect(page).to have_content 'pizza'
+end
+
+Factory:
+
+factorygirl.define do
+  factory :event do |f|
+    f.title 'talk about ruby'
+    f.description 'a talk about ruby'
+    f.presenter 'james'
+    f.scheduled_date date.new(2014,3,7)
+    f.created_by 'scott'
+    f.votes_count 1
+    f.lunch 'pizza'
+  end
+end</code></pre>
+
+<p>This test was failing and we were not sure why it was. After hours of debugging and placing binding.pry in various places of the code, we enlisted the help of Tony, a developer at Neo, to debug. We soon realized the query to find the event was returning nothing. The current schema was designed in such a way that in the event model, the scheduled_date property was a string and was then later being parsed into a date object using a date method in the event model. Why was the scheduled_date a string and not a date? This was because Sqlite3 was being used as the database and Sqlite3 does not set aside storage for storing dates and/or times. Logically, we figured scheduled_date should be a date. to accomplish this, we would have to use a database that does accept date objects.</p>
+
+<p>Postgresql does accept dates and we knew if we converted the database from Sqlite3 to Postgres we should be able to get this test to pass. Our task was to switch our database from Sqlite3 to Postgresql without loosing any data currently in the database.</p>
+
+<p id="growth_1">This is my example of a <mark>growth mindset</mark>. All this work just to get one test to pass? Why not just delete the test and forget about it? If our manual clicks throughout the app work, why care about this one test?</p>
+
+<p>We didn't know how to convert a database. Additionally, this task was not required by our mentors and could take all day. Fridays are suppose to be devoted to time spent developing our personal project. Having a growth mindset enabled me to realize that this was just the type of learning opportunity I was expecting and hoping for when I accepted the apprenticeship. The task would take additional effort but in the end I would have a better understanding of how to covert a database from Sqlite3 to Postgresql without losing the data.</p>
+
+<p>Tony, James, and I set out to convert the database a task that turned out to be not so difficult with Tony's help. First, we converted the gem file to include 'pg' as well as modified the config/database.yaml. Our last step was to create a new migration shown below.</p>
+
+<pre><code>class changescheduleddatefromstringtodate &lt; activerecord::migration
+
+  def up
+    add_column :events, :_scheduled_date, :date
+
+    event.reset_column_information
+
+    event.all.find_each do |event|
+      date_obj = date.parse(event.scheduled_date)
+      event.update_column(:_scheduled_date, date_obj)
+    end
+
+    remove_column :events, :scheduled_date
+    rename_column :events, :_scheduled_date, :scheduled_date
+  end
+
+  def down
+    add_column :events, :_scheduled_date, :date
+
+    event.reset_column_information
+
+    event.all.find_each do |event|
+      date_str = event.scheduled_date.strftime('%y-%m-%d')
+      event.update_column(:_scheduled_date, date_str)
+    end
+
+    remove_column :events, :scheduled_date
+    rename_column :events, :_scheduled_date, :scheduled_date
+  end
+end
+
+rake db:migrate
+rake db:migrate RAILS_ENV=test</code></pre>
+
+<p>Let's run the pizza test. Failing! But why? Turns out, all our tests are failing now because throughout the code base, a date method that was previously used to parse the string version of the scheduled_date was being called instead of the new scheduled_date property. After refactoring our code and finally getting the infamous pizza test to pass, the day was over. It took all day to get the pizza test to pass, but in the process we learned many new skills and debugging strategies.</p>
+
+<p>My first week at Neo has come to an end. It was a successful one. James and I completed the task of implementing the drag and drop feature, and we also made tests using Rspec and Capybara with Selenium. I also stuck with my goal of sticking to the growth mindset, emptying the cup, and constructing a curriculum.</p>
+
+<p>I am very much looking forward to next week!</p>

@@ -1425,21 +1425,27 @@ features:
       oldest first or by most views (?sort=oldest, ?sort=views), filter it by
       tag (?tag=) and search the whole text (?q=). Learning paths (/blog/paths/:slug)
       take a reader through one topic step by step, and a post points at the next
-      step. The index says who Scott is (_about, his own words and photo).
-    routes: [/blog, /blog/:slug, /blog/paths/:slug, /blog/views, /blog/:slug/views]
+      step. The index says who Scott is (_about, his own words and photo), and
+      links "Well Now I Know" (/blog/career-change): the pages he wrote each week
+      in 2014 while changing careers from trader to developer.
+    routes: [/blog, /blog/:slug, /blog/paths/:slug, /blog/views, /blog/:slug/views, /blog/career-change, /blog/career-change/:slug, /blog/career-change/views, /blog/career-change/:slug/views]
     code:
       - app/controllers/blog_controller.rb
+      - app/controllers/career_change_controller.rb
       - app/controllers/concerns/counts_page_views.rb
       - app/helpers/blog_helper.rb
+      - app/helpers/career_change_helper.rb
       - app/models/blog_post.rb
       - app/models/blog_page.rb
       - app/models/blog_path.rb
+      - app/models/career_change_entry.rb
       - app/models/concerns/blog_post_checks.rb
       - app/models/blog_page_view.rb
       - app/javascript/controllers/blog_view_controller.js
       - app/javascript/controllers/blog_list_controller.js
       - db/migrate/20261221010000_create_blog_page_views.rb
       - app/views/blog/**
+      - app/views/career_change/**
       - app/assets/stylesheets/blog.scss
       - app/assets/stylesheets/components/_blog.scss
       - content/blog/**
@@ -1450,6 +1456,8 @@ features:
       - spec/models/blog_page_view_spec.rb
       - spec/requests/blog_addresses_spec.rb
       - spec/requests/blog_spec.rb
+      - spec/models/career_change_entry_spec.rb
+      - spec/requests/career_change_spec.rb
       - spec/blog/examples_spec.rb
       - spec/agent_loop/blog_teaches_spec.rb
       - spec/agent_loop/blog_critic_spec.rb
@@ -1490,6 +1498,11 @@ features:
       threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
       (AdminMetrics#blog_view_stats). BlogPageView.totals adds BEFORE_COUNTING, an
       estimate of 20 for /agentic-flow before counting started (Scott 2026-12-27).
+      The career change pages (CareerChangeEntry, content/blog/career-change/) are
+      Scott's words from 2014: never correct, shorten or modernise them, typos
+      included; their spec holds a fingerprint of each. They are not BlogPosts, so
+      the rules for posts don't apply and /blog's list, tags and search leave them out.
+      Their demo-site link is plain text because that site is gone.
 
   - id: starter_feed
     name: Starter feed (house personas and seeded content)

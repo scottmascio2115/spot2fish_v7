@@ -80,6 +80,8 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
     'blog#index' => -> { [blog_path] },
     'blog#path' => -> { BlogPath.published.map { |path| blog_learning_path_path(path.slug) } },
     'blog#show' => -> { BlogPost.published.map { |post| blog_post_path(post.slug) } },
+    'career_change#index' => -> { [career_change_path] },
+    'career_change#show' => -> { CareerChangeEntry.all.map { |entry| career_change_entry_path(entry.slug) } },
     'sitemap#index' => -> { ['/sitemap.xml'] },
     'revisions#show' => -> { [app_revision_path] },
     'readiness#show' => -> { [app_readiness_path] },

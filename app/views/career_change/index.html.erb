@@ -1,0 +1,61 @@
+<% content_for :title, "#{CareerChangeHelper::CAREER_CHANGE_TITLE}: From Trader to Developer, Week by Week" %>
+<% content_for :meta_description, 'In 2014 I went from trader at the Chicago Board of Trade to apprentice software developer. These are the pages I wrote each week, word for word.' %>
+<% content_for :canonical, career_change_url %>
+<%# Tracked "dynamic" for the reason given in blog/index. %>
+<% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Engineering Blog', blog_url], [CareerChangeHelper::CAREER_CHANGE_TITLE, career_change_url]])) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <%= link_to 'Engineering Blog', blog_path %>
+  <span class="blog-crumb">› <%= CareerChangeHelper::CAREER_CHANGE_TITLE %></span>
+</nav>
+
+<article class="blog-post career-change" data-controller="blog-view" data-blog-view-url-value="<%= career_change_views_path %>">
+  <header class="blog-post__header">
+    <p class="career-change__stamp">Written in 2014</p>
+    <h1><%= CareerChangeHelper::CAREER_CHANGE_TITLE %></h1>
+    <p class="career-change__lead">My raw notes from changing careers, trader to software developer, one week at a time.</p>
+    <% if (views = blog_view_count(@view_total)) %>
+      <p class="blog-meta blog-views"><%= views %></p>
+    <% end %>
+  </header>
+
+  <p>
+    I was a trader at the Chicago Board of Trade for close to seven years. Then I couldn't do it anymore, and I didn't
+    have a plan B. A year after I opened a terminal for the first time, I was an apprentice developer in Columbus, Ohio,
+    driving home to Chicago every weekend. I wrote a page about each week while it was happening.
+  </p>
+  <p>
+    These are those pages. I haven't changed a word, so the typos are still there, and so is everything I didn't know yet.
+  </p>
+  <p>
+    The name comes from week 2. A student asked what a pull request was in front of a full room, and afterward someone
+    gave him a hard time for not knowing. He said, “Well now I know.”
+  </p>
+  <p>
+    If you only read one, read <%= link_to 'week 5', career_change_entry_path('week-5') %>. It's about the day I knew I had to leave trading.
+  </p>
+
+  <h2 class="career-change__heading">The weeks</h2>
+  <ol class="career-weeks">
+    <% @entries.each do |entry| %>
+      <li class="career-weeks__item">
+        <p class="blog-meta"><strong><%= entry.label %></strong> · <%= career_change_dates(entry) %> · <%= entry.minutes %> min read</p>
+        <h3><%= link_to "“#{entry.quote}”", career_change_entry_path(entry.slug) %></h3>
+        <p class="blog-meta"><%= entry.patterns.any? ? entry.patterns.map(&:name).join(', ') : 'Tutorial: make a jQuery plugin' %></p>
+      </li>
+    <% end %>
+  </ol>
+
+  <h2 class="career-change__heading">How I introduced these pages in 2014</h2>
+  <blockquote class="career-change__welcome"><%= career_change_html(CareerChangeEntry.welcome) %></blockquote>
+
+  <footer class="blog-post__footer">
+    <p><%= link_to '← Engineering Blog', blog_path %></p>
+  </footer>
+</article>
+
+<%= render 'blog/about' %>

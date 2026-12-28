@@ -302,3 +302,184 @@ nav.blog-tags .blog-tag {
 
   .blog-crumb { display: none; }
 }
+
+// Scott's pages from 2014 (/blog/career-change). A serif sets his words from
+// back then apart from the posts he writes now.
+$career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+
+.career-change__stamp {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  color: var(--md-sys-color-primary);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.career-card {
+  position: relative;
+  max-width: 44rem;
+  margin: 0 auto 2.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-left: 4px solid var(--md-sys-color-primary);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container);
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--md-sys-color-primary);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  // The whole card is the link, like a learning path's.
+  h2 a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  p:last-child {
+    margin: 0;
+    line-height: 1.6;
+  }
+
+  &__quote {
+    margin: 0.5rem 0;
+    font: italic 1.35rem/1.4 $career-serif;
+  }
+}
+
+.career-change {
+  &__lead {
+    margin: 0 0 0.5rem;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 1.15rem;
+  }
+
+  &__heading {
+    margin: 2.5rem 0 0.5rem;
+    font-size: 1.3rem;
+  }
+
+  &__week {
+    display: block;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 1.1rem;
+    font-weight: 500;
+  }
+
+  &__note {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    background: var(--md-sys-color-surface-container);
+  }
+
+  &__welcome,
+  &__body {
+    font-family: $career-serif;
+    font-size: 1.1rem;
+    line-height: 1.75;
+
+    // Long method names and addresses in the text wrap instead of widening a phone's page.
+    overflow-wrap: anywhere;
+  }
+
+  &__welcome {
+    margin: 0;
+    padding-left: 1.25rem;
+    border-left: 3px solid var(--md-sys-color-outline-variant);
+  }
+
+  &__body {
+    // 2014's highlight on the principle a week is about, and room above it for the app bar.
+    mark {
+      padding: 0 0.2em;
+      border-radius: 3px;
+      background: var(--md-sys-color-primary-container);
+      color: var(--md-sys-color-on-primary-container);
+    }
+
+    p[id] { scroll-margin-top: 6rem; }
+
+    pre {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      overflow-wrap: normal;
+    }
+  }
+
+  &__nav {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+
+    p { margin: 1rem 0 0; }
+  }
+
+  &__next {
+    display: block;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible { border-color: var(--md-sys-color-primary); }
+
+    span { display: block; }
+
+    span:last-child { font: italic 1.25rem/1.4 $career-serif; }
+  }
+}
+
+.career-change + .blog-about { margin-top: 2.5rem; }
+
+.career-weeks {
+  margin: 1rem 0 0 0.4rem;
+  padding: 0;
+  border-left: 2px solid var(--md-sys-color-outline-variant);
+  list-style: none;
+
+  &__item {
+    position: relative;
+    padding: 0 0 1.75rem 1.5rem;
+
+    &::before {
+      position: absolute;
+      top: 0.35rem;
+      left: -0.45rem;
+      width: 0.75rem;
+      height: 0.75rem;
+      border-radius: 50%;
+      background: var(--md-sys-color-primary);
+      content: "";
+    }
+
+    &:last-child { padding-bottom: 0; }
+  }
+
+  h3 {
+    margin: 0.25rem 0;
+    font: italic 1.35rem/1.4 $career-serif;
+
+    a {
+      color: var(--md-sys-color-on-surface);
+      text-decoration: underline;
+      text-decoration-color: var(--md-sys-color-outline-variant);
+      text-underline-offset: 0.2em;
+
+      &:hover,
+      &:focus-visible { text-decoration-color: currentcolor; }
+    }
+  }
+}

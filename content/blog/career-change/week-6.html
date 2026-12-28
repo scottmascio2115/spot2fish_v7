@@ -1,0 +1,51 @@
+---
+slug: week-6
+label: Week 6
+from: 2014-03-31
+to: 2014-04-04
+quote: The more I know about software craftsmanship, the more I realize I don't know.
+patterns:
+- name: Confronting You Ignorance
+  anchor: confronting
+- name: Construct Your Curriculum
+  anchor: construct
+- name: Accurate Self-Assessment
+  anchor: self
+---
+<p><em>“How long will it take to master aikido?” a prospective student asks. “How long do you expect to live?” is the only respectable response.</em></p>
+
+<p>—George Leonard</p>
+
+<p>I took this quote from Apprenticeship Patterns, one could substitute the word aikido for the words software craftsmanship.</p>
+
+<p>I have realized that the more I know about software craftsmanship, the more I realize I don't know. When I graduated from DevBoot Camp, I was on top of the world. I thought I knew Ruby and Rails, Sinatra, Jquery and Rspec. I was ready to hit the scene and skate into an 85 thousand a year job. Looking back, it is funny to think how much I really didn’t know.</p>
+
+<p id="self">I was smart enough however to realize through an <mark>accurate self-assessment</mark> that I needed an apprenticeship to fill in all the gaps in all the areas that I didn't know. Thankfully, I found a great apprenticeship program at Neo. Everyday while pairing at Neo it is both overwhelming and extremely rewarding being exposed to so many new things about software craftsmanship. It is overwhelming because there is so much to learn. It is extremely rewarding because I know everyday that I walk into work I will learn more than every other person at work. This is an example of a growth mindset. I should not dwell on all the topics I have little knowledge of. I should look at all those topics with enthusiasm. I am in the best position possible to learn and with enough work, I will learn that topic. I have worked for 7 weeks on my personal project with the goal being in the end to know Ember. Depending on your definition of knowing, I will probably never fully ‘know’ Ember by the time my apprenticeship is over. I will however have a better understanding of Ember and that should be the goal, know more today than I did yesterday.</p>
+
+<p id="confronting">A principle closely tied to expose your ignorance is the principle of <mark>confronting you ignorance</mark>. Confronting your ignorance is the action step. Once you have identified your ignorance in a subject, you need to confront it and start learning about that subject. Yes, you can expose your ignorance and do nothing about it. Myself, along with many people, are guilty of this when Rails does something awesome and we say ‘That’s the magic of Rails!’ without figuring out exactly what Rails is doing.</p>
+
+<p>Before this week I had never dug into the source code of a gem or a framework. I am guilty of being content with not knowing how something works and not doing anything about it.</p>
+
+<p>On Friday while working on my personal project, a tournament generating app, I confronted my ignorance and dug into the source code of Devise with Alex. My goal for the day on Friday was to implement a Twitter Oauth strategy. I wanted to login and authenticate a user via Twitter, create a user record if they already do not have a user account, and map attributes from their Twitter profile to attributes in their newly created user record. By mid-afternoon, I was able to complete the first two objectives, but I was not able to create a user record. The problem was that Twitter will not include the users email information in the Json hash that they send back and there is no way to request it. This is a problem because when a user is created, one of the validation checks Devise has is that the email field must be present to create a user. So every time I was trying to create a user, it was not persisting because the email field was nil. I found the answer to my question on a stack overflow post... simply add the following code to your user model:</p>
+
+<pre><code>def email_required?
+  false
+end</code></pre>
+
+<p>A user is can now login through Twitter, and if they do not have a user record, one is made with attributes are mapped from their Twitter.</p>
+
+<p>What about this email_required? method? I am exposing my ignorance. I do not know where it is coming from, I’m just glad it works. I need to confront my ignorance and track down where this method is coming from. Alex showed me how to open the source code for the Devise gem and track down the email_required? method and see exactly what the method is doing.</p>
+
+<p>The method is found in the validatable model at devise/lib/devise/models/validatable.rb. The first evidence is found on line 29 when the following is called validates_presence_of :email, if: :email_required? On line 57 we see the full method.</p>
+
+<pre><code>def email_required?
+  true
+end</code></pre>
+
+<p>In this example, the email_required? method was not difficult to read or to change and was a good first exercise in going through source code to see how exactly a gem is wired.</p>
+
+<p>Confronting our ignorance is difficult because it requires extra effort. That extra push can be very rewarding and lead you into new areas you might not have entered previously. My new knowledge of how Devise works and where to find the internal methods has lead me to think what other methods in Devise I can customize?</p>
+
+<p id="construct">In the coming week I plan to confront my ignorance about software analytics. Software analytics is a topic that I have overheard developers at Neo talking about numerous times and I have not yet taken the action of learning about it. The first step in learning about software analytics is to <mark>construct a curriculum</mark> of articles, videos, and books about the subject. The next step is to implement analytics into my personal project or other breakable toys that I have. A breakable toy is described in Apprenticeship Patterns as toy systems that are similar in toolset, but not in scope to the systems you build at work. By the end of the week I might not know a lot about software analytics but I will know more than I do today.</p>
+
+<p>Looking forward to next week!</p>

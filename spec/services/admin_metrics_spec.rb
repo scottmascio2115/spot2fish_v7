@@ -1348,7 +1348,7 @@ RSpec.describe AdminMetrics do
       expect(stats.second).to eq(label: 'Blog index (/blog)', total: 1, last_7d: 1, shown: false)
       expect(stats.find { |row| row[:label] == post_record.title })
         .to eq(label: post_record.title, total: 2, last_7d: 1, shown: false)
-      expect(stats.size).to eq(BlogPost.published.size + 2)
+      expect(stats.size).to eq(BlogPost.published.size + CareerChangeEntry.all.size + 3)
     end
   end
 

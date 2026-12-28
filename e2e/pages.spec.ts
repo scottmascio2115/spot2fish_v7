@@ -120,6 +120,17 @@ test.describe('every public page, as a guest', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Technical lesson learned' })).toBeVisible();
   });
 
+  test('the 2014 career change pages read week by week from the blog index', async ({ page }) => {
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    await page.getByRole('link', { name: 'Well Now I Know' }).click();
+    await expect(h1(/well now i know/i)(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/blog\/career-change$/);
+    await page.locator('.career-weeks a').first().click();
+    await expect(h1(/week 1/i)(page)).toBeVisible();
+    await page.getByRole('link', { name: /^Next: Week 2/ }).click();
+    await expect(h1(/week 2.*well now i know/i)(page)).toBeVisible();
+  });
+
   // The blog's styles are a stylesheet of its own. A Turbo visit brings it in
   // and takes it out again without reloading the page.
   test('the blog brings its own stylesheet and drops it on the way out', async ({ page }) => {

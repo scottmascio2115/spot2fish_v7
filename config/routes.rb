@@ -131,8 +131,16 @@ Rails.application.routes.draw do
   post 'agentic-flow/views', to: 'agentic_flows#view', as: :agentic_flow_views
 
   # Public engineering blog: Scott's short "problem solved" posts (content/blog/).
-  get 'blog',       to: 'blog#index', as: :blog
-  get 'blog/:slug', to: 'blog#show',  as: :blog_post, constraints: { slug: /[a-z0-9-]+/ }
+  get 'blog', to: 'blog#index', as: :blog
+  # Scott's own pages from 2014, a week at a time (CareerChangeEntry). Before
+  # blog/:slug, which would take the section for a post.
+  get 'blog/career-change', to: 'career_change#index', as: :career_change
+  get 'blog/career-change/:slug', to: 'career_change#show', as: :career_change_entry,
+                                  constraints: { slug: /[a-z0-9-]+/ }
+  post 'blog/career-change/views', to: 'career_change#view', as: :career_change_views
+  post 'blog/career-change/:slug/views', to: 'career_change#view', as: :career_change_entry_views,
+                                         constraints: { slug: /[a-z0-9-]+/ }
+  get 'blog/:slug', to: 'blog#show', as: :blog_post, constraints: { slug: /[a-z0-9-]+/ }
   # A learning path: posts on one topic in reading order (content/blog/paths.yml).
   get 'blog/paths/:slug', to: 'blog#path', as: :blog_learning_path, constraints: { slug: /[a-z0-9-]+/ }
   # View-count beacons (BlogPageView), sent by blog_view_controller.js.

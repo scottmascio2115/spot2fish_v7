@@ -1,0 +1,37 @@
+---
+slug: week-2
+label: Week 2
+from: 2014-03-03
+to: 2014-03-07
+quote: Well now I know.
+patterns:
+- name: Growth Mindset
+  anchor: growth_2
+- name: Construct Your Curriculum
+  anchor: construct_2
+- name: Exposing Your Ignorance
+  anchor: ignorance_2
+---
+<p>Last week in my retrospective post on my first week as being a Neo apprentice, I talked about three principles from Dave Hoover's book, Apprenticeship Patterns. Those patterns were having a 'growth mindset', 'emptying the cup' and 'construct your curriculum.' In this post I will talk about 'exposing your ignorance', and will not talk about 'emptying the cup.' At this point, my "cup" is empty and is being filled by all the great knowledge I am learning at Neo.</p>
+
+<p>In the book 'Apprenticeship Patterns', the concept of 'exposing your own ignorance' is best summed up by a quote from Jake Scruggs: 'Tomorrow I need to look stupider and feel better about it. This staying quiet and trying to guess what’s going on isn’t working so well.' As Dave Hoover explains, people instinctively hide their ignorance but this stunts their growth. There are many reasons why a person would hide their ignorance. Two reasons why I sometimes hide my ignorance is because I want to feel highly regarded by my peers and it is difficult to admit weaknesses. An individual, whether an apprentice or otherwise, needs to identify an area of ignorance and work to reduce it. From my personal experience, this is a very uncomfortable thing to do, especially if it is a topic that your peers assume you are knowledgeable about.</p>
+
+<p>I attended a Github talk on Monday at the Ohio State Technology Center that was a basic introduction to Github. The talk consisted of a walk through of how to create a repository, commit, and then pull down from that repository. These are topics that I am familiar with, but I still enjoyed the talk and engaging with all the enthusiastic Ohio State students.</p>
+
+<p id="ignorance_2">At the end of the talk, the person in front of me raised his hand and asked, "What is a pull request?" The instructor answered the question and I didn't think much of the whole thing. After the talk, a person went up to the young man (I assume it was his friend) and said, "I cant believe you didn't know what a pull request was!?" The young man's response was, "Well now I know." I thought that his response was great and the interaction was a great illustration of <mark>exposing your own ignorance</mark>.</p>
+
+<p>I applaud the young man for asking a question that exposed his ignorance to a room full of people. His response after being questioned was even more impressive. It took just minutes for him to go from not knowing to knowing. He could have kept quiet and gone years before he knew what a pull request was, but it took seconds for his question to be answered.</p>
+
+<p>This week I forced myself to ask more questions and expose my ignorance. You might say scott = Apprentice.new, scott.confused? ? scott.ask_question : scott.continue_working. Yes, it was uncomfortable, but not because the people at Neo scoffed at me for asking seemingly elementary questions; they are more then helpful. It was uncomfortable because exposing my ignorance hurts. I don't want to look like I don't know a topic and I want to be held in high regard by my new employer. I kept saying to myself, "just ask the question, and just like that you will go from not knowing to knowing."</p>
+
+<p>It was difficult for me to ask questions and expose my ignorance about migrating tables and developing a schema for my personal project. Now I know techniques and strategies used in Rails that I previously was not aware of. The only way I knew how to create and migrate tables was to create columns individually through separate migrations. Looking back, it seems silly to create tables that way and have dozens of migrations, but at the time it was the only way I knew. If you are thinking 'I can't believe you didnt know how to create table columns without individual migrations, my answer to that is 'Well now I know.'</p>
+
+<p>I also exposed my ignorance when being introduced to the T2 project. After going through a chalk talk and explanation about T2, James and I sat down and started going through the codebase. While looking at the Ember router, I told James that before we go any further I would like to ask Alex how the interaction between Ember and the Rails api works. I have never used a Rails back end with a Javascript framework front end, and I didnt have a clear understanding of how all the wires connected. Exposing my ignorance to the fundamental set up of an app wasn't easy, but Im glad I asked because now I know.</p>
+
+<p>I look forward to asking more and more questions and feeling comfortable with my ignorance and the learning process next week and throughout my apprenticeship.</p>
+
+<p id="construct_2">This week, I <mark>constructed my own curriculum</mark> by making a blog using Devise and Omni Auth. Devise is a generating engine that essentially creates all the controllers, methods, and views for users to login and logout, including the use of Bcrypt. Devise is great and very easy to use and has many tutorials to follow. Omni Auth is a more complex topic, but is simplified through the many tutorials on the internet. Omni Auth lets a user login via a third party such as Twitter or Facebook. I was able to let users of my blog sign in via Twitter. One of many things to remember when setting up omni auth is that the url callback from Twitter has to be your websites callback url. For my Rails blog that url was http:127.0.0.1:3000/user/auth/twitter/callback. The 127.0.01 replaces the localhost.</p>
+
+<p id="growth_2">My illustration of having a <mark>growth mindset</mark> is the infamous pizza test falling again on Monday morning. I installed Capybara Webkit onto the Lunch and Learn app to test the hover feature James and I put into the app, and that caused the pizza test to fail. By placing Pry throughout the app it was clear that the Event I was making with Factory Girl was not persisting. Capybara Webkit requires the use of a truncation database cleaner strategy. The installation and configuring of database cleaner is harder than one might think. I found a great walk through done by Avidi Grimm. In this post, he outlines each step in the process. http://devblog.avdi.org/2012/08/31/configuring-database_cleaner-with-rails-rspec-capybara-and-selenium/. One step he did not mention is if you are using Factory Girl sequences you need to add, FactoryGirl.reload into the config. That is with the pizza test it is passing….. for now.</p>
+
+<p>Looking forward to week three!</p>
