@@ -12,11 +12,15 @@ class BlogPath
   FILE = BlogPost::DIR.join('paths.yml')
   MINIMUM = 2
 
+  # A teaser is one or two sentences (Scott, 2026-12-28), short enough for a card.
+  TEASER = /\A[^.!?]+[.!?](?: [^.!?]+[.!?])?\z/
+  TEASER_LENGTH = 200
+
   # Paths that were live and are gone => where their posts are now. Search
   # results and shared links still point at the old address, so it redirects.
   MOVED = { 'ship-safely' => 'run-a-team-of-ai-agents' }.freeze
 
-  attr_reader :slug, :title, :icon, :summary, :description, :posts
+  attr_reader :slug, :title, :icon, :teaser, :summary, :description, :posts
 
   def self.all = YAML.safe_load_file(FILE).map { |meta| new(meta) }
 
@@ -40,8 +44,8 @@ class BlogPath
 
   def initialize(meta, posts = [])
     @meta = meta
-    @slug, @title, @icon, @summary, @description =
-      meta.values_at('slug', 'title', 'icon', 'summary', 'description').map(&:to_s)
+    @slug, @title, @icon, @teaser, @summary, @description =
+      meta.values_at('slug', 'title', 'icon', 'teaser', 'summary', 'description').map(&:to_s)
     @posts = posts
   end
 
@@ -67,11 +71,17 @@ class BlogPath
   private
 
   def text_problems
-    out = []
-    out << 'slug must be lowercase words joined by dashes' unless BlogPost::SLUG.match?(slug)
+    out = teaser_problems
+    out.unshift('slug must be lowercase words joined by dashes') unless BlogPost::SLUG.match?(slug)
     out << 'icon is not in the icon font' unless MaterialSymbols.listed.include?(icon)
     missing = { title:, summary:, description: }.select { |_, text| text.blank? }
     out + missing.keys.map { |field| "#{field} is missing" }
+  end
+
+  def teaser_problems
+    return [] if teaser.match?(TEASER) && teaser.length <= TEASER_LENGTH
+
+    ["teaser must be one or two sentences, #{TEASER_LENGTH} characters at most"]
   end
 
   def post_problems
