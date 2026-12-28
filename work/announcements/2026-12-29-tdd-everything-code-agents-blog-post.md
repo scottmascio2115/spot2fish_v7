@@ -13,7 +13,7 @@ images:
 
 My AI agents write the code and the tests, so I needed to know if those tests would notice a mistake.
 
-Now I have an agent that breaks my code on purpose once a week, one small mistake at a time, and checks if anything goes red. I ran it for the first time this week, on the photo upload code in Spot2Fish, my fishing app. It made 40 mistakes and 11 got past the tests. Three were harmless and eight were real gaps. The worst was in the backup step that takes the location out of a photo when the first try fails. The code was right, but if somebody had broken it, my tests would've stayed green. This is called mutation testing, and I think it matters more now that agents write so many of our tests. The prompt I'd start with is in the post.
+Now I have an agent that breaks my code on purpose once a week, one small mistake at a time, and checks if anything goes red. I ran it for the first time this week, on the photo upload code in Spot2Fish, my fishing app. It made 40 mistakes and 11 got past the tests. Three were harmless and eight were real gaps, some bigger than others. The worst was in the backup step that takes the location out of a photo when the first try fails. The code was right, but if somebody had broken it, the tests for it could've stayed green. This is called mutation testing, and I think it matters more now that agents write so many of our tests. The prompt I'd start with is in the post.
 
 TDD Everything Part 1: Can You Trust the Tests Your AI Agents Write?
 https://www.spot2fish.com/blog/tdd-everything-code-agents-blog-post

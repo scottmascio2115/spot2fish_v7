@@ -12,19 +12,19 @@ published: true
 
 Spot2Fish, my fishing app, strips the GPS location out of every photo you upload, because anglers don't give away their spots. Last week, right after I'd pointed my agents at the test suite (that's where [my last post](/blog/agents-write-github-checks) ended), one of them noticed what happens when that step fails. The app would keep the photo with the location still in it, send me an alert, and leave it that way until I ran a script by hand. There was already a test for that case, and it was passing.
 
-So an agent fixed it. Now a background job goes back and cleans the photo, and the fix came with new tests, all green. Then on Monday I had another agent break that fix on purpose, one small mistake at a time. One of those mistakes handed the job the wrong ID, so it would have cleaned some other photo, or nothing at all, and left the location where it was. Every test still passed.
+So an agent fixed it. Now a background job goes back and cleans the photo, and the fix came with new tests, all green. Then on Monday I had another agent break that fix on purpose, one small mistake at a time. One of those mistakes handed the job the wrong ID, so it would have cleaned some other photo, or nothing at all, and left the location where it was. The tests for that code all still passed.
 
 ## Problem
 
 My agents write the code and they write the tests, and I've now seen that go wrong in two ways.
 
-The first is that they agree on the wrong thing. The code kept the photo, the test said to keep the photo, and neither one asked how long the location would stay there. You only find that by reading.
+The first is that the code and its test agree on the wrong thing. The code kept the photo, the test said to keep the photo, and neither one asked how long the location would stay there. You only find that by reading.
 
 The second is a test that looks right and wouldn't notice if the code broke. That one is harder to see, because there's nothing wrong with the code yet, and with agents writing this many tests, nobody is going to check each one by hand.
 
 Coverage won't show it either. The file with that fix had 100% line coverage. All that means is that every line ran while the tests were running.
 
-The test for the photo job even checked the ID. A photo has two of them in my database, one for the file and one for the record that attaches it to a post, and the job needs the first. In a nearly empty test database, both happened to be the same number. The test was comparing the right thing and couldn't tell it from the wrong one.
+The test for the photo job even checked the ID. A photo has two of them in my database, one for the file and one for the record that attaches it to a post, and the job needs the first. In a nearly empty test database, both happened to be the same number, so the test was comparing the right thing and couldn't tell it from the wrong one. Whether anything failed came down to which other tests had run first.
 
 ## Solution
 
@@ -38,7 +38,7 @@ For tests you already have, you do the breaking yourself. Say a limit is written
 
 Mutation testing has been around for decades, and I think it matters more now than it ever has. Agents can add tests faster than anybody can review them, and this is the one check I know of that tells me if those tests do anything.
 
-It's worth doing once by hand, to get a feel for it. Spot2Fish has a setting for how many seconds background jobs get to finish when the app restarts, normally 15. It was read with Ruby's `to_i`, which turns something like `abc` into zero, so the wrong typo there would have cut off whatever job was running on every deploy. This is a short version of the fix, with its test:
+It's worth doing once by hand, to get a feel for it. Spot2Fish has a setting for how many seconds background jobs get to finish when the app restarts, normally 15. It was read with Ruby's `to_i`, which turns something like `abc` into zero, so a typo there would have cut off whatever job was running on every deploy. This is a short version of the fix, with its test:
 
 ```ruby
 def shutdown_seconds(value)
@@ -65,13 +65,13 @@ Save it as `timeout_spec.rb`, run it with `rspec timeout_spec.rb`, and all four 
 
 ### Give the job to an agent
 
-Nobody is going to do that by hand for a whole app, so I split the work between a script and an agent.
+I wasn't going to do that by hand for a whole app, so I split the work between a script and an agent.
 
 The script does the breaking. It changes one line, runs the tests, writes down whether any of them failed, puts the line back and moves on to the next change. In Spot2Fish it already runs every night on some of the files where a mistake could leak a spot or run up my AI bill.
 
-What you get at the end is a list of changes that no test caught, and somebody has to go through it. Some of them are harmless. The rest mean a test is missing, and you still have to figure out which test and write it. I'd never keep up with that, so it's the agent's job. Once a week it picks a file the nightly script doesn't cover yet, runs the script on it and works through the list. For each change it either writes the missing test or explains why the change is harmless. It isn't allowed to touch the app's code, and I'm the one who merges.
+What you get at the end is a list of changes that no test caught, and somebody has to go through it. Some of them are harmless. The rest mean a test is missing, and you still have to figure out which test and write it. I'd never keep up with that, so it's the agent's job. Once a week it picks a file the nightly script doesn't cover yet, runs the script on it and works through the list. For each change it either writes the missing test or explains why the change is harmless, and then the file joins the nightly run. It isn't allowed to touch the app's code, and I'm the one who merges.
 
-It ran for the first time on Monday, on the code that handles photo uploads. The script made 40 changes, and my tests missed 11 of them. Three were harmless. The other eight were real gaps, and the worst was the one I started with, where the cleanup job gets the wrong ID. My code was right the whole time, but if somebody had broken it in any of those eight ways, every test would still have passed.
+It ran for the first time on Monday, on the code that handles photo uploads. The script made 40 changes, and my tests missed 11 of them. Three were harmless. The other eight were real gaps. Some of those were small, like the wording of a log line, and the worst was the one I started with, where the cleanup job gets the wrong ID. My code was right the whole time, but if somebody had broken it in any of those eight ways, the tests for that file could still have passed.
 
 The agent wrote six new tests, and now all eight get caught. The test for the wrong ID makes sure the photo's two IDs are different numbers, so mixing them up makes it fail.
 
@@ -104,7 +104,7 @@ pull request with how many survived
 and the worst one in plain words.
 ```
 
-Install a tool for your language first, and run it once yourself. There's [Stryker](https://stryker-mutator.io/) for JavaScript, [mutmut](https://github.com/boxed/mutmut) for Python, [PIT](https://pitest.org/) for Java and [mutant](https://github.com/mbj/mutant) for Ruby (check its license if your code isn't open source). Mine is a small script of my own. Stick to one file at a time, because every mutant is another test run. That first run took my agent 7 minutes and about 110,000 tokens, for a file of 113 lines.
+Add a tool for your language to your project first, so the scheduled run has it too, and try it once yourself. There's [Stryker](https://stryker-mutator.io/) for JavaScript, [mutmut](https://github.com/boxed/mutmut) for Python, [PIT](https://pitest.org/) for Java and [mutant](https://github.com/mbj/mutant) for Ruby (check its license if your code isn't open source). Mine is a small script of my own. Stick to one file at a time, because every mutant is another test run. That first run took my agent 7 minutes and about 110,000 tokens, for a file of 113 lines.
 
 The merge stays with me. The agent gets to say which survivors can't matter, and calling one harmless is also the easy way to be done with it, so each of those needs a reason I can check. It's the same with these posts. They're Markdown files next to the code, with their own tests, like one that fails if I tell you to run a script that isn't in my repo. Nothing goes out until I've read it and approved it. I hold every post to the same template and tone, so they all sound like me.
 
