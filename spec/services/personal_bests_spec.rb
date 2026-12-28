@@ -487,6 +487,14 @@ RSpec.describe PersonalBests do
       expect(row.best?).to be(true)
     end
 
+    it "#species_summary gives the day in the catch's own zone" do
+      log(length: 15, at: Time.utc(2026, 6, 1, 3, 30), caught_at_zone: 'America/Los_Angeles') # May 31, 8:30 PM
+      log(length: 15, at: Time.utc(2026, 6, 1, 3, 30), fish: bass)
+
+      expect(summary.map { |row| row.caught_at.to_date }).to eq([Date.new(2026, 5, 31), Date.new(2026, 6, 1)])
+      expect(summary.first.members).not_to include(:caught_at_zone)
+    end
+
     it '#species_summary uses the mixed-measures rule' do
       weighed = log(weight: 5, at: Time.zone.local(2026, 12, 2, 9, 0, 0))
       log(length: 20, weight: 4)

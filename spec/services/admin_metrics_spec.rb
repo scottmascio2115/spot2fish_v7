@@ -1633,6 +1633,44 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  # Catch times (S2F-230): catches from the form in the last 7 days, and how
+  # many have a time zone.
+  describe 'catch_time_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def log_catch(user, at: now - 1.hour, zone: nil, **attrs)
+      create(:catch, :spotless, user: user, created_at: at, caught_at_zone: zone, **attrs)
+    end
+
+    it 'catch_time_stats counts form catches of 7 days and those with a zone, in one query' do
+      angler = create(:user)
+      log_catch(angler, zone: 'America/New_York')
+      log_catch(angler, zone: 'America/Los_Angeles', at: now - 7.days, logged_via: 'smart_form_kept')
+      log_catch(angler, logged_via: 'spot_patterns', caught_at: now - 1.year)
+      # Not from the form, too old, or not a real angler's.
+      log_catch(angler, zone: 'America/New_York', logged_via: 'bite_mode')
+      log_catch(angler, zone: 'America/New_York', sent_late: true)
+      log_catch(angler, zone: 'America/New_York', at: now - 7.days - 1.second)
+      [create(:user, :smoke_test), create(:user, :official)].each { |house| log_catch(house, zone: 'America/New_York') }
+
+      queries = []
+      count = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
+      stats = ActiveSupport::Notifications.subscribed(count, 'sql.active_record') { metrics.catch_time_stats }
+
+      expect(stats).to eq(form: 3, form_zoned: 2, form_pct: 67)
+      expect(queries.size).to eq(1)
+    end
+
+    it 'catch_time_stats is all zeros with no form catches' do
+      log_catch(create(:user), logged_via: 'bite_mode')
+      expect(metrics.catch_time_stats).to eq(form: 0, form_zoned: 0, form_pct: 0)
+    end
+  end
+
   # Catches sent late (S2F-204): catches the server marked sent_late, 7 days
   # and by week, the number behind offline_catch_queue.
   describe 'catches sent late' do
