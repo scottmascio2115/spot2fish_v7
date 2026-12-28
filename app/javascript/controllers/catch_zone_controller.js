@@ -7,15 +7,20 @@ export const fieldTime = (date, zone) =>
 
 // The catch form's blank hidden zone field (S2F-230): fills in the phone's time
 // zone and turns the time the server opened "When?" with (UTC) into the
-// phone's. Only the attribute, so a time already typed stays; Turbo's copy of
-// the page after Back then has both, and is left alone.
+// phone's, in the attribute: Turbo's copy of the page after Back then has both,
+// and is left alone. A time already in the field stays, whether the angler typed
+// it or the browser put it back (Back after a full page load); Material's text
+// field lets a changed attribute overwrite the second.
 export default class extends Controller {
   connect() {
     const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
-    if (this.element.value || !timeZone) return
+    if (!timeZone || this.element.value) return
 
     const when = this.element.form.querySelector("[type=datetime-local]")
-    when.setAttribute("value", fieldTime(new Date(`${when.getAttribute("value")}Z`), timeZone))
+    const { value } = when
+    const opened = when.getAttribute("value")
+    when.setAttribute("value", fieldTime(new Date(`${opened}Z`), timeZone))
+    if (value !== opened) when.value = value
     this.element.value = timeZone
   }
 }

@@ -86,8 +86,8 @@ export default class extends Controller {
     if (!edited) for (const outlet of [this.comboboxOutlet, ...this.catchPrefillOutlets]) outlet.clear()
     // Each text field, the species box included.
     for (const field of this.element.querySelectorAll("[label]:not([name*=spot])")) {
-      const { value, type } = field
-      const blank = type === "datetime-local" ? fieldTime(new Date(), sent.caught_at_zone) : ""
+      const { value } = field
+      const blank = field.type === "datetime-local" ? fieldTime(new Date(), sent.caught_at_zone) : ""
       field.setAttribute("value", blank) // changes a field nobody typed in
       field.value = edited ? value : blank
     }
