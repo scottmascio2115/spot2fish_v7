@@ -2238,3 +2238,21 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: `bundle-audit` fails on every branch since 2026-12-28: nokogiri 1.19.7 has GHSA-6hw9-9f4r-6qjx, GHSA-gqcm-cgjr-rj43 and GHSA-m2m9-x8hc-cr69 (High). GHSA-gqcm-cgjr-rj43 (memory use in `Nokogiri::HTML5`) is the one that can matter on our Ruby; the other two are JRuby only.
 - Proposal: update nokogiri to 1.19.8 or later, nothing else, and ship it before any other card.
 - Risks: a native gem; link unfurling and sanitizing use it.
+
+## I-261: The blog filter journey sometimes loses the reader's place after Back
+- Date: 2026-12-28 · Kind: health · Source: reviewer (S2F-230) · Status: new
+- Problem: `e2e/pages.spec.ts:208` "filtering the blog keeps the reader's place and the keyboard focus" failed once in CI on PR 490 (scroll 1,719 px off after Back). That PR runs nothing on `/blog`; the test passed 10 of 10 locally on the same head and in CI on main. Cause not found: could be the test, or a real slip on slow phones.
+- Proposal: reproduce it with a slowed page or late images, then fix the page or the test's wait. Never skip it.
+- Risks: a flake here reddens every branch's CI gate.
+
+## I-262: The privacy policy doesn't say a catch keeps the phone's time zone
+- Date: 2026-12-28 · Kind: health · Source: privacy-auditor (S2F-230, LOW) · Status: needs-scott
+- Problem: with `catch_local_time` on, a new catch stores the phone's time zone (for example America/New_York). Nobody else ever sees it, but `home/privacy_policy.html.erb` doesn't mention it.
+- Proposal: one sentence: "When you log a catch we save your phone's time zone with it, so its date and time show correctly. We never show it to anyone else."
+- Risks: legal wording is Scott's. Settle it before the flag goes past admins.
+
+## I-263: No test fails when Skipper's answer skips the HTML sanitizer
+- Date: 2026-12-28 · Kind: health · Source: qa (S2F-232) · Status: new
+- Problem: `spec/helpers/ai_helper_spec.rb` still passes with the `sanitize` call bypassed, because Redcarpet already drops raw HTML.
+- Proposal: add an example that only the sanitizer catches (for example a `javascript:` link).
+- Risks: none; test only.

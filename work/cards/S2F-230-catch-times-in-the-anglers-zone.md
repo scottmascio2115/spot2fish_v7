@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -14,9 +14,9 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [migration, frontend, spot-privacy, admin, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 1, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 490
 ---
 
 ## Why
@@ -132,3 +132,86 @@ pr: null
 - 2026-12-28 judge: revise (gate 1 round 1): 11 criteria against a cap of 6; a refused save with an empty "When?"; the flag entry must be final here. May go before S2F-074; application.js ceiling 167,300 B for both cards (Judge lines added, open question closed)
 - 2026-12-28 refiner: revised (gate 1 round 1): 6 criteria, no test dropped; empty "When?" on a refused save; final flag entry for both cards
 - 2026-12-28 judge: approve (gate 1 round 2): all three round 1 fixes are in; the flag entry passes the new-entry rule. Branch from main after S2F-232 is merged
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/490, head `a81bf04e`, from origin/main b3502a5. S2F-232 (PR 489) was still not on main at hand-off, so it isn't merged in and `Brakeman + bundle-audit` is expected to be red.
+- Review round 1, answers:
+  1. The blog filter flake (`e2e/pages.spec.ts:208`) is idea I-261. Nothing about the test was changed here. The push of `a81bf04e` starts a fresh run.
+  2. Fixed in `CatchTime`. `read` and `local` now look the zone up the same way (`zone_name`), so a stored zone the server no longer knows is read in UTC, as the form showed it, and nothing raises. The catch keeps its stored name.
+- Round 1 checks (2026-12-28, on this code): `bin/verify --fast` passed (4,777 examples, 0 failures, 64 pending, 447 Vitest), `bin/lint`, `bin/app-map --check` and `bin/tests-accompany-code` passed; the time service, request and catch model specs pass under the four clocks (73 examples each). Not run again: `bin/e2e`, `bin/changed-lines-coverage`, `bin/mutation-test`. `CI gate` on `a81bf04e`: not waited for.
+- Before review, on `bf14eef1` (2026-12-28): `bin/rubocop`, `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage` (Ruby 49/49 lines, 18/18 arms; JS 9/9, 12/12), `yarn test` 574 passed, `bin/mutation-test --subject app/models/catch.rb` 10/10 killed. Mapped specs without browser specs: 7,680 examples, 23 failures, all in `spec/upgrade_path/verify_data_spec.rb` (its fixture lacked the new column); fixed, and that file passes. I did not run that whole set again, nor `bin/verify --fast` as one command.
+- `CI gate` on `bf14eef1`: red (bundle-audit, and the flake I-261).
+- Clocks: the changed specs pass under `utc-midnight`, `month-end`, `year-end` and `leap-day` (472 examples each).
+- `bin/e2e`, desktop and mobile: "catch time" (4 journeys), all "catch form offline", the admin journey and the smart catch form, 36 passed; after the last refactor "catch time", "a simple catch waits", admin and logbook, 26 passed.
+- `application.js`: 167,092 B gzipped (166,900 on main, +192). Under the 167,100 limit, so the limit is not raised. 8 B are left, so S2F-231 needs a raise (ceiling 167,300).
+
+Red first (commit `789df04`, before any app code):
+- `bin/rspec spec/services/catch_time_spec.rb`: `NameError` (no `CatchTime`)
+- `bin/rspec spec/requests/catch_local_time_spec.rb`: `expected: "2026-12-26T20:44" got: "2026-12-27T04:44"` (refused save), and no `caught_at_zone` on `Catch` for the rest
+- `bin/rspec spec/models/catch_spec.rb spec/services/{spot_patterns,personal_bests,catch_share,winback_recap}_spec.rb spec/services/personal_bests/announcement_spec.rb`: `undefined method 'caught_at_zone='`, `'local_caught_at'`, `'last_caught_today?'`
+- `bin/rspec spec/services/admin_metrics_spec.rb spec/requests/admin_spec.rb`: no `catch_time_stats`, no `#catch-times`
+- `bin/rspec spec/initializers/filter_parameter_logging_spec.rb`: `got: "caught_at_zone" => "America/New_York"`
+- `bin/rspec spec/migrations/add_caught_at_zone_to_catches_spec.rb`: `db/migrate/*_add_caught_at_zone_to_catches.rb is missing`
+- `yarn test catch_zone_controller.test.js`: `Failed to resolve import ".../catch_zone_controller.js"`
+- `yarn test offline_catch_form_controller.test.js`: 7 failed, for example `expected [ '2026-06-01T09:41' ] to deeply equal [ '2026-06-01T02:41' ]`
+- `bin/e2e e2e/journeys.spec.ts -g "catch time:"`: `"When?" is not the phone's own time`, received 28747308 ms (8 h) and 17947303 ms (5 h)
+- `bin/e2e ... -g "a simple catch waits"`: `Expected: < 180000 Received: 28749752`; admin journey: `#catch-times` not found
+- Finding 2 (its own commit, before the fix): `bin/rspec spec/services/catch_time_spec.rb spec/requests/catch_local_time_spec.rb`: 2 failures, both `TZInfo::InvalidTimezoneIdentifier: Invalid identifier: Gone/Zone`, from `CatchTime.read` and from the PATCH through `CatchFormFromPhone#read_when`
+- Not red first: `spec/sentry/request_reporting_spec.rb` "the zone never reaches Sentry" (nothing sent a zone yet) and the few examples that pin today's behaviour. They guard, they don't prove.
+
+For the reviewer:
+- The reading rule is `CatchTime.moment`, not `Time.zone.parse`. Rails takes the "daylight" one of a repeated hour, which is the second in Ireland, and always moves a skipped time by a full hour. This takes the first, and moves by as much as the clocks did, like a browser.
+- The time and zone params are in `CatchFormFromPhone` (`new_catch_params`, `changed_catch_params`): `CatchesController` was over the class length limit.
+- `spec/requests/admin_spec.rb`: the What works here panel now follows Catch times, so one existing order assertion changed. `e2e` "a simple catch waits" changed its time checks, as the card says.
+- The hidden zone field has `autocomplete="off"`, so a browser that restores a form does not bring the zone back next to a UTC time.
+- `privacy-auditor` must run (card).
+
+Files: `app/services/catch_time.rb`, `catch_zone_controller.js`, `_catch_times.html.erb`, the migration and `db/schema.rb` (new); `catch.rb`, `catches_controller.rb`, `catch_form_from_phone.rb`, `offline_catch_form_controller.js`, `spot_patterns.rb`, `personal_bests.rb`, `announcement.rb`, `catch_share.rb`, `admin_metrics.rb`, the views of criterion 5, `filter_parameter_logging.rb`, `verify_data.rb`, `docs/app_map.yml`, `docs/feature_flags.yml`; specs as in the PR.
+
+## Review
+Verdict: approve
+
+History: round 1 (2026-12-28, head `bf14eef1`): changes, 2 findings (an e2e flake with no idea of its own; a 500 when editing a catch whose stored zone the server lost).
+
+Round 2 (2026-12-28): head `a81bf04ebfed0ff66cfe6a276cafe03d4ee64e3f` on main `b3502a5355f4bd916fe5d63020d1e8d6dd029d59` (also the merge base). Read in full: the delta since `bf14eef1` (3 files, +29/-7) and every use of the stored zone at the new head. The rest of the diff is unchanged since round 1, where it was read in full.
+
+Findings: none open.
+1. Round 1 finding 1 (e2e flake): answered. It is idea I-261, and the delta does not touch the test. `Playwright e2e` on this head had not finished when this was written.
+2. Round 1 finding 2 (unknown stored zone): fixed. `CatchTime.read` and `CatchTime.local` both look the zone up with `zone_name`, so an unknown stored zone is shown and read in UTC and nothing raises. The specs came first (`66f1a756`): run there, 2 of 43 examples fail with `TZInfo::InvalidTimezoneIdentifier`; on `a81bf04e` they pass. The request example goes through the edit page and the PATCH.
+
+Checked, no finding:
+- **Side effect of the fix:** a stored old name (say `America/Louisville`) now also resolves to its current name when read, the same way in both directions. Known zones read as before.
+- **Run here:** 492 examples (time service, catch requests and model, and the services of criteria 5 and 6), 0 failures; the time service, request and model specs under the four clocks, 73 each, 0 failures; RuboCop on the 3 files and `bin/app-map --check` clean. Not run here: `bin/e2e`, Vitest, mutation tests (the delta has no JavaScript).
+- **Scope and tests:** nothing outside the card, no test removed or loosened, no check disabled.
+
+**CI is not a pass yet.** On `a81bf04e`, `Brakeman + bundle-audit` is red (Brakeman 0 warnings; bundle-audit names only nokogiri, S2F-232), so `CI gate` will be red on this head. Still running or queued at the last look: `Playwright e2e`, `RSpec (non-system)`, the 4 mutation jobs, `XCUITest`. Any red there other than bundle-audit comes back to review. Before release: catch up with main once S2F-232 is in, and `CI gate` green on that head.
+
+Review-only principles (whole diff; round 1 results, rechecked against the delta): 1 ok, 2 ok, 3 n/a (none added), 4 n/a, 5 ok, 6 n/a, 7 ok, 8 n/a (no backfill), 9 ok (the 2 new examples fail without the fix, no stubs), 10 ok, 11 ok (journeys run at phone width; no new system spec), 12 ok
+
+## QA
+History: 2026-12-28 round 1, pass.
+
+Head `a81bf04ebfed0ff66cfe6a276cafe03d4ee64e3f`. No tests added and nothing pushed, so the head is unchanged. "Browser" below is a throwaway Playwright script against the running app (Chromium, phone and desktop size), checking the stored rows in the database. It is not committed.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | pass | The named journeys pass on phone and desktop, and the request and Vitest examples pass. Browser: "When?" opened on the phone's own day and time in Los Angeles, New York, Asia/Calcutta (stored as Asia/Kolkata) and Kiritimati (UTC+14). Yesterday 8:30 PM was stored at the right moment, and the card showed that day. The iOS app's user agent (New York) also opens in phone time. |
+| 2 | pass | The named tests pass. Browser, both clock changes in both zones: the online save and the catch queued offline gave the same moment (first 1:30 AM; 2:30 AM became 3:30 AM), and the cleared form showed the phone's time. A refused save that then lost its signal was also stored at the right moment. |
+| 3 | pass | The named tests pass, including the edit from another zone. Browser: the refused save kept 8:30 PM. An emptied "When?" is stopped by the browser; with that check removed, the server's form came back with the current phone time, and saving it stored the current moment. |
+| 4 | pass | The named tests pass. No JavaScript, unknown zones and a form opened before the flag went off are proven by request specs only. Browser with `FEATURE_CATCH_LOCAL_TIME=off`: the old UTC form with no zone field; a catch that has a zone showed its own day, an untouched save kept its seconds, and a changed time was read in its zone. |
+| 5 | pass | One request example per place, plus the unit examples. Each place was switched back to UTC in a scratch copy, and the specs failed every time. Not looked at in a browser, except the logbook card and the catch page. |
+| 6 | pass | The named tests pass, and the admin journey shows the panel. Browser: another angler in London saw the catch's own day, no zone in the page source, and could not open its edit form. All 358 logged `caught_at_zone` params in the test log were `[FILTERED]`. `privacy-auditor` still has to run. |
+
+- **Tests:** the card's 14 Ruby spec files, 517 examples, pass on the real clock and under `utc-midnight`, `month-end`, `year-end` and `leap-day`. The two Vitest files pass (78). `bin/e2e` for "catch time", "catch form offline" and the admin journey: 34 passed.
+- **Do the tests notice a fault:** 18 hand-made faults (13 Ruby and views, 5 JavaScript) each failed at least one example. `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed.
+- **Gates run here:** `bin/verify --fast` passed (4,777 examples, 0 failures, 64 pending; 447 Vitest). `bin/spec-for` was only used to list the mapped specs; its 6 browser spec files, which `--fast` skips, were run directly (65 examples, 0 failures).
+- **CI on this head:** `CI gate` is red, and its only failed job is `Brakeman + bundle-audit` (nokogiri advisories, S2F-232). `Tests accompany code`, `Changed JS lines are tested`, RSpec, Playwright and the mutation jobs are green. It must be green before release.
+- **Known and accepted in the card:** a catch queued offline has no zone yet, so its card shows the UTC day until S2F-231.
+- **Screenshots:** `/mnt/project-files/feature-loop-2026-12-28/S2F-230/` (`phone-` and `desktop-`): `form-*` and `card-*` for Los_Angeles and New_York, `form-flag-off`, `refused-save`.
+
+Verdict: pass
+
+## Privacy
+Verdict: pass (no HIGH or MEDIUM; 1 LOW). Audited at bf14eef1; the later delta (catch_time.rb fallback, two specs) adds no output.
+- LOW app/views/home/privacy_policy.html.erb:110 (unchanged file): the policy doesn't say a catch keeps the phone's time zone. Filed as I-262 for Scott, before the flag goes past admins.
+- No path found by which the zone reaches another person, JSON, a share page, a log, Sentry or a Skipper prompt.
