@@ -4868,6 +4868,44 @@ test.describe('catch times (S2F-230)', () => {
     });
   }
 
+  // Back after a full page load: the browser loads the form again and puts back
+  // what was in it.
+  test('catch time: Back keeps what the angler left in the form', async ({ browser }, testInfo) => {
+    const { page, name } = await phoneIn(browser, testInfo, 'America/Los_Angeles');
+    const weight = form(page).locator('#catch_weight');
+    const leaveAndBack = async () => {
+      await page.goto('/spots');
+      await page.goBack();
+      await expect(page).toHaveURL(/\/catches\/new$/);
+      await expect(form(page).locator('[data-controller="catch-zone"]')).toHaveValue('America/Los_Angeles');
+    };
+
+    // Left untouched: still about now, in the phone's time.
+    await page.goto('/catches/new');
+    await opensNow(page);
+    await leaveAndBack();
+    await opensNow(page);
+
+    // Changed: kept, as the other fields are, however often the angler leaves.
+    const { evening, date } = await yesterday(page);
+    await pick(page, evening);
+    await form(page).locator('details summary').click();
+    await typeInto(page, '#catch_weight', '3.5');
+    for (let times = 0; times < 2; times += 1) {
+      await leaveAndBack();
+      await expect(weight).toHaveJSProperty('value', '3.5');
+      expect(await shown(page)).toBe(evening);
+    }
+
+    await pickSpecies(page, name);
+    await save(page);
+    await expectFlash(page, 'Catch was successfully logged.');
+    await page.goto(await editPath(page, name));
+    expect(await shown(page)).toBe(evening);
+    await page.goto('/catches');
+    await expect(cards(page, name)).toContainText(date);
+  });
+
   test('catch time: a refused save keeps the time', async ({ browser }, testInfo) => {
     const { page, name } = await phoneIn(browser, testInfo, 'America/Los_Angeles');
     await page.goto('/catches/new');

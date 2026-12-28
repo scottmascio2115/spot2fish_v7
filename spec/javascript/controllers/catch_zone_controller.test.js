@@ -10,6 +10,18 @@ const page = ({ opened = "2026-12-27T04:14", zone = "" } = {}) => `
     <input type="datetime-local" name="catch[caught_at]" value="${opened}">
   </form></div>`
 
+// What the page has: Material's text field. Its value follows the attribute
+// until somebody types, and also after the browser itself has put a value there
+// (Back after a full page load), where a plain <input> would not.
+class TextField extends HTMLElement {
+  static observedAttributes = ["value"]
+  value = ""
+  attributeChangedCallback(_name, _old, value) { if (!this.dirty) this.value = value }
+  type(value) { this.dirty = true; this.value = value }
+  formStateRestoreCallback(state) { this.value = state }
+}
+customElements.define("test-text-field", TextField)
+
 describe("catch_zone_controller", () => {
   let before
   const zone = () => document.querySelector("[type=hidden]")
@@ -65,6 +77,57 @@ describe("catch_zone_controller", () => {
     document.querySelector("#new_catch").replaceWith(copy)
     await flush()
     expect([zone().value, when().value]).toEqual(["America/Los_Angeles", "2026-12-26T20:14"])
+  })
+
+  describe("with Material's text field", () => {
+    const materialPage = () => page().replace('<input type="datetime-local"', '<test-text-field type="datetime-local"')
+    // The page as Back finds it: loaded again, with what the browser kept put
+    // back before the controller connects.
+    async function back(restore) {
+      phoneIn("America/Los_Angeles")
+      document.body.innerHTML = materialPage()
+      const form = document.querySelector("form")
+      restore(when())
+      await mount("catch-zone", CatchZoneController, "")
+      document.body.append(form)
+      await flush()
+    }
+
+    it("opens in the phone's zone", async () => {
+      await back(() => {})
+      expect([zone().value, when().value, when().getAttribute("value")])
+        .toEqual(["America/Los_Angeles", "2026-12-26T20:14", "2026-12-26T20:14"])
+    })
+
+    it.each([
+      ["the changed time", "2026-12-25T20:30"],
+      ["the time of a form left untouched", "2026-12-26T19:50"],
+      ["an emptied When?", ""],
+    ])("keeps what the browser put back after a full page load: %s", async (_what, kept) => {
+      await back((field) => field.formStateRestoreCallback(kept))
+      expect([zone().value, when().value]).toEqual(["America/Los_Angeles", kept])
+      expect(when().getAttribute("value")).toBe("2026-12-26T20:14")
+    })
+
+    it("keeps what the browser puts back after the controller connected", async () => {
+      await back(() => {})
+      when().formStateRestoreCallback("2026-12-25T20:30")
+      await flush()
+      expect([zone().value, when().value]).toEqual(["America/Los_Angeles", "2026-12-25T20:30"])
+    })
+
+    it("keeps a time typed before the controller connects", async () => {
+      await back((field) => field.type("2026-12-25T20:30"))
+      expect([zone().value, when().value]).toEqual(["America/Los_Angeles", "2026-12-25T20:30"])
+    })
+
+    it("leaves a page alone that the browser itself kept", async () => {
+      await back(() => {})
+      when().type("2026-12-25T20:30")
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+      await flush()
+      expect([zone().value, when().value]).toEqual(["America/Los_Angeles", "2026-12-25T20:30"])
+    })
   })
 
   it("leaves a field that has a zone alone", async () => {
