@@ -47,6 +47,15 @@ RSpec.describe CareerChangeEntry do
     end
   end
 
+  it 'reads the files once in production, where they cannot change' do
+    allow(Rails.env).to receive(:production?).and_return(true)
+    allow(described_class).to receive(:load_all).and_call_original
+    2.times { described_class.all }
+    expect(described_class).to have_received(:load_all).once
+  ensure
+    described_class.instance_variable_set(:@all, nil)
+  end
+
   it 'counts views apart from the posts' do
     expect(described_class.find!('week-1').view_key).to eq('career-change/week-1')
   end
