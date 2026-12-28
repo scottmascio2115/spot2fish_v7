@@ -3,6 +3,7 @@
 require 'json'
 require_relative 'approved_table_drops'
 require_relative 'diff'
+require_relative 'plain_table_drop'
 
 module AgentLoop
   # Static checks on the migrations a branch adds, before they reach Heroku's
@@ -15,7 +16,8 @@ module AgentLoop
   #     a default on existing tables).
   # Dropping or deleting data is a hard stop for Scott. The one exception is a
   # table drop he already approved, by migration file and table
-  # (approved_table_drops.yml).
+  # (approved_table_drops.yml), in a migration that does nothing else
+  # (plain_table_drop.rb).
   #
   # The migration-guard agent pairs this with a real migrate/rollback/migrate
   # round trip on a scratch database (see .claude/agents/migration-guard.md).
@@ -119,7 +121,7 @@ module AgentLoop
         list << finding(:fail, file, :frozen_string_literal,
                         'missing `# frozen_string_literal: true` (RuboCop does not lint db/migrate)')
       end
-      list.concat(deletion_findings(file, code))
+      list.concat(deletion_findings(file, src, code))
       list.concat(reversibility_findings(file, code))
       list.concat(live_table_findings(file, code, created))
       list.concat(constraint_findings(file, code, created))
@@ -129,35 +131,29 @@ module AgentLoop
     end
 
     # `down` only runs on a rollback, where undoing an added column is the point.
-    def deletion_findings(file, code)
+    def deletion_findings(file, src, code)
+      approvals = @approved_drops.select { |a| a['migration'] == file.path }
+      return [approved_drop_finding(file, src, approvals)] if approvals.any?
+
       forward = code.sub(/def down\b.*?^\s{2}end\b/m, '')
-      forward, waived = without_approved_drops(file, forward)
-      waived + DELETION.filter_map do |re, what|
+      DELETION.filter_map do |re, what|
         finding(:hard_stop, file, :data_deletion, "#{what}: Scott decides on deleting user data") if re.match?(forward)
       end
     end
 
-    # Takes each approved drop out of the text once, so whatever else the
-    # migration deletes is still found.
-    def without_approved_drops(file, code)
-      waived = @approved_drops.select { |a| a['migration'] == file.path }.filter_map do |approval|
-        statement = plain_drop(approval['table'])
-        next unless code.match?(statement)
-
-        code = code.sub(statement, '')
-        finding(:warn, file, :approved_table_drop,
-                "drops `#{approval['table']}` for good; Scott approved it on #{approval['date']} " \
-                "(#{ApprovedTableDrops::PATH})")
+    # The approval is for a migration that is that drop and nothing else, so
+    # any other shape stops, whether or not DELETION recognises what it does.
+    def approved_drop_finding(file, src, approvals)
+      table = PlainTableDrop.table(src)
+      approval = approvals.find { |a| a['table'] == table }
+      unless approval
+        return finding(:hard_stop, file, :data_deletion,
+                       'is not only the plain `drop_table` Scott approved for this file ' \
+                       "(#{ApprovedTableDrops::PATH}): Scott decides on deleting user data")
       end
-      [code, waived]
-    end
 
-    # A whole `drop_table` statement naming only this table. More tables, any
-    # option but `if_exists: true` (`force: :cascade`, say), another receiver
-    # or a block doesn't match, and so stays a hard stop.
-    def plain_drop(table)
-      args = /(?::#{table}|"#{table}"|'#{table}')(?:,[ \t]*if_exists:[ \t]*true)?/
-      /(?<![\w.:])drop_table(?:[ \t]+#{args}|\(#{args}\))[ \t]*(?=[;}]|$)/
+      finding(:warn, file, :approved_table_drop,
+              "drops `#{table}` for good; Scott approved it on #{approval['date']} (#{ApprovedTableDrops::PATH})")
     end
 
     def reversibility_findings(file, code)

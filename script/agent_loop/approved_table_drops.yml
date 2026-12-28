@@ -1,10 +1,15 @@
 # Table drops Scott approved, one entry per migration file and table.
 #
-# bin/migration-guard hard-stops every migration that deletes data. It lets a
-# plain `drop_table :<table>` through when this list, as it is on the base
-# commit (main), names that table for that exact migration file. Nothing else
-# in the migration is waived: another table, a column, rows or raw SQL still
-# stops it. An entry a branch adds for itself has no effect on that branch.
+# bin/migration-guard hard-stops every migration that deletes data. It lets one
+# through when this list, as it is on the base branch of the pull request,
+# names that exact migration file and the table it drops, and the drop is all
+# the migration does on the way up: `up` holds one plain `drop_table :<table>`
+# (optionally `if_exists: true`, optionally inside `with_lock_retries`), and
+# the file has nothing else but comments, `down`,
+# `include DbIntegrity::SafeConstraints` and `disable_ddl_transaction!`.
+# Anything more, or a file that does not parse, still stops it
+# (plain_table_drop.rb). An entry a branch adds for itself has no effect on
+# that branch.
 #
 # Only Scott's own words approve. An edit to this file is a gate_integrity
 # hard stop (bin/risk-score), so it goes in its own pull request, which he
