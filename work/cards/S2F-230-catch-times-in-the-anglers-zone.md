@@ -215,3 +215,24 @@ Verdict: pass
 Verdict: pass (no HIGH or MEDIUM; 1 LOW). Audited at bf14eef1; the later delta (catch_time.rb fallback, two specs) adds no output.
 - LOW app/views/home/privacy_policy.html.erb:110 (unchanged file): the policy doesn't say a catch keeps the phone's time zone. Filed as I-262 for Scott, before the flag goes past admins.
 - No path found by which the zone reaches another person, JSON, a share page, a log, Sentry or a Skipper prompt.
+
+## Visual
+Verdict: pass
+
+Head `a81bf04e` against main `b3502a53`, 2026-12-28. Same scratch database and port, `catch_local_time` on, browser in Los Angeles. Desktop (1280 px) and phone (Pixel 7), each in light and dark.
+
+**Pages compared (17 x 4):** `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, `/catches/new`, `/catches/1`, `/catches/1/edit`, `/spots/6`, `/spots/6/edit`, `/spots/new`, and a shared catch page. Compared twice at the usual 1% tolerance, then once at zero tolerance.
+
+**Differences**
+- `/admin`, all four, every run: **intended** (criterion 6, "`/admin` shows counts only"). The new Catch times panel sits before What works here and uses the same heading, hint and metric cards as its neighbours. On a phone its three cards wrap two and one. The sections I viewed below it only move down (with a 1 px rounding shift); the rest of the page below was compared by pixel position, not read section by section. `admin-desktop.png`, `admin-phone.png`
+- `/catches/new`, all four, zero tolerance only: **intended** (criterion 1, "opens at the phone's own date and time"). Only digits in "When?" change: 09:10 AM on main, 01:16 AM on the branch. `new-form-phone-main-branch-diff.png`
+- `/profiles`, one of the two normal runs (phone, dark), and all four at zero tolerance: **noise**. The anglers come in another order, because the ranking is seeded by sign-in time and each test signs in again. The card does not touch this page. `anglers-noise-main-branch-diff.png`
+- The other 14 pages are pixel-identical outside the masks (maps, charts, `time` elements).
+
+**Branch only, with a catch at 8:30 PM the evening before (all four):** the refused save and the edit form both show 08:30 PM, and the catch card shows Dec 27, not Dec 28. The spot form's catch picker and the filled What works here panel show Dec 27 too. No sideways scroll on the pages walked, no script errors in that walk, dark text readable. `forms-*.png`, `cards.png`, `spots-phone.png`, `what-works-here.png`
+
+**Already on main, not this card:** the Trophy Case hint on the catch form breaks into three narrow columns; the plus icon in "Log a catch here" is oversized and off-centre. After a refused save the message says "highlighted fields", but the empty species field is not highlighted (seen on the branch only; the card does not change that code).
+
+**Not looked at:** the win-back email, the personal best notice, the shared page for a catch with a zone, the offline form, the iOS app.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-230/visual/`

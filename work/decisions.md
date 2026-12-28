@@ -972,3 +972,5 @@ the bottom. Format:
 - 2026-12-28 08:40Z orchestrator: S2F-232 every check passed on 5cb5277f (risk auto_merge/low) -> releaser. S2F-230 at a81bf04e back to review.
 - 2026-12-28 08:40Z orchestrator: auto mode denied spawning the releaser for S2F-232 (PR 489); not retried. Asked the coordinator for Scott's words.
 - 2026-12-28 09:12Z orchestrator: S2F-230 (PR 490, a81bf04e): review round 2 approve, QA pass, privacy pass -> checks. Visual now; risk waits for S2F-232 on main, since CI gate is red on bundle-audit only.
+- 2026-12-28 09:22Z orchestrator: S2F-230 visual pass. Waits for S2F-232 on main, then catch-up, CI gate and risk.
+- 2026-12-28 09:22Z orchestrator: the coordinator attached Scott's words. They ask for this run, but on 2026-12-23 he answered the same permission question with one named PR only, so PR 489 is not retried without his yes: asked on a card (489, or 489 then 490). Second card: may the loop draft the two gate changes S2F-074 (PR 488) needs, for him to merge.
