@@ -39,8 +39,11 @@
         <% @paths.each do |path| %>
           <li class="blog-path-card">
             <h3><%= m3_icon(path.icon, css: 'blog-path-icon') %> <%= link_to path.title, blog_learning_path_path(path.slug) %></h3>
-            <p><%= path.description %></p>
-            <p class="blog-meta"><%= pluralize(path.posts.size, 'step') %> · <%= path.minutes %> min read</p>
+            <p><%= path.teaser %></p>
+            <div class="blog-path-card__footer">
+              <p class="blog-meta"><%= pluralize(path.posts.size, 'step') %> · <%= path.minutes %> min read</p>
+              <%= link_to blog_learning_path_path(path.slug), class: 'm3-btn m3-btn--text' do %>more...<span class="visually-hidden"> about <%= path.title %></span><% end %>
+            </div>
           </li>
         <% end %>
       </ul>
