@@ -26,6 +26,15 @@ RSpec.describe 'Engineering blog' do
     expect(page.at_css('link[rel=canonical]')['href']).to end_with(blog_post_path(post_record.slug))
   end
 
+  it 'shows the tags of every post right after its text, not above it' do
+    BlogPost.published.each do |post|
+      get blog_post_path(post.slug)
+      page = response.parsed_body
+      expect(page.css('.blog-post__header .blog-tags')).to be_empty
+      expect(page.css('.blog-post__body + .blog-tags a').map(&:text)).to eq(BlogPost::TAGS.values_at(*post.tags))
+    end
+  end
+
   it 'answers 404 for a post that does not exist' do
     get '/blog/no-such-post'
     expect(response).to have_http_status(:not_found)
