@@ -36,7 +36,7 @@ For tests you already have, you do the breaking yourself. Say a limit is written
 
 ![Mutation testing on if count >= 5: a failing test kills a mutant, all passing means a gap. The agent's first run: 11 of 40 survived](/blog/tdd-everything-code-agents-blog-post/01-mutation-testing.jpg)
 
-Mutation testing has been around for decades, and I think it matters more now than it ever has. Agents can add tests faster than anybody can review them, and this is the one check I know of that tells me if those tests do anything.
+Mutation testing has been around for decades, and I think it matters more now that agents write so many of the tests. Agents can add tests faster than anybody can review them, and this is the one check I know of that tells me if those tests do anything.
 
 It's worth doing once by hand, to get a feel for it. Spot2Fish has a setting for how many seconds background jobs get to finish when the app restarts, normally 15. It was read with Ruby's `to_i`, which turns something like `abc` into zero, so a typo there would have cut off whatever job was running on every deploy. This is a short version of the fix, with its test:
 
@@ -114,7 +114,7 @@ The new job tries to clean a photo up to five times over about six minutes. If a
 
 ## Technical lesson learned
 
-Mutation testing wouldn't have found the bug I started with. The code and its test agreed with each other, so the tests could have caught every single break and the bug would still be there. So I still want the code read, by me or by an agent that didn't write it. The weekly run only tells me if the tests would hold on to what we've already gotten right.
+Mutation testing wouldn't have found the original bug, the one where the photo kept its location. The code and its test agreed with each other, so the tests could have caught every single break and the bug would still be there. I still want the code read, by me or by an agent that didn't write it. The weekly run only tells me if the tests would hold on to what we've already gotten right.
 
 You don't need the agent to find out where you stand today:
 
