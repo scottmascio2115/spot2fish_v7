@@ -1,6 +1,7 @@
 ---
 source: blog:tdd-everything-code-agents-blog-post
-status: draft
+status: approved
+approved_by: scott
 blog: content/blog/2026-12-29-tdd-everything-code-agents-blog-post.md
 images:
   - path: work/announcements/images/2026-12-29-tdd-everything-code-agents-blog-post/01-mutation-testing.jpg
