@@ -62,7 +62,7 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 
 ## 6. Give Scott both drafts
 
-1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it is the next step of a learning path, one at most) on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
+1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it is the next step of a learning path, one at most), and its slug in `spec/requests/blog_addresses_spec.rb`, which keeps a live address from breaking later, on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
 2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, one on which learning path it joins and why (or why none), any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
 
 When he answers with changes, make them in both drafts where they apply, rerun the checks and send both again. If the voice check refuses wording he chose himself, his wording wins: tell him, and widen the check in a PR.

@@ -44,7 +44,7 @@
         </p>
       <% end %>
       <% if (following = @path&.after(@post)) %>
-        <p>Next: <%= link_to following.title, blog_post_path(following.slug) %></p>
+        <p>Next: <%= link_to following.title, blog_entry_path(following) %></p>
       <% else %>
         <% if @path %>
           <p><%= @path.more_coming? ? "That's the latest step. More are on the way." : "That's the last step of this path." %></p>
