@@ -102,8 +102,8 @@ RSpec.describe AgentLoop::MigrationGuard do
   # Scott, 2026-12-28 ("Yes, draft them"): one table deletion passes when he
   # approved that table in that migration file. Nothing else is waived.
   describe 'a table drop Scott approved' do
-    def drop(up, migration: path, table: 'old_things', extra: schema)
-      body = "  def up\n    #{up}\n  end\n\n  def down\n    create_table :old_things\n  end"
+    def drop(statement, migration: path, table: 'old_things', extra: schema)
+      body = "  def up\n    #{statement}\n  end\n\n  def down\n    create_table :old_things\n  end"
       guard(body, extra: extra, approved: [{ 'migration' => migration, 'table' => table, 'date' => '2026-12-17' }])
     end
 
@@ -173,33 +173,42 @@ RSpec.describe AgentLoop::MigrationGuard do
       git('commit', '-q', '--no-gpg-sign', '-m', message)
     end
 
-    def run_guard(on_main:, on_branch: on_main)
+    def on_main(list)
       git('init', '-q', '-b', 'trunk')
       put('db/schema.rb', "ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do\n  " \
                           "create_table \"old_things\"\nend\n")
-      put(list_path, on_main) if on_main
+      put(list_path, list) if list
       commit('main')
+    end
+
+    def guard_a_drop_card(list: nil)
       git('checkout', '-q', '-b', 'card')
       put('db/schema.rb', "ActiveRecord::Schema[8.1].define(version: 2027_01_01_000000) do\nend\n")
       put(path, "# frozen_string_literal: true\n\nclass ChangeThings < ActiveRecord::Migration[8.1]\n  def up\n    " \
                 "drop_table :old_things\n  end\n\n  def down\n    create_table :old_things\n  end\nend\n")
-      put(list_path, on_branch) if on_branch
+      put(list_path, list) if list
       commit('card')
       described_class.cli(%w[--base trunk --head card], out: StringIO.new)
     end
 
     it 'passes when the approval is already on the base' do
-      expect(run_guard(on_main: YAML.dump('approved' => [entry]))).to eq(0)
+      on_main(YAML.dump('approved' => [entry]))
+      expect(guard_a_drop_card).to eq(0)
     end
 
     it 'stops when the branch adds the approval itself, so a card cannot approve its own drop' do
-      expect(run_guard(on_main: YAML.dump('approved' => []), on_branch: YAML.dump('approved' => [entry]))).to eq(2)
+      on_main(YAML.dump('approved' => []))
+      expect(guard_a_drop_card(list: YAML.dump('approved' => [entry]))).to eq(2)
     end
 
-    it 'stops when the base has no list, or one that does not parse' do
-      expect(run_guard(on_main: nil)).to eq(2)
-      FileUtils.rm_rf(Dir.children('.'))
-      expect(run_guard(on_main: "approved: [\n")).to eq(2)
+    it 'stops when the base has no list' do
+      on_main(nil)
+      expect(guard_a_drop_card).to eq(2)
+    end
+
+    it 'stops when the list on the base does not parse' do
+      on_main("approved: [\n")
+      expect(guard_a_drop_card).to eq(2)
     end
   end
 end

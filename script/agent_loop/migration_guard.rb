@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require_relative 'approved_table_drops'
 require_relative 'diff'
 
 module AgentLoop
@@ -12,7 +13,9 @@ module AgentLoop
   #     add things; never rename, retype or drop in the same deploy),
   #   * non-blocking on a live table (concurrent indexes, no NOT NULL without
   #     a default on existing tables).
-  # Dropping or deleting data is a hard stop for Scott.
+  # Dropping or deleting data is a hard stop for Scott. The one exception is a
+  # table drop he already approved, by migration file and table
+  # (approved_table_drops.yml).
   #
   # The migration-guard agent pairs this with a real migrate/rollback/migrate
   # round trip on a scratch database (see .claude/agents/migration-guard.md).
@@ -31,10 +34,12 @@ module AgentLoop
     EXIT_CODES = { pass: 0, fail: 1, hard_stop: 2 }.freeze
 
     # existing_tables: tables in db/schema.rb on the base branch (live in prod).
-    def initialize(diff:, existing_tables:, base_schema_version: nil)
+    # approved_drops: ApprovedTableDrops entries as they are on the base branch.
+    def initialize(diff:, existing_tables:, base_schema_version: nil, approved_drops: [])
       @diff = diff
       @existing = existing_tables
       @base_version = base_schema_version
+      @approved_drops = approved_drops
     end
 
     def migrations = @diff.select { |f| f.path.match?(%r{\Adb/migrate/\d+_.+\.rb\z}) }
@@ -82,14 +87,21 @@ module AgentLoop
         end
       end
 
-      base_schema = IO.popen(['git', 'show', "#{opts[:base]}:db/schema.rb"], err: File::NULL, &:read).to_s
+      base_schema = base_file(opts[:base], 'db/schema.rb')
       tables = base_schema.scan(/create_table "(\w+)"/).flatten
       base_version = base_schema[/define\(version:\s*([\d_]+)\)/, 1]&.delete('_')&.to_i
       guard = new(diff: Diff.from_git(base: opts[:base], head: opts[:head]), existing_tables: tables,
-                  base_schema_version: base_version)
+                  base_schema_version: base_version,
+                  # From the base, never the branch: a card cannot approve its own drop.
+                  approved_drops: ApprovedTableDrops.parse(base_file(opts[:base], ApprovedTableDrops::PATH)))
       out.puts(opts[:json] ? JSON.pretty_generate(guard.result) : guard.report)
       guard.exit_code
     end
+
+    def self.base_file(base, path)
+      IO.popen(['git', 'show', "#{base}:#{path}"], err: File::NULL, &:read).to_s
+    end
+    private_class_method :base_file
 
     private
 
@@ -119,9 +131,33 @@ module AgentLoop
     # `down` only runs on a rollback, where undoing an added column is the point.
     def deletion_findings(file, code)
       forward = code.sub(/def down\b.*?^\s{2}end\b/m, '')
-      DELETION.filter_map do |re, what|
+      forward, waived = without_approved_drops(file, forward)
+      waived + DELETION.filter_map do |re, what|
         finding(:hard_stop, file, :data_deletion, "#{what}: Scott decides on deleting user data") if re.match?(forward)
       end
+    end
+
+    # Takes each approved drop out of the text once, so whatever else the
+    # migration deletes is still found.
+    def without_approved_drops(file, code)
+      waived = @approved_drops.select { |a| a['migration'] == file.path }.filter_map do |approval|
+        statement = plain_drop(approval['table'])
+        next unless code.match?(statement)
+
+        code = code.sub(statement, '')
+        finding(:warn, file, :approved_table_drop,
+                "drops `#{approval['table']}` for good; Scott approved it on #{approval['date']} " \
+                "(#{ApprovedTableDrops::PATH})")
+      end
+      [code, waived]
+    end
+
+    # A whole `drop_table` statement naming only this table. More tables, any
+    # option but `if_exists: true` (`force: :cascade`, say), another receiver
+    # or a block doesn't match, and so stays a hard stop.
+    def plain_drop(table)
+      args = /(?::#{table}|"#{table}"|'#{table}')(?:,[ \t]*if_exists:[ \t]*true)?/
+      /(?<![\w.:])drop_table(?:[ \t]+#{args}|\(#{args}\))[ \t]*(?=[;}]|$)/
     end
 
     def reversibility_findings(file, code)
