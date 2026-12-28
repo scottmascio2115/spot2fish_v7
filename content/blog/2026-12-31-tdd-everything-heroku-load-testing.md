@@ -1,13 +1,13 @@
 ---
 slug: tdd-everything-heroku-load-testing
 title: "TDD Everything Part 2: Load Testing My Heroku App for 5,000 Users I Don't Have Yet"
-date: 2027-01-05
-summary: My app was fast every time I opened it, so I filled a copy with 5,000 made-up anglers and gave it a busy evening. It got slow enough that people would've left, and the reason was a page that shows 20 things and loaded about 5,000 to pick them. Here's how to find the same thing in yours.
+date: 2026-12-31
+summary: My fishing app felt fast, but only a handful of people use it. So I filled a copy with 5,000 made-up anglers and gave it the traffic of a busy evening. Some pages took almost five seconds. When I went looking for the reason, I found a page that loaded 5,000 spots just to show 20. Here's how I fixed it, with a short script you can run on your own app.
 cover: /blog/tdd-everything-heroku-load-testing/01-discover.jpg
 cover_alt: Diagram of the Discover page, which loaded about 5,000 spots to show 20 before the fix and loads only the 20 after it
 position: 7
 tags: [tdd, testing, load-testing, heroku]
-published: false
+published: true
 ---
 
 Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time. It had been fast every time I opened it. Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots, half of them public, and gave it the traffic of a busy evening. Half of all the pages took more than a second, some took almost five, and the app needed more memory than the server I rent for it has.
@@ -126,7 +126,7 @@ puts "#{total - passed} failed"
 
 Save it as `load.rb`, start your app on your laptop and run `ruby load.rb http://localhost:3000/your-page`. Pick a page that shows a list and doesn't need a login, because being sent to the login page counts as a failure here.
 
-Start with the few rows you have now, and run it twice, because the first visits after a start are often slow. The second result is the one to keep. If that one still takes seconds, your laptop can't keep up with 10 pages a second, so lower `RATE` until it can. Then fill the table with as many rows as you hope to have in a year, and do the same. If the time barely moves, that page is fine. If it climbs, the page does more work with every row you add, and you've found that out before your users did. Look first for code that loads everything and then picks, like mine did, and after that for a missing index.
+Start with the few rows you have now, and run it twice, because the first visits after a start are often slow. The second result is the one to keep. If that one still takes seconds, your laptop can't keep up with 10 pages a second, so lower `RATE` until it can. Then fill the table with as many rows as you hope to have in a year (a loop in the console will do), and do the same. If the time barely moves, that page is fine. If it climbs, the page does more work with every row you add, and you've found that out before your users did. Look first for code that loads everything and then picks, like mine did, and after that for a missing index.
 
 There's one line in there that's easy to get wrong. The clock starts at `due`, the moment a visitor would have clicked, even if the app is still busy with the people before them. If the script waited for each page to finish before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is.
 
@@ -142,7 +142,7 @@ You can check yours in a few minutes. Add up the web threads and job threads on 
 
 ## Product lesson learned
 
-The list of anglers was the harder one, because fixing it meant deciding who gets seen. The app ranks people in its own code before it shows them, and it used to load everybody to do it. Now it only ranks the 500 who signed in most recently, and everyone else comes after them. If you haven't opened the app in months, you won't be near the top anymore. I'm fine with that, but it's a change to what people see, and it came out of what looked like a speed fix.
+The list of anglers was the harder one, because fixing it meant deciding who gets seen. The app ranks people in its own code before it shows them, and it used to load everybody to do it. Now it only ranks the 500 who signed in most recently, and everyone else comes after them. Nobody sees a difference yet, because there aren't 500 anglers. Once there are, you won't be near the top if you haven't opened the app in months. I'm fine with that, but it's a change to what people will see, and it came out of what looked like a speed fix.
 
 ## Technical lesson learned
 
