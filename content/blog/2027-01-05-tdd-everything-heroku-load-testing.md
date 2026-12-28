@@ -10,7 +10,7 @@ tags: [tdd, testing, load-testing, heroku]
 published: false
 ---
 
-Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time. It had been fast every time I opened it. Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots and gave it the traffic of a busy evening. Half of all the pages took more than a second, some took almost five, and the app needed more memory than the server I rent for it has.
+Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time. It had been fast every time I opened it. Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots, half of them public, and gave it the traffic of a busy evening. Half of all the pages took more than a second, some took almost five, and the app needed more memory than the server I rent for it has.
 
 It would've been easy to blame the server. But every time somebody opened Discover, the app loaded every public spot in the database, sorted them all, kept 20 and threw the rest away. It had been doing that all along. I just didn't have enough spots for anyone to feel it.
 
@@ -28,7 +28,7 @@ I went at it the way I would any other test, by writing down what should be true
 
 Then an agent wrote the script that checks it. It fills an empty database with made-up anglers, spots and catches, starts the app the same way Heroku does, and opens pages at that speed for 40 seconds. It only runs against a copy on a test machine, and there's no way to point it at the live site.
 
-The goal was half a second, and the first run came back with 3.4 seconds. In TDD you want to see the test fail first, so I suppose that was a good start.
+The goal was 95 out of 100 pages within half a second, and on the first run it took 3.4 seconds. In TDD you want to see the test fail first, so I suppose that was a good start.
 
 ### Follow the slowest page
 
@@ -50,7 +50,7 @@ They look alike and give you the same 20 spots. The difference is who does the w
 
 ![Discover before and after: it loaded about 5,000 spots to show 20, now it loads the 20. With both pages fixed, 95 of 100 pages on the same busy evening went from 3.4 seconds to 0.13](/blog/tdd-everything-heroku-load-testing/01-discover.jpg)
 
-Before anything got fixed, the mistake got its own test, so I'd find out right away if it ever came back. I didn't want it to measure time, because that changes from one machine to the next, so it counts records instead. Rails announces every batch it builds, and a test can listen in while the page loads and add them up:
+That fix wasn't the first thing to go in, though. Before it came a small test for the mistake itself, so I'd find out right away if it ever came back. I didn't want it to measure time, because that changes from one machine to the next, so it counts records instead. Rails announces every batch it builds, and a test can listen in while the page loads and add them up:
 
 ```ruby
 RSpec.describe 'Discover',
@@ -126,7 +126,7 @@ puts "#{total - passed} failed"
 
 Save it as `load.rb`, start your app on your laptop and run `ruby load.rb http://localhost:3000/your-page`. Pick a page that shows a list and doesn't need a login, because being sent to the login page counts as a failure here.
 
-Run it once with the few rows you have now. If that already takes seconds, your laptop can't keep up with 10 pages a second, so lower `RATE` until it can. Then fill the table with as many rows as you hope to have in a year, and run it again. If the time barely moves, that page is fine. If it climbs, the page does more work with every row you add, and you've found that out before your users did. Look first for code that loads everything and then picks, like mine did, and after that for a missing index.
+Start with the few rows you have now, and run it twice, because the first visits after a start are often slow. The second result is the one to keep. If that one still takes seconds, your laptop can't keep up with 10 pages a second, so lower `RATE` until it can. Then fill the table with as many rows as you hope to have in a year, and do the same. If the time barely moves, that page is fine. If it climbs, the page does more work with every row you add, and you've found that out before your users did. Look first for code that loads everything and then picks, like mine did, and after that for a missing index.
 
 There's one line in there that's easy to get wrong. The clock starts at `due`, the moment a visitor would have clicked, even if the app is still busy with the people before them. If the script waited for each page to finish before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is.
 
@@ -136,9 +136,9 @@ I still wanted to know what I'd do when the server ran out of room, so I kept tu
 
 The usual answer to that is a second server, so I checked if I could add one. I keep a file that says how my Heroku setup should look, and a script that compares it with the real thing, `bin/heroku-check`. I asked it about two servers and it said no, for two reasons. My $7 plan only allows one, which I could have looked up. The other one would've surprised me on the day I needed it: together, the two could run out of database connections.
 
-A database only lets so many things talk to it at once. Each of them takes up a connection, and [the plan you pay for](https://devcenter.heroku.com/articles/heroku-postgres-plans) sets how many there are. Mine allows 20. One copy of my app can use up to 11, for the web requests and the background jobs, so two copies can use 22. On a quiet day that would've worked fine. On the busy evening I'd bought the second server for, with a few more taken by whatever else needs the database, pages could have started to fail.
+A database only lets so many things talk to it at once. Each of them takes up a connection, and [the plan you pay for](https://devcenter.heroku.com/articles/heroku-postgres-plans) sets how many there are. Mine allows 20. One copy of my app can use up to 11: three for web requests, three for background jobs and five that the job system keeps for itself. So two copies can use 22. On a quiet day that would've worked fine. On the busy evening I'd bought the second server for, with a few more taken by whatever else needs the database, pages could have started to fail.
 
-You can check yours in a few minutes. Add up the web threads and job threads on one server, multiply by the number of servers you want, and compare that with what your database plan allows.
+You can check yours in a few minutes. Add up the web threads and job threads on one server, and whatever your job system uses on top of that. Multiply by the number of servers you want, and compare that with what your database plan allows.
 
 ## Product lesson learned
 
@@ -146,9 +146,9 @@ The list of anglers was the harder one, because fixing it meant deciding who get
 
 ## Technical lesson learned
 
-Paying more wouldn't have fixed this. The next plan up is $25 a month and has the same amount of memory, and Discover would still have been loading every public spot to show 20. I'd look at what a page loads before I look at what the server costs.
+Paying more wouldn't have fixed this. The [next plan up](https://www.heroku.com/pricing/) is $25 a month and has the same amount of memory, and Discover would still have been loading every public spot to show 20. I'd look at what a page loads before I look at what the server costs.
 
-It doesn't tell me everything. The test machine isn't a Heroku server, so I know the app got a lot faster and I still don't know how many people that $7 can handle. To find out I'd have to put a copy of the app on Heroku and push it until it breaks. There are also two places I haven't fixed, searching for an angler by name and looking for spots near you. Both still load more than they show, and the load test doesn't open them yet.
+The load test doesn't tell me everything. The machine it runs on isn't a Heroku server, so I know the app got a lot faster and I still don't know how many people that $7 can handle. To find out I'd have to put a copy of the app on Heroku and push it until it breaks. There are also two places I haven't fixed, searching for an angler by name and looking for spots near you. Both still load more than they show, and the load test doesn't open them yet.
 
 If you want to know where your app stands, I'd do it in this order:
 
@@ -157,4 +157,4 @@ If you want to know where your app stands, I'd do it in this order:
 3. If it got slower, look for the place where your code loads everything and then picks. If there isn't one, look for a missing index.
 4. If it was loading too much, write the test that counts, watch it fail, and then fix the page.
 
-The test went easy on the app in one way. Spot2Fish has an AI fishing guide called Skipper that gets its answers from Azure, and in my busy evening nobody asked it anything. In Part 3 a few people do, on a day when Azure is slow.
+The load test also went easy on the app in one way. Spot2Fish has an AI fishing guide called Skipper that gets its answers from Azure, and in my busy evening nobody asked it anything. In Part 3 a few people do, on a day when Azure is slow.
