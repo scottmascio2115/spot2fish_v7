@@ -72,7 +72,7 @@ RSpec.describe 'Rules the agents must keep' do
     'mutation-tester' => {
       'a survivor is not waved through' => /Never call a mutant equivalent to get a clean run/,
       'tests are added, never loosened' => /Never delete, skip or loosen an example/,
-      'a real bug is reported, not fixed on the side' => /You never change code under `app/`, `lib/` or `config/`/,
+      'a real bug is reported, not fixed on the side' => %r{You never change code under `app/`, `lib/` or `config/`},
       'it cannot ship' => /You never commit, push, merge or deploy/
     },
     'migration-guard' => { 'the guard reports, it does not fix' => /You never edit migrations; you report/ },
