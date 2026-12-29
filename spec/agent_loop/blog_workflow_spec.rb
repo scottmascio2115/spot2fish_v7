@@ -103,6 +103,15 @@ RSpec.describe 'The blog workflow' do
     expect(announcer).to include('one path at most')
   end
 
+  # Scott, 2026-12-29: "aiming for a B or above in each category and an average of a A overall".
+  it 'grades every post once its text is settled, and tells Scott the grades' do
+    review = skill[/^## 4\. .*?(?=^## 5\. )/m]
+    expect(review).to include('blog:questions', 'blog:grades', 'a B or better in every category and an A overall',
+                              'Never raise a point without a change to the post')
+    expect(review.index('`blog-ux-reviewer`')).to be < review.index('**Grade it**')
+    expect(skill[/^## 6\. .*?(?=^## 7\. )/m]).to include('its overall grade and any category below a B')
+  end
+
   it 'has the critic read the LinkedIn post too' do
     expect(critic).to include('LINKEDIN:')
   end

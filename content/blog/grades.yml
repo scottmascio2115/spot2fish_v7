@@ -1,0 +1,889 @@
+# The answers behind each blog post's grades (BlogGrade, shown on /admin). The
+# questions are in rubric.yml, and `rake "blog:questions[slug]"` prints the ones
+# for a new post. 2 points is yes, 1 partly, 0 no. `quote` is the words from the
+# post that earned the points and has to be in it, word for word. `fix` is what
+# would earn the rest. `digest` ties the answers to one version of the text.
+
+roll-back-first-debug-second:
+  digest: "9cc83f51c6c21d43"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 2
+      quote: "delay your scripts by two seconds in a test and see if the typing survives"
+    concept:
+      points: 1
+      quote: "Custom elements can be visible before their scripts run."
+      fix: "Teach what the title promises too: how to set up a deploy that rolls itself back."
+    terms:
+      points: 1
+      quote: "The bug was a race in the test."
+      fix: "Say what a race, a feature flag and a flaky test are, in a few words each."
+    limits:
+      points: 1
+      quote: "rolling it back cost me two hours where nothing else could ship"
+      fix: "Say when rolling back first is the wrong move, like after a migration that can't be undone."
+    # Storytelling
+    opening:
+      points: 2
+      quote: "On December 13 it decided it shouldn't."
+    stakes:
+      points: 2
+      quote: "leaving it up while I investigated would have cost me anglers who tried to join and gave up"
+    turn:
+      points: 2
+      quote: "Then it turned up an older flaky test in my notes that failed the same way."
+    thread:
+      points: 2
+      quote: "The part I'm less proud of is that I'd already seen this."
+    ending:
+      points: 2
+      quote: "Now when a test flakes for a reason I can't explain, I treat it as a bug."
+    # Writing
+    clear:
+      points: 1
+      quote: "The test had submitted the sign-up form a second time"
+      fix: "Say first that the test gets refused on purpose and tries again, or the second submit is confusing."
+    flow:
+      points: 2
+      quote: "The fix came in two pieces."
+    no_filler:
+      points: 2
+      quote: "the agent working on the fix started by crossing things off"
+    # Professionalism
+    tone:
+      points: 2
+      quote: "The part I'm less proud of is that I'd already seen this."
+    standalone:
+      points: 1
+      quote: "On Spot2Fish, merging to `main` deploys to production."
+      fix: "Say in half a sentence that Spot2Fish is a fishing app he builds with AI agents."
+    fair:
+      points: 2
+      quote: "I'd never have heard from them."
+    organised:
+      points: 2
+      quote: "First, a test that reproduces it on demand"
+    # Hireability
+    judgment:
+      points: 2
+      quote: "I'm glad I made rollback the default before I knew the cause."
+    result:
+      points: 2
+      quote: "That new test and the old flaky one passed 40 runs in a row"
+    ownership:
+      points: 2
+      quote: "I'd written it down instead of fixing it"
+    role:
+      points: 2
+      quote: "The release-watcher did what I'd told it to do."
+    impact:
+      points: 2
+      quote: "anglers who tried to join and gave up"
+    # Impress
+    surprise:
+      points: 2
+      quote: "the keystrokes just disappeared"
+    depth:
+      points: 2
+      quote: "If the page's JavaScript hadn't registered those input elements yet"
+    weight:
+      points: 1
+      quote: "About four minutes after the release went live"
+      fix: "One incident is easy to forget. Say how many releases have been rolled back so far, and how many deserved it."
+    fresh:
+      points: 1
+      quote: "Custom elements can be visible before their scripts run."
+      fix: "Spend more of the post on an agent rolling back production by itself. Waiting for an element is well covered elsewhere."
+    repeatable:
+      points: 2
+      quote: "seeing text on the screen isn't proof of that"
+    # Proof
+    method:
+      points: 2
+      quote: "each one 10 times on a desktop screen and 10 on a phone"
+    sources:
+      points: 0
+      fix: "Link Playwright and the browser docs for customElements.whenDefined."
+    checkable:
+      points: 1
+      quote: "This is a short version of my helper, for Playwright"
+      fix: "Link the pull request with the fix. The repository is public."
+    gaps:
+      points: 1
+      quote: "In this case the release was harmless"
+      fix: "Say how often the gate has been wrong, so a reader can weigh the two hours."
+
+how-i-built-my-ai-agent-workflow:
+  digest: "88242134f56dcc67"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 1
+      quote: "Anything that has to be true every single time can't live only in a prompt."
+      fix: "Show the smallest version a reader could set up this week, step by step."
+    concept:
+      points: 2
+      quote: "The prompt describes the job, and the script decides whether it got done."
+    terms:
+      points: 1
+      quote: "developer agents built them in separate git worktrees"
+      fix: "Explain worktree, acceptance criteria and Sentry the first time each comes up."
+    limits:
+      points: 1
+      quote: "That's a gap I know about."
+      fix: "Say what the loop costs in tokens, and for what kind of project it isn't worth building."
+    # Storytelling
+    opening:
+      points: 1
+      quote: "On December 10 I started building a team of AI agents to work on it."
+      fix: "Open on one night the loop shipped something while he slept, and explain the project after that."
+    stakes:
+      points: 2
+      quote: "Everything around it hadn't."
+    turn:
+      points: 2
+      quote: "On December 11 I dropped the release-watcher agent because it felt like overkill."
+    thread:
+      points: 1
+      quote: "Most of what came after was me reacting to something that broke or was missing."
+      fix: "Follow one feature through the loop. From here on it turns into a list of additions."
+    ending:
+      points: 1
+      quote: "if you want to copy any of it"
+      fix: "End on what he'd do differently or what's next. It stops on a link."
+    # Writing
+    clear:
+      points: 2
+      quote: "The coding part had gotten fast."
+    flow:
+      points: 1
+      quote: "Then the testing got stricter."
+      fix: "Three changes share this paragraph with nothing joining them. Give each a reason, or cut two."
+    no_filler:
+      points: 1
+      quote: "Every page got a browser test"
+      fix: "Cut the testing sentence. It's told properly in a later post."
+    # Professionalism
+    tone:
+      points: 2
+      quote: "I hadn't thought of that."
+    standalone:
+      points: 2
+      quote: "a Rails and iOS app where anglers save spots, log catches and plan trips with friends"
+    fair:
+      points: 2
+      quote: "text from outside is treated as data"
+    organised:
+      points: 2
+      quote: "The first version had me approving every step."
+    # Hireability
+    judgment:
+      points: 2
+      quote: "I took most of those gates out the next day."
+    result:
+      points: 1
+      quote: "Ten days later there are 25 of them."
+      fix: "Say what came out: features shipped and his hours per feature, before and after."
+    ownership:
+      points: 2
+      quote: "That's a gap I know about."
+    role:
+      points: 2
+      quote: "I kept six hard stops for myself"
+    impact:
+      points: 2
+      quote: "it would have counted the app's seeded house accounts as your friends' activity"
+    # Impress
+    surprise:
+      points: 2
+      quote: "On the second day of running on its own, the judge sent back a card"
+    depth:
+      points: 1
+      quote: "So each of those got a script."
+      fix: "Show one time an agent skipped its instructions and the script caught it."
+    weight:
+      points: 2
+      quote: "picks a feature, builds it, ships it and watches production afterwards"
+    fresh:
+      points: 2
+      quote: "two reviewer agents arguing each step"
+    repeatable:
+      points: 2
+      quote: "The agents mostly follow their instructions, but mostly isn't good enough"
+    # Proof
+    method:
+      points: 0
+      fix: "Say how many features the loop shipped and how many were rolled back, and where the count comes from."
+    sources:
+      points: 0
+      fix: "Link git worktrees, Claude Code and Sentry's docs where they first come up."
+    checkable:
+      points: 2
+      quote: "(https://github.com/scottmascio2115/spot2fish_v7/blob/main/docs/agent_workflow.md)"
+    gaps:
+      points: 2
+      quote: "the app doesn't have enough traffic yet for that to mean anything"
+
+less-local-compute-for-ai-agents:
+  digest: "8f3a48137e53fb7e"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 2
+      quote: "`gitleaks git` run inside your repo checks every commit"
+    concept:
+      points: 1
+      quote: "The other thing that made this work was having a single merge signal."
+      fix: "Explain the split itself, quick checks near the agent and the full run elsewhere, and why it works for any project."
+    terms:
+      points: 1
+      quote: "A worktree means its own Rails app"
+      fix: "Explain runner, container, self-hosted and the CI gate in a few words each."
+    limits:
+      points: 1
+      quote: "Going public did mean doing the secret cleanup first"
+      fix: "Say what someone does who can't make their code public, and what the minutes would cost them."
+    # Storytelling
+    opening:
+      points: 1
+      quote: "Running one AI coding agent on a laptop is fine."
+      fix: "Start with the moment the laptop couldn't keep up, or the day the free minutes ran out."
+    stakes:
+      points: 2
+      quote: "I didn't want to buy a bigger computer for a side project"
+    turn:
+      points: 2
+      quote: "That plan hit a wall on day two, when I ran out of GitHub Actions minutes."
+    thread:
+      points: 2
+      quote: "Two moves: the tests went to GitHub, and the agents went to the cloud."
+    ending:
+      points: 1
+      quote: "nothing merges on anything else"
+      fix: "End on what the free compute led to. The next post starts there, so hand over to it."
+    # Writing
+    clear:
+      points: 2
+      quote: "The full run takes about 11 minutes locally, and every change has to pass it."
+    flow:
+      points: 2
+      quote: "The second move was running the agents in Claude Code on the web."
+    no_filler:
+      points: 2
+      quote: "I had it written up and closed it the same day"
+    # Professionalism
+    tone:
+      points: 2
+      quote: "I'm glad that happened before anyone else went looking"
+    standalone:
+      points: 1
+      quote: "Every agent in my Spot2Fish loop works in its own git worktree"
+      fix: "Say what Spot2Fish and the loop are before using the names."
+    fair:
+      points: 2
+      quote: "I rotated it, stopped a test workflow from uploading an artifact that carried a token"
+    organised:
+      points: 2
+      quote: "The first fix I tried was turning my own laptop into a self-hosted runner."
+    # Hireability
+    judgment:
+      points: 2
+      quote: "Instead I made the repository public"
+    result:
+      points: 2
+      quote: "used about 55 minutes of runner time but finished in about 18"
+    ownership:
+      points: 2
+      quote: "found a credential from 2024 that I'd forgotten about"
+    role:
+      points: 2
+      quote: "I moved almost all of that work off my machine"
+    impact:
+      points: 2
+      quote: "GitHub's standard runners are free for public repos"
+    # Impress
+    surprise:
+      points: 2
+      quote: "found a credential from 2024 that I'd forgotten about"
+    depth:
+      points: 1
+      quote: "Cloud sessions are disposable, and the workflow has to assume that."
+      fix: "Tell the time unpushed work was lost, or what made him plan for it."
+    weight:
+      points: 2
+      quote: "more than a hundred hours of test time my laptop never had to do"
+    fresh:
+      points: 1
+      quote: "having a single merge signal"
+      fix: "Moving tests to CI is common advice. Spend more on what changes when the author of the code is an agent."
+    repeatable:
+      points: 2
+      quote: "You don't need an expensive machine to run a team of agents."
+    # Proof
+    method:
+      points: 1
+      quote: "my rough math says"
+      fix: "Show the math: runs, times minutes each, in one line."
+    sources:
+      points: 1
+      quote: "[gitleaks](https://github.com/gitleaks/gitleaks)"
+      fix: "Link GitHub's page on free runners for public repositories too. The post leans on it."
+    checkable:
+      points: 1
+      quote: "One change on December 20 got 25 checks"
+      fix: "Link that pull request and the startup script."
+    gaps:
+      points: 1
+      quote: "so a lot of changes finish sooner"
+      fix: "Say that one pull request isn't a typical one, and what a usual wait is."
+
+agents-out-of-each-others-way:
+  digest: "f54c0055e0387431"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 2
+      quote: "writing down everything they share and deciding, for each thing, whether every agent gets its own copy"
+    concept:
+      points: 2
+      quote: "Copies were right for the database and the ports."
+    terms:
+      points: 1
+      quote: "deadlocked on its database"
+      fix: "Explain deadlock, worktree and Sentry in a few words each."
+    limits:
+      points: 2
+      quote: "Spot2Fish is small, and with only a handful of people using it at once"
+    # Storytelling
+    opening:
+      points: 1
+      quote: "That fixed the compute problem, and pretty quickly a different one showed up."
+      fix: "Open on the two agents whose tests failed for no reason, and link the earlier post after that."
+    stakes:
+      points: 2
+      quote: "you can't tell which one did it"
+    turn:
+      points: 2
+      quote: "On Monday my agents had used all six by 5:14 AM"
+    thread:
+      points: 2
+      quote: "the few things there's only one of"
+    ending:
+      points: 2
+      quote: "The one I haven't fixed is Redis."
+    # Writing
+    clear:
+      points: 1
+      quote: "If all of that holds, the review, QA and visual results carry over"
+      fix: "The catch-up paragraph takes two reads. Use one branch as an example and follow it."
+    flow:
+      points: 2
+      quote: "For `main` I went the other way."
+    no_filler:
+      points: 1
+      quote: "The feature map is the one file allowed on both sides"
+      fix: "Cut the exceptions to the catch-up rule. Nobody outside this repo needs them."
+    # Professionalism
+    tone:
+      points: 2
+      quote: "A queue of green pull requests is annoying, but it's a lot cheaper than guessing."
+    standalone:
+      points: 1
+      quote: "a QA agent and the risk-scoring agent ran in the same worktree"
+      fix: "Introduce the agents and the app in a sentence for people who start here."
+    fair:
+      points: 2
+      quote: "a bad change might not show up in Sentry for a while"
+    organised:
+      points: 2
+      quote: "The first was the test database."
+    # Hireability
+    judgment:
+      points: 2
+      quote: "I'm keeping the cap for now."
+    result:
+      points: 1
+      quote: "On December 16 most of the catch-ups in the loop came back \"not clean\""
+      fix: "Give the same count after the fix, so there is a before and an after."
+    ownership:
+      points: 2
+      quote: "Its name was hard coded in `config/database.yml`"
+    role:
+      points: 2
+      quote: "For catch-ups I wrote `bin/catch-up-check`."
+    impact:
+      points: 1
+      quote: "a merge to `main` is a deploy"
+      fix: "Say what a collision cost: hours lost, or what an angler would have seen."
+    # Impress
+    surprise:
+      points: 2
+      quote: "I never told them who goes first."
+    depth:
+      points: 2
+      quote: "so every worktree pointed at the same Postgres test DB"
+    weight:
+      points: 2
+      quote: "11 more pull requests from the test-writing loop sat approved and green for the rest of the day"
+    fresh:
+      points: 2
+      quote: "treat another thread's merge like your own release"
+    repeatable:
+      points: 2
+      quote: "Adding more agents wouldn't have changed that day at all"
+    # Proof
+    method:
+      points: 1
+      quote: "Four specs failed, then passed on a rerun."
+      fix: "Say how he counted the catch-ups and the releases."
+    sources:
+      points: 0
+      fix: "Link git worktrees, Postgres and Sentry, or an article on merge queues, which this is one of."
+    checkable:
+      points: 1
+      quote: "`bin/release-watch slot`"
+      fix: "Link the scripts it names on GitHub. The repository is public."
+    gaps:
+      points: 2
+      quote: "they fail when two worktrees run them at the same time"
+
+agents-write-github-checks:
+  digest: "c70f56d9dd4da4b9"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 2
+      quote: "Move your full test suite into GitHub Actions"
+    concept:
+      points: 2
+      quote: "does this step need judgment?"
+    terms:
+      points: 2
+      quote: "the part of GitHub that runs your tests when you push"
+    limits:
+      points: 2
+      quote: "Free also doesn't mean unlimited."
+    # Storytelling
+    opening:
+      points: 1
+      quote: "It's the one people keep following up with me about, so this is the longer answer"
+      fix: "Open on Tuesday afternoon with 155 jobs waiting. That scene is buried near the end."
+    stakes:
+      points: 2
+      quote: "my time, my compute and the AI's context are all tied up in it"
+    turn:
+      points: 1
+      quote: "I ran out on the second day"
+      fix: "The queue of 155 jobs is the turn, and it comes after the lesson. Move it into the story."
+    thread:
+      points: 1
+      quote: "If you've never used Claude in the cloud, it's easier to try than it sounds."
+      fix: "The setup guide interrupts the story. Move it to the end with the other steps."
+    ending:
+      points: 2
+      quote: "the next thing I pointed the agents at was the test suite itself"
+    # Writing
+    clear:
+      points: 2
+      quote: "GitHub never starts an agent."
+    flow:
+      points: 1
+      quote: "Claude also handles the traffic."
+      fix: "This paragraph starts a new subject with nothing before it. Join it to step 6 or cut it."
+    no_filler:
+      points: 1
+      quote: "When `main` moves and a branch conflicts, an agent sorts out the merge."
+      fix: "Cut it. The post before this one covers it."
+    # Professionalism
+    tone:
+      points: 2
+      quote: "I was doing the same thing."
+    standalone:
+      points: 2
+      quote: "how I split the work between Claude Code and GitHub Actions"
+    fair:
+      points: 2
+      quote: "On a private one you get a monthly allowance and then you pay."
+    organised:
+      points: 2
+      quote: "Here's one feature from start to finish:"
+    # Hireability
+    judgment:
+      points: 2
+      quote: "I split the work by one question"
+    result:
+      points: 2
+      quote: "Doing the 11-minute run for each of them on my laptop, one after another, would've taken two hours"
+    ownership:
+      points: 2
+      quote: "Until December 14 my developer agents were told to run the full set of checks"
+    role:
+      points: 2
+      quote: "The agents push code, GitHub answers pass or fail, and Claude decides what to do about it."
+    impact:
+      points: 2
+      quote: "GitHub does this for free because the repository is public."
+    # Impress
+    surprise:
+      points: 1
+      quote: "with as many as 155 waiting"
+      fix: "Say what the 61 red branches had in common. That's the part nobody could guess."
+    depth:
+      points: 1
+      quote: "the agent has to read what comes back, and it carries that output along for the rest of the session"
+      fix: "Measure it: the tokens one full test run costs an agent."
+    weight:
+      points: 2
+      quote: "206 branches have been through it"
+    fresh:
+      points: 1
+      quote: "There's no AI in my workflow files at all."
+      fix: "Say why he chose that over an AI reviewer inside GitHub Actions, which is what most people set up."
+    repeatable:
+      points: 2
+      quote: "Running 25 checks should give the same answer no matter who runs them"
+    # Proof
+    method:
+      points: 1
+      quote: "Since I added it on December 11, 206 branches have been through it."
+      fix: "Say where the token saving comes from. It's the claim in the summary, and there's no number for it."
+    sources:
+      points: 1
+      quote: "[quickstart](https://code.claude.com/docs/en/web-quickstart)"
+      fix: "Link GitHub's page for the 20 jobs at a time and the free minutes."
+    checkable:
+      points: 1
+      quote: "Mine is a check called the CI gate"
+      fix: "Link the workflow file and one pull request."
+    gaps:
+      points: 2
+      quote: "a weak test can let a real bug through"
+
+tdd-everything-code-agents-blog-post:
+  digest: "e77fded466d07d11"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 2
+      quote: "Pick a line your tests cover where a mistake would hurt"
+    concept:
+      points: 2
+      quote: "When a script does that over and over, it's called mutation testing."
+    terms:
+      points: 2
+      quote: "Each broken copy is a mutant, and it's either \"killed\" by a failing test or it \"survived\"."
+    limits:
+      points: 2
+      quote: "Mutation testing wouldn't have found the original bug"
+    # Storytelling
+    opening:
+      points: 2
+      quote: "strips the GPS location out of every photo you upload, because anglers don't give away their spots"
+    stakes:
+      points: 2
+      quote: "left the location where it was"
+    turn:
+      points: 2
+      quote: "The tests for that code all still passed."
+    thread:
+      points: 2
+      quote: "the worst was the one I started with, where the cleanup job gets the wrong ID"
+    ending:
+      points: 2
+      quote: "In Part 2 I put a copy of the app under load to find out where it gives in."
+    # Writing
+    clear:
+      points: 2
+      quote: "The question I ask about a test now is whether it fails when I break the thing it's testing."
+    flow:
+      points: 1
+      quote: "Spot2Fish has a setting for how many seconds background jobs get to finish when the app restarts"
+      fix: "The example leaves the photo for a setting the reader has never heard of. Say why, or break the photo test instead."
+    no_filler:
+      points: 1
+      quote: "They're Markdown files next to the code, with their own tests"
+      fix: "Cut the part about how the posts are tested. It stops the story right before its end."
+    # Professionalism
+    tone:
+      points: 2
+      quote: "My first draft of this example didn't have that case."
+    standalone:
+      points: 2
+      quote: "Spot2Fish, my fishing app"
+    fair:
+      points: 2
+      quote: "check its license if your code isn't open source"
+    organised:
+      points: 2
+      quote: "The first is that the code and its test agree on the wrong thing."
+    # Hireability
+    judgment:
+      points: 2
+      quote: "I could have the app refuse those photos instead"
+    result:
+      points: 2
+      quote: "The agent wrote six new tests, and now all eight get caught."
+    ownership:
+      points: 2
+      quote: "There was already a test for that case, and it was passing."
+    role:
+      points: 2
+      quote: "It isn't allowed to touch the app's code, and I'm the one who merges."
+    impact:
+      points: 2
+      quote: "somebody loses their fish picture to a bug in my code"
+    # Impress
+    surprise:
+      points: 2
+      quote: "The file with that fix had 100% line coverage."
+    depth:
+      points: 2
+      quote: "both happened to be the same number, so the test was comparing the right thing and couldn't tell it from the wrong one"
+    weight:
+      points: 1
+      quote: "The script made 40 changes, and my tests missed 11 of them."
+      fix: "It's one file. After a few weekly runs, add the total, which will carry more weight."
+    fresh:
+      points: 2
+      quote: "calling one harmless is also the easy way to be done with it"
+    repeatable:
+      points: 2
+      quote: "whether it fails when I break the thing it's testing"
+    # Proof
+    method:
+      points: 2
+      quote: "That first run took my agent 7 minutes and about 110,000 tokens, for a file of 113 lines."
+    sources:
+      points: 2
+      quote: "[Stryker](https://stryker-mutator.io/)"
+    checkable:
+      points: 1
+      quote: "Mine is a small script of my own."
+      fix: "Link the script and the pull request with the six tests."
+    gaps:
+      points: 2
+      quote: "I've only broken files in my own repo so far."
+
+tdd-everything-heroku-load-testing:
+  digest: "054d7ae216612ce9"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 2
+      quote: "You can look for this in your app without building what I built."
+    concept:
+      points: 2
+      quote: "The difference is who does the work."
+    terms:
+      points: 2
+      quote: "a small server from Heroku that costs $7 a month"
+    limits:
+      points: 2
+      quote: "The load test doesn't tell me everything."
+    # Storytelling
+    opening:
+      points: 2
+      quote: "Some pages took more than three seconds"
+    stakes:
+      points: 2
+      quote: "at its worst on the first evening a lot of people come by"
+    turn:
+      points: 2
+      quote: "every time somebody opened Discover, the app loaded every public spot in the database"
+    thread:
+      points: 1
+      quote: "I still wanted to know what I'd do when the server ran out of room"
+      fix: "The second server is another story. Shorten it, or give it a post of its own."
+    ending:
+      points: 2
+      quote: "In Part 3 a few people do, on a day when Azure is slow."
+    # Writing
+    clear:
+      points: 2
+      quote: "They look alike and give you the same 20 spots."
+    flow:
+      points: 2
+      quote: "That fix wasn't the first thing to go in, though."
+    no_filler:
+      points: 1
+      quote: "The other one would've surprised me on the day I needed it"
+      fix: "The connection count is worth keeping. The rest of the second server part could go."
+    # Professionalism
+    tone:
+      points: 2
+      quote: "In TDD you want to see the test fail first, so I suppose that was a good start."
+    standalone:
+      points: 2
+      quote: "Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared"
+    fair:
+      points: 2
+      quote: "there's no way to point it at the live site"
+    organised:
+      points: 2
+      quote: "I'd do it in this order:"
+    # Hireability
+    judgment:
+      points: 2
+      quote: "I left the average out on purpose."
+    result:
+      points: 2
+      quote: "This time 95 out of 100 pages came back within 0.13 seconds, on the same machine"
+    ownership:
+      points: 2
+      quote: "There are also two places I haven't fixed"
+    role:
+      points: 2
+      quote: "Then an agent wrote the script that checks it."
+    impact:
+      points: 2
+      quote: "it's a change to what people will see"
+    # Impress
+    surprise:
+      points: 2
+      quote: "together, the two could run out of database connections"
+    depth:
+      points: 2
+      quote: "Ruby builds an object for each of about 5,000 spots before it gets to the sorting"
+    weight:
+      points: 2
+      quote: "5,000 made-up anglers and 10,000 spots"
+    fresh:
+      points: 1
+      quote: "look for the place where your code loads everything and then picks"
+      fix: "Loading too much is a known mistake. Lead harder with the test that counts records, which few people write."
+    repeatable:
+      points: 2
+      quote: "I'd look at what a page loads before I look at what the server costs."
+    # Proof
+    method:
+      points: 2
+      quote: "opens pages at that speed for 40 seconds"
+    sources:
+      points: 2
+      quote: "[the plan you pay for](https://devcenter.heroku.com/articles/heroku-postgres-plans)"
+    checkable:
+      points: 1
+      quote: "a script that compares it with the real thing, `bin/heroku-check`"
+      fix: "Link the load test and the fix on GitHub."
+    gaps:
+      points: 2
+      quote: "The machine it runs on isn't a Heroku server"
+
+tdd-everything-azure-load-testing:
+  digest: "2a8b915df5199a3e"
+  graded_on: 2026-12-29
+  checks:
+    # Teaching
+    takeaway:
+      points: 2
+      quote: "Here's a slow service in plain Ruby"
+    concept:
+      points: 2
+      quote: "This is called a bulkhead, after the walls inside a ship that keep one leak from flooding the whole thing."
+    terms:
+      points: 2
+      quote: "it answers with a 429, which means too many requests"
+    limits:
+      points: 2
+      quote: "At some higher number it won't be, and then I'd need more threads or a second dyno."
+    # Storytelling
+    opening:
+      points: 1
+      quote: "By the end of [Part 2](/blog/tdd-everything-heroku-load-testing) the app could get through a busy evening on my test machine"
+      fix: "Open on the angler waiting 39 seconds for a page because six strangers asked a question."
+    stakes:
+      points: 2
+      quote: "The slowest 5 in 100 pages took 39 seconds or more, and three never loaded."
+    turn:
+      points: 1
+      quote: "It passed the first time."
+      fix: "Everything goes as planned until late. Say what he expected before the first run, and how wrong it was."
+    thread:
+      points: 1
+      quote: "Then I tried the other kind of bad day."
+      fix: "After the fix it becomes a list of other tests. Keep the slow one as the story, and move the 429 to the lessons."
+    ending:
+      points: 2
+      quote: "it's the next test I'd like to see fail"
+    # Writing
+    clear:
+      points: 1
+      quote: "replace everything from `yield` down to"
+      fix: "This instruction takes two reads. Show the changed method instead."
+    flow:
+      points: 1
+      quote: "Photos are the other thing I keep on Azure."
+      fix: "It comes from nowhere. Cut it, or say why photos matter to this story."
+    no_filler:
+      points: 1
+      quote: "Microsoft makes one called Azurite that you can run yourself"
+      fix: "Cut the paragraph about photos. Nothing after it uses it."
+    # Professionalism
+    tone:
+      points: 2
+      quote: "When it has a bad day, the only thing I control is what my app does while it waits."
+    standalone:
+      points: 1
+      quote: "So, like the Heroku check, I hadn't seen it go red."
+      fix: "Say in a few words what the Heroku check was, or leave the comparison out."
+    fair:
+      points: 2
+      quote: "That one doesn't count against your questions for the day."
+    organised:
+      points: 2
+      quote: "For every service your app calls, these are worth answering:"
+    # Hireability
+    judgment:
+      points: 2
+      quote: "I could've lowered the 20 second timeout instead."
+    result:
+      points: 2
+      quote: "This time 95 of 100 pages came back within 132 ms, and none failed."
+    ownership:
+      points: 2
+      quote: "I haven't done that yet."
+    role:
+      points: 2
+      quote: "I wrote the failing specs and then the fix"
+    impact:
+      points: 2
+      quote: "Four of the six anglers were turned away without waiting."
+    # Impress
+    surprise:
+      points: 2
+      quote: "it can run out of threads without a single error"
+    depth:
+      points: 2
+      quote: "Asking Skipper a question held one of them until Azure answered or 20 seconds went by"
+    weight:
+      points: 2
+      quote: "The slowest 5 in 100 pages took 39 seconds or more"
+    fresh:
+      points: 1
+      quote: "This is called a bulkhead"
+      fix: "The pattern is well known. Put the fake slow service first, since that's the part people don't do."
+    repeatable:
+      points: 2
+      quote: "I'd tested Azure being down before, and I hadn't tested it being slow."
+    # Proof
+    method:
+      points: 2
+      quote: "It's the same busy evening from Part 2, 10 pages a second, but six anglers each ask Skipper one question"
+    sources:
+      points: 0
+      fix: "Link the 30 second limit on Heroku, the Net::HTTP timeouts and Azurite."
+    checkable:
+      points: 1
+      quote: "a short file called `lib/skipper_slots.rb`"
+      fix: "Link the file and the load test on GitHub."
+    gaps:
+      points: 2
+      quote: "What I still haven't done is run any of this against a real dyno."

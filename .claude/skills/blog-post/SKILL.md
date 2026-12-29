@@ -44,6 +44,11 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 
   It goes in one path at most. If it is already listed, check that the place is still right. Run `bin/rspec spec/models/blog_path_spec.rb`, and keep the answer with its reason for Scott.
 - Then spawn the `blog-ux-reviewer` with only the path of the post (Scott, 2026-12-27). It opens the page on a phone and a desktop and measures what gets in a reader's way. Have the `announcer` fix what holds up, and run it once more. Fixes are to layout, images and alt text; if one changes a sentence, the critic reads that part again. Problems in the template go in `work/ideas.md`, not in this post's PR.
+- **Grade it** (Scott, 2026-12-29), last, because any change to the text makes the grade out of date. The goal is a B or better in every category and an A overall.
+  1. `bin/rails "blog:questions[<slug>]"` prints the questions. Start one fresh general-purpose agent that hasn't seen the writer's reasons, and give it the post, the questions and the comment at the top of `content/blog/grades.yml`. It answers strictly: 2 only when it can quote the words that earn it, and a fix wherever it gives less. Put its answers in `content/blog/grades.yml`.
+  2. `bin/rails blog:grades` prints the grades. It must name no problem with the answers.
+  3. Below the goal: have the `announcer` make the fixes that hold up, then grade it once more. One round only. Never raise a point without a change to the post that earns it, and never change the rubric to pass a post.
+  4. Scott gets the grades with the drafts, also when they miss the goal.
 
 ## 5. Write the LinkedIn post
 
@@ -63,7 +68,7 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
 ## 6. Give Scott both drafts
 
 1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it is the next step of a learning path, one at most), and its slug in `spec/requests/blog_addresses_spec.rb`, which keeps a live address from breaking later, on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
-2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, one on which learning path it joins and why (or why none), any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
+2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, one on which learning path it joins and why (or why none), its overall grade and any category below a B, any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
 
 When he answers with changes, make them in both drafts where they apply, rerun the checks and send both again. If the voice check refuses wording he chose himself, his wording wins: tell him, and widen the check in a PR.
 

@@ -1,0 +1,86 @@
+# How a blog post gets its grades (BlogGrade, shown on /admin). Scott,
+# 2026-12-29: a score from A to F for each of his six categories, "aiming for a
+# B or above in each category and an average of a A overall". `extra` marks the
+# two categories he didn't name.
+#
+# Every check is worth 2 points: 2 yes, 1 partly, 0 no. A category's score is
+# its points out of the most it could get, times 100, and the overall score is
+# the average of the categories. 90 is an A, 80 a B, 70 a C, 60 a D.
+#
+# A check with `measured` is worked out from the text by BlogGradeMeasures. The
+# others are read and answered in grades.yml, where every point needs the words
+# from the post that earned it, and every point lost needs a fix.
+- key: teaching
+  name: Teaching
+  about: The reader leaves able to do something new in their own app.
+  checks:
+    - {key: takeaway, question: "Can a reader name something they can now do in their own app?"}
+    - {key: concept, question: "Is the idea explained so it makes sense without Spot2Fish's code?"}
+    - {key: terms, question: "Is every word a newer developer may not know explained the first time?"}
+    - {key: try_it, question: "Is there both a code example and a list of numbered steps to try?", measured: true}
+    - {key: limits, question: "Does it say when the advice doesn't apply, or what it costs?"}
+- key: storytelling
+  name: Storytelling
+  about: Something happens, it matters, and it changes.
+  checks:
+    - {key: opening, question: "Does the first paragraph start inside something that happened?"}
+    - {key: stakes, question: "Is it clear what would be lost if the problem stayed?"}
+    - {key: turn, question: "Is there a surprise, a wrong guess or a mistake that changes the direction?"}
+    - {key: thread, question: "Does one story run from the first paragraph to the last?"}
+    - {key: ending, question: "Does the end close the story or open the next one?"}
+- key: writing
+  name: Writing
+  about: It makes sense the first time and sounds like Scott.
+  checks:
+    - {key: voice, question: "Does it match the posts Scott approved, with no stock AI phrases?", measured: true}
+    - {key: plain, question: "Is it plain English (a Flesch reading ease of 60 or more)?", measured: true}
+    - {key: clear, question: "Does every sentence make sense on the first read?"}
+    - {key: flow, question: "Does each paragraph follow from the one before it?"}
+    - {key: no_filler, question: "Would the post lose something if any paragraph were cut?"}
+- key: professionalism
+  name: Professionalism
+  about: An employer could read every line of it.
+  checks:
+    - {key: finished, question: "Are its sections, tags, images and links complete?", measured: true}
+    - {key: tone, question: "Is it free of boasting, hype and blame?"}
+    - {key: standalone, question: "Can a stranger follow it without knowing the app or the other posts?"}
+    - {key: fair, question: "Does it treat users, their data and other people's products with care?"}
+    - {key: organised, question: "Is it laid out so a reader can find their place?"}
+- key: hireability
+  name: Hireability
+  about: A hiring manager would want to talk to him.
+  checks:
+    - {key: judgment, question: "Does it show a choice, what was given up and why?"}
+    - {key: result, question: "Is there a result with a before and an after?"}
+    - {key: ownership, question: "Does he own what went wrong or isn't done?"}
+    - {key: role, question: "Is it clear what he decided and what the agents did?"}
+    - {key: impact, question: "Does it tie the work to users or money?"}
+- key: impress
+  name: Impress
+  about: An experienced engineer would send it to a colleague.
+  checks:
+    - {key: surprise, question: "Is there a finding an experienced engineer wouldn't have guessed?"}
+    - {key: depth, question: "Does it get to the real cause, under the symptom?"}
+    - {key: weight, question: "Is there a number or an outcome big enough to remember?"}
+    - {key: fresh, question: "Does it say something most posts on the topic don't?"}
+    - {key: repeatable, question: "Is there a line worth repeating to a colleague?"}
+- key: proof
+  name: Proof
+  about: A skeptic could check it.
+  extra: true
+  checks:
+    - {key: numbers, question: "Are there at least 1.5 real numbers per 100 words?", measured: true}
+    - {key: method, question: "Does it say how its results were measured?"}
+    - {key: sources, question: "Do outside tools and facts link to where they come from?"}
+    - {key: checkable, question: "Can a reader open the code or the change it talks about?"}
+    - {key: gaps, question: "Does it say what its results don't show?"}
+- key: ease
+  name: Easy to read
+  about: It holds up on a phone, between two other things.
+  extra: true
+  checks:
+    - {key: length, question: "Is it an 8 minute read or less?", measured: true}
+    - {key: paragraphs, question: "Is the longest paragraph 100 words or less?", measured: true}
+    - {key: title, question: "Is the title 70 characters or less?", measured: true}
+    - {key: pictures, question: "Are there two or more pictures?", measured: true}
+    - {key: code_width, question: "Do code examples fit a phone (48 characters a line)?", measured: true}
