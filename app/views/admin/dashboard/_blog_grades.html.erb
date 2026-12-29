@@ -5,7 +5,7 @@
   <h2 class="admin-section__title">Blog post grades</h2>
   <p class="admin-chart__hint">Every post is graded with the same <%= BlogGrade.rubric.sum { |category| category['checks'].size } %> questions. The goal is a B or better in each category and an A overall. Red is below the goal.</p>
   <div class="m3-table-wrap">
-    <table class="m3-table admin-grades__table">
+    <table class="m3-table admin-grades">
       <thead>
         <tr>
           <th scope="col">Post</th>
@@ -18,9 +18,9 @@
       <tbody>
         <% grades.each do |grade| %>
           <tr>
-            <th scope="row" class="admin-grades__post">
+            <th scope="row">
               <%= link_to_if grade.post.published?, grade.post.title, blog_post_path(grade.post.slug) %>
-              <% unless grade.post.published? %><span class="admin-grades__note">Draft</span><% end %>
+              <% unless grade.post.published? %>(draft)<% end %>
             </th>
             <% if grade.graded? %>
               <td><%= blog_grade_chip(grade) %></td>
@@ -36,12 +36,12 @@
     </table>
   </div>
 
-  <h3 class="admin-grades__heading">What would raise each grade</h3>
+  <h3 class="admin-section__title mt-4">What would raise each grade</h3>
   <% grades.select(&:graded?).each do |grade| %>
-    <details class="admin-grades__details">
+    <details class="admin-chart">
       <summary><%= grade.post.title %></summary>
       <% grade.categories.reject { |category| category.to_improve.empty? }.each do |category| %>
-        <h4><%= category.name %>, <%= category.letter %></h4>
+        <h4 class="mt-3"><%= category.name %>, <%= category.letter %></h4>
         <ul>
           <% category.to_improve.each do |check| %>
             <li><strong><%= check.question %></strong> <%= check.points.zero? ? 'No.' : 'Partly.' %> <%= check.fix %></li>
@@ -51,11 +51,11 @@
     </details>
   <% end %>
 
-  <details class="admin-grades__details">
+  <details class="admin-chart">
     <summary>How the score works</summary>
     <p>Each question earns 2 points for yes, 1 for partly and 0 for no. A category's score is its share of the points it could get, and the overall score is the average of the categories. 90 is an A, 80 a B, 70 a C, 60 a D. A script measures the questions marked "measured". AI read the posts and answered the rest, and every point it gave has a quote from the post behind it in content/blog/grades.yml.</p>
     <% BlogGrade.rubric.each do |category| %>
-      <h4><%= category['name'] %><%= ' (extra)' if category['extra'] %></h4>
+      <h4 class="mt-3"><%= category['name'] %><%= ' (extra)' if category['extra'] %></h4>
       <p><%= category['about'] %></p>
       <ul>
         <% category['checks'].each do |check| %>

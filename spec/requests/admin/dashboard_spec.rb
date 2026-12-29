@@ -216,7 +216,7 @@ RSpec.describe 'Admin::Dashboard', type: :request do
         get admin_root_path
 
         expect(panel.css('tbody tr').map { |tr| tr.at_css('td').text }).to all(include('Not graded yet'))
-        expect(panel.css('.admin-grades__chip')).to be_empty
+        expect(panel.css('.m3-chip')).to be_empty
       end
     end
 

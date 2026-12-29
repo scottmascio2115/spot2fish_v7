@@ -14,7 +14,7 @@ module BlogHelper
   # A letter and its score on /admin, for a BlogGrade or one of its categories.
   def blog_grade_chip(graded)
     tag.span("#{graded.letter} #{graded.score.floor}",
-             class: ['admin-grades__chip', ('admin-grades__chip--below' unless graded.on_target?)])
+             class: ['m3-chip', graded.on_target? ? 'm3-chip--primary' : 'm3-chip--error'])
   end
 
   SORT_LABELS = { 'newest' => 'Newest', 'oldest' => 'Oldest', 'views' => 'Most viewed' }.freeze
