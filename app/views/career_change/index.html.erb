@@ -20,9 +20,12 @@
       I wrote that in 2015. Before the app, I was a trader at the Chicago Board of Trade. This is how I became a
       developer, in the words I wrote along the way.
     </p>
-    <% if (views = blog_view_count(@view_total)) %>
-      <p class="blog-meta blog-views"><%= views %></p>
-    <% end %>
+    <p class="blog-meta">
+      by <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, rel: 'author' %>
+      <% if (views = blog_view_count(@view_total)) %>
+        · <span class="blog-views"><%= views %></span>
+      <% end %>
+    </p>
   </header>
 
   <section class="career-story__chapter" aria-labelledby="trading-floor">
@@ -71,13 +74,14 @@
         last worked on the code on the morning of May 13, 2014.
       </p>
       <p>
-        That same afternoon I went back to an idea from bootcamp. The commit says “columbus fishing spots WIP”.
+        That same afternoon I went back to an app I’d started at bootcamp the fall before. The commit says “columbus
+        fishing spots WIP”.
       </p>
     </div>
   </section>
 
   <section class="career-story__chapter" aria-labelledby="stuck">
-    <p class="career-story__when">2013 to 2023</p>
+    <p class="career-story__when">Since 2013</p>
     <div>
       <h2 id="stuck">The app that stuck</h2>
       <p>
@@ -86,8 +90,11 @@
       </p>
       <%= render 'career_change/quote', quote: 'STEAL THEIR FISHING SPOT!!!', source: 'From the Mudfish home page, October 2013' %>
       <figure class="career-story__picture">
-        <%= image_tag '/blog/career-change/mudfish.jpg', width: 1200, height: 800, loading: 'lazy',
-                      alt: 'The Mudfish home page: a box for a city and a list of fishing hashtags, over an old black and white photo of someone wading in a river with a bent fishing rod' %>
+        <%= link_to '/blog/career-change/mudfish.jpg', class: 'blog-image' do %>
+          <%= image_tag '/blog/career-change/mudfish.jpg', width: 1200, height: 800, loading: 'lazy',
+                        alt: 'The Mudfish home page: a box for a city and a list of fishing hashtags, over an old black and white photo of someone wading in a river with a bent fishing rod' %>
+          <span>Open full size</span>
+        <% end %>
         <figcaption class="blog-meta">The Mudfish home page, October 2013, shown from the original code</figcaption>
       </figure>
       <p>
@@ -125,11 +132,28 @@
         The app has changed its mind about one thing. The first version helped you steal a fishing spot. This one helps
         you keep yours secret.
       </p>
-      <%= render 'career_change/gap', ask: 'what it feels like to be a beginner again, and what I’d tell someone starting today' %>
       <%= render 'career_change/quote', quote: 'Well now I know.', slug: 'week-2' %>
       <p><%= link_to 'See how I build with AI agents', agentic_flow_path %></p>
     </div>
   </section>
+
+  <% if @posts.any? %>
+    <section class="career-story__chapter" aria-labelledby="more">
+      <p class="career-story__when">Looking back</p>
+      <div>
+        <h2 id="more">More of the story</h2>
+        <ol class="career-weeks">
+          <% @posts.each do |post| %>
+            <li class="career-weeks__item">
+              <h3><%= link_to post.title, career_change_entry_path(post.slug) %></h3>
+              <p><%= post.summary %></p>
+              <p class="blog-meta"><%= post.minutes %> min read</p>
+            </li>
+          <% end %>
+        </ol>
+      </div>
+    </section>
+  <% end %>
 
   <section class="career-story__chapter" aria-labelledby="pages">
     <p class="career-story__when">2014</p>

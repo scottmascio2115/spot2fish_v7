@@ -1439,6 +1439,7 @@ features:
       - app/models/blog_page.rb
       - app/models/blog_path.rb
       - app/models/career_change_entry.rb
+      - app/models/career_change_post.rb
       - app/models/career_change_story.rb
       - app/models/concerns/blog_post_checks.rb
       - app/models/blog_page_view.rb
@@ -1458,6 +1459,7 @@ features:
       - spec/requests/blog_addresses_spec.rb
       - spec/requests/blog_spec.rb
       - spec/models/career_change_entry_spec.rb
+      - spec/models/career_change_post_spec.rb
       - spec/requests/career_change_spec.rb
       - spec/blog/examples_spec.rb
       - spec/agent_loop/blog_teaches_spec.rb
@@ -1505,6 +1507,8 @@ features:
       the rules for posts don't apply and /blog's list, tags and search leave them out.
       Their demo-site link is plain text because that site is gone. The story page's
       dashed boxes (career_change/_gap) are parts only Scott can write: a spec stays red while one is left.
+      The posts that follow the story (CareerChangePost, content/blog/career-change/*.md) go live one at a time
+      with `published: true` and a `date`; until then they show in development only, and one with a "[Scott: ...]" can't be published.
 
   - id: starter_feed
     name: Starter feed (house personas and seeded content)

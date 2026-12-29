@@ -132,7 +132,8 @@ Rails.application.routes.draw do
 
   # Public engineering blog: Scott's short "problem solved" posts (content/blog/).
   get 'blog', to: 'blog#index', as: :blog
-  # Scott's own pages from 2014, a week at a time (CareerChangeEntry). Before
+  # Scott's story, its posts (CareerChangePost) and his own pages from 2014, a week
+  # at a time (CareerChangeEntry). Before
   # blog/:slug, which would take the section for a post.
   get 'blog/career-change', to: 'career_change#index', as: :career_change
   get 'blog/career-change/:slug', to: 'career_change#show', as: :career_change_entry,

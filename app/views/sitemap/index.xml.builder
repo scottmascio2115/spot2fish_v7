@@ -52,7 +52,7 @@ xml.urlset xmlns: 'http://www.sitemaps.org/schemas/sitemap/0.9' do # rubocop:dis
     add_url.call(blog_learning_path_url(path.slug), changefreq: 'monthly', priority: 0.4)
   end
   add_url.call(career_change_url, changefreq: 'yearly', priority: 0.4)
-  CareerChangeEntry.all.map(&:slug).each do |slug|
+  (CareerChangePost.listed + CareerChangeEntry.all).map(&:slug).each do |slug|
     add_url.call(career_change_entry_url(slug), changefreq: 'yearly', priority: 0.3)
   end
   @blog_posts.each do |post|

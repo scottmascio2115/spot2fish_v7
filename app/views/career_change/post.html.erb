@@ -1,0 +1,48 @@
+<% content_for :title, "#{@post.title} | #{CareerChangeHelper::CAREER_CHANGE_TITLE}" %>
+<% content_for :meta_description, @post.summary %>
+<% content_for :canonical, career_change_entry_url(@post.slug) %>
+<%# Tracked "dynamic" for the reason given in blog/index. %>
+<% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
+<% content_for :og_title, @post.title %>
+<% content_for :head_json_ld do %>
+  <%= json_ld(breadcrumb_schema([['Home', root_url], ['Engineering Blog', blog_url], [CareerChangeHelper::CAREER_CHANGE_TITLE, career_change_url], [@post.title, career_change_entry_url(@post.slug)]])) %>
+  <%= json_ld(career_change_post_schema(@post)) %>
+<% end %>
+
+<nav class="m3-breadcrumb" aria-label="Breadcrumb">
+  <%= link_to 'Home', root_path %> ›
+  <%= link_to 'Engineering Blog', blog_path %> ›
+  <%= link_to CareerChangeHelper::CAREER_CHANGE_TITLE, career_change_path %>
+  <span class="blog-crumb">› <%= @post.title %></span>
+</nav>
+
+<article class="blog-post career-change" data-controller="blog-view" data-blog-view-url-value="<%= career_change_entry_views_path(@post.slug) %>">
+  <header class="blog-post__header">
+    <h1><%= @post.title %></h1>
+    <p class="blog-meta">
+      <% if @post.date %>
+        <time datetime="<%= @post.date.iso8601 %>"><%= @post.date.strftime('%B %-d, %Y') %></time> ·
+      <% end %>
+      by <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, rel: 'author' %>
+      · <%= @post.minutes %> min read
+      <% if (views = blog_view_count(@view_total)) %>
+        · <span class="blog-views"><%= views %></span>
+      <% end %>
+    </p>
+    <p class="blog-post__summary"><%= @post.summary %></p>
+  </header>
+
+  <div class="blog-post__body">
+    <%= blog_markdown(@post.body) %>
+  </div>
+
+  <nav class="career-change__nav" aria-label="More of the story">
+    <% if (following = @post.following) %>
+      <%= link_to career_change_entry_path(following.slug), class: 'career-change__next' do %>
+        <span class="blog-meta">Next</span>
+        <span><%= following.title %></span>
+      <% end %>
+    <% end %>
+    <p><%= link_to 'The whole story, with the pages I wrote in 2014', career_change_path %></p>
+  </nav>
+</article>

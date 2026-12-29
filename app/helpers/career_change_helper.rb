@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Renders Scott's story (CareerChangeStory) and his 2014 pages (CareerChangeEntry).
+# Renders Scott's story (CareerChangeStory), its posts (CareerChangePost) and
+# his 2014 pages (CareerChangeEntry).
 module CareerChangeHelper
   CAREER_CHANGE_TITLE = 'Trader to Developer'
   ORIGINAL_SITE_URL = 'https://github.com/scottmascio2115/My_Apprenticeship_Patterns'
@@ -19,6 +20,18 @@ module CareerChangeHelper
   def career_change_description(entry)
     truncate("Written in 2014, the year I went from trader to developer. #{entry.text.squish}",
              length: 160, separator: ' ', escape: false)
+  end
+
+  def career_change_post_schema(post)
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: post.summary,
+      datePublished: post.date&.iso8601,
+      mainEntityOfPage: career_change_entry_url(post.slug),
+      author: { '@type': 'Person', name: 'Scott Mascio', url: AgenticFlowsHelper::LINKEDIN_URL }
+    }.compact
   end
 
   # dateCreated, not datePublished: the page is new here, the words are from 2014.

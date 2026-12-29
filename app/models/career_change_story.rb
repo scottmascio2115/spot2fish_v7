@@ -22,7 +22,8 @@ module CareerChangeStory
     ),
     Change.new(
       name: 'Leaving', slug: 'week-5',
-      before: 'I cannot trade anymore.',
+      before: 'I remember thinking I would move to Chicago, become a big time trader, live a wealthy lifestyle, ' \
+              'marry, have kids, retire and live happily ever after.',
       after: 'The fact that I am eager to get to work and truly have been enjoying my apprenticeship has solidified ' \
              'that I made the correct decision to change careers.'
     )

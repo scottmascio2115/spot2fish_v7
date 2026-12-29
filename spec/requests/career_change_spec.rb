@@ -64,6 +64,38 @@ RSpec.describe 'Career change pages (/blog/career-change)' do
     expect(page.at_css('.career-change__nav').text).to include("That's the last page I wrote as an apprentice.")
   end
 
+  def story_post(position, published: true)
+    meta = { 'slug' => "post-#{position}", 'title' => "Post #{position}", 'summary' => 'About it.',
+             'position' => position, 'date' => Date.new(2027, 1, position), 'published' => published }
+    CareerChangePost.new(meta, 'It happened.')
+  end
+
+  it 'keeps a post that is not published out of the site' do
+    allow(CareerChangePost).to receive(:all).and_return([story_post(1, published: false)])
+    get career_change_path
+    expect(page.at_css('#more')).to be_nil
+    get career_change_entry_path('post-1')
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'lists its posts on the story, shows each one, counts its views and puts it in the sitemap' do
+    posts = [story_post(1), story_post(2)]
+    allow(CareerChangePost).to receive(:all).and_return(posts)
+    paths = posts.map { |post| career_change_entry_path(post.slug) }
+    get career_change_path
+    expect(page.css('.career-story__chapter:has(#more) a').pluck('href')).to eq(paths)
+
+    posts.each_with_index do |post, index|
+      get paths[index]
+      expect(page.at_css('h1').text).to eq(post.title)
+      expect(page.at_css('.career-change__next')&.[]('href')).to eq(paths[index + 1])
+    end
+    post career_change_entry_views_path('post-2'), headers: { 'User-Agent' => 'Mozilla/5.0 Safari/605' }
+    expect(BlogPageView.totals).to include('career-change/post-2' => 1)
+    get '/sitemap.xml'
+    expect(response.body).to include(*posts.map { |post| career_change_entry_url(post.slug) })
+  end
+
   it 'sits on the blog index in a section of its own, not among the posts' do
     get blog_path
     expect(page.css('.career-card a').pluck('href')).to eq([career_change_path])
