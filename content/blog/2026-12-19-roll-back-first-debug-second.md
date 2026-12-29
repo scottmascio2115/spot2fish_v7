@@ -10,11 +10,13 @@ position: 3
 published: true
 ---
 
-On Spot2Fish, merging to `main` deploys to production. After every deploy a gate runs real browser tests against the live site, including a full sign-up, and an agent I call the release-watcher decides whether the release stays. On December 13 it decided it shouldn't.
+On Spot2Fish, the fishing app I build with a team of AI agents, merging to `main` deploys to production. After every deploy a gate runs real browser tests against the live site, including a full sign-up, and an agent I call the release-watcher decides whether the release stays. On December 13 it decided it shouldn't.
 
 ## Problem
 
-The release was tiny: a new chart on an admin-only page, behind a feature flag that was still off. A few minutes after it went out, the sign-up check failed against production. It failed again on the retry. The test had submitted the sign-up form a second time and never got the "confirmation link has been sent" message back.
+The release was tiny: a new chart on an admin-only page, behind a feature flag that was still off (a switch in the settings, so nobody could see it yet). A few minutes after it went out, the sign-up check failed against production. It failed again on the retry.
+
+That test fills in the sign-up form twice. The first time it leaves the terms unticked, to make sure the app says no. Then it does it properly. This time the second try never got the "confirmation link has been sent" message back.
 
 The release-watcher did what I'd told it to do. About four minutes after the release went live it had rolled production back to the previous one, and it stopped anything else from merging until there was a fix. At that point nobody, me included, knew what was wrong.
 
@@ -22,13 +24,13 @@ The release-watcher did what I'd told it to do. About four minutes after the rel
 
 ## Solution
 
-The chart change didn't go anywhere near sign-up, so the agent working on the fix started by crossing things off: the rate limiter, the bot check, the mailer. All fine. Then it turned up an older flaky test in my notes that failed the same way.
+The chart change didn't go anywhere near sign-up, so the agent working on the fix started by crossing things off: the rate limiter, the bot check, the mailer. All fine. Then it turned up an older flaky test in my notes, one that passed most of the time and failed now and then, and it failed the same way.
 
-The bug was a race in the test. Our sign-up form uses custom Material input elements. When the first submission gets refused, the page reloads, and the test started typing the moment it saw the error message. If the page's JavaScript hadn't registered those input elements yet, the keystrokes just disappeared. The password field stayed empty, and the browser's own required-field check blocked the second submit without any visible error.
+The bug was a race in the test: two things were happening at once, and the test only worked when the right one finished first. Our sign-up form uses custom Material input elements, which are tags a script has to switch on before they work. When the first submission gets refused, the page reloads, and the test started typing the moment it saw the error message. If the page's JavaScript hadn't registered those input elements yet, the keystrokes just disappeared. The password field stayed empty, and the browser's own required-field check blocked the second submit without any visible error.
 
-The fix came in two pieces. First, a test that reproduces it on demand by delaying the page's scripts by two seconds. That one failed on `main`, which is what I wanted to see. Second, a small typing helper that waits for the element to be registered, then checks the text actually landed in the field. If it didn't, the failure names the field instead of saying "message not found."
+The fix came in [two pieces](https://github.com/scottmascio2115/spot2fish_v7/pull/271). First, a test that reproduces it on demand by delaying the page's scripts by two seconds. That one failed on `main`, which is what I wanted to see. Second, a small typing helper that waits for the element to be registered, then checks the text actually landed in the field. If it didn't, the failure names the field instead of saying "message not found."
 
-That new test and the old flaky one passed 40 runs in a row, each one 10 times on a desktop screen and 10 on a phone. The fix shipped about an hour and a half after the bad release, the admin chart went back out with it, and merges opened up again once that release had been watched for 30 minutes.
+That new test and the old flaky one each passed 20 times in a row, 10 on a desktop screen and 10 on a phone. The fix shipped about an hour and a half after the bad release, the admin chart went back out with it, and merges opened up again once that release had been watched for 30 minutes.
 
 ![Diagram: merge is deploy, then a gate and a Sentry watch; a failure rolls back, freezes merges and sends a fix through the same loop](/blog/roll-back-first-debug-second/02-merge-is-deploy.jpg)
 
@@ -36,18 +38,25 @@ That new test and the old flaky one passed 40 runs in a row, each one 10 times o
 
 I'm glad I made rollback the default before I knew the cause. In this case the release was harmless, and rolling it back cost me two hours where nothing else could ship. If sign-up really had been broken, leaving it up while I investigated would have cost me anglers who tried to join and gave up. I'd never have heard from them.
 
+Rolling back isn't always safe, though. It puts the old code back and leaves the database alone. If the release removed a column the old code still reads, going back breaks more than it fixes, and then I'd leave it up and ship a fix on top.
+
 ## Technical lesson learned
 
-A browser test has to wait until the page actually works, and seeing text on the screen isn't proof of that. Custom elements can be visible before their scripts run. So wait for the element, type, and then check that the text is really in the field. This is a short version of my helper, for Playwright:
+A browser test has to wait until the page actually works, and seeing text on the screen isn't proof of that. Custom elements can be visible before their scripts run. So [wait for the element](https://developer.mozilla.org/en-US/docs/Web/API/CustomElementRegistry/whenDefined), type, and then check that the text is really in the field. This is a short version of my helper, for [Playwright](https://playwright.dev/docs/network):
 
 ```js
 async function typeInto(page, selector, text) {
   const field = page.locator(selector);
-  // Only for custom elements, the ones with a dash in the tag name
-  await field.evaluate((element) => customElements.whenDefined(element.localName));
+  const value = () =>
+    field.evaluate((el) => el.value);
+  // Only for custom elements, the ones
+  // with a dash in the tag name
+  await field.evaluate((el) =>
+    customElements.whenDefined(el.localName)
+  );
   await field.click();
   await field.pressSequentially(text);
-  await expect.poll(() => field.evaluate((element) => element.value)).toBe(text);
+  await expect.poll(value).toBe(text);
 }
 ```
 
@@ -55,9 +64,22 @@ If you think you have the same problem, delay your scripts by two seconds in a t
 
 ```js
 await page.route('**/*.js', async (route) => {
-  await new Promise((done) => setTimeout(done, 2000));
+  await new Promise((done) =>
+    setTimeout(done, 2000)
+  );
   await route.continue();
 });
 ```
 
 The part I'm less proud of is that I'd already seen this. The same symptom was sitting in my notes as a flaky test from an earlier run, and I'd written it down instead of fixing it. If I'd fixed the helper then, this release would have gone out clean. Now when a test flakes for a reason I can't explain, I treat it as a bug.
+
+The rollback is the part I'd copy first. If you want one for your own deploys, this is the order I'd do it in:
+
+1. Pick the one thing people have to be able to do, like signing up, and write a browser test for it.
+2. Write down which release is live before you deploy. On Heroku, `heroku releases` lists them.
+3. Run the test against the live site after every deploy, and once more if it fails.
+4. If it fails twice, go back to the release you wrote down (`heroku rollback v40`) and stop merging until there's a fix. [Heroku calls it a temporary fix](https://devcenter.heroku.com/articles/releases), and it is.
+5. Try the rollback once on a quiet day, so the first time isn't during a real problem.
+6. Once you trust the test, put steps 3 and 4 in a script that runs by itself after a deploy.
+
+Update, December 28: going by [GitHub's list of runs](https://github.com/scottmascio2115/spot2fish_v7/actions/workflows/smoke.yml), the gate has now checked 157 deploys since December 12 and failed two of them. Both got rolled back, and both times the app was fine. [The second one](https://github.com/scottmascio2115/spot2fish_v7/blob/main/work/cards/S2F-174-privacy-signal-test-waits-for-turbo.md), on December 22, was the same mistake somewhere else: a test clicked a link before the page's JavaScript was running. I'd fixed the typing and never looked at the clicking. I still can't say how well the gate catches a release that's really broken. It hasn't caught one so far.
