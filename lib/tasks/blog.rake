@@ -25,4 +25,20 @@ namespace :blog do
       end
     end
   end
+
+  # The gate in the blog-post skill (Scott, 2026-12-29): no draft goes to him
+  # before it averages an A.
+  desc 'Fail unless a post is graded and averages an A: rake "blog:ready[slug]"'
+  task :ready, [:slug] => :environment do |_, args|
+    grade = BlogGrade.for_all_posts.find { |candidate| candidate.post.slug == args[:slug] } or
+      abort "No blog post #{args[:slug]}"
+    abort ['Answers need fixing:', *grade.problems].join("\n  - ") if grade.problems.any?
+    abort 'Not graded: the text is new or has changed since it was graded' unless grade.graded?
+
+    puts "#{grade.letter} #{grade.score.floor} overall"
+    grade.categories.reject(&:on_target?).each do |category|
+      puts "  #{category.name} #{category.letter}", *category.to_improve.map { |check| "    - #{check.fix}" }
+    end
+    abort 'Not ready for Scott: it has to average an A' unless grade.on_target?
+  end
 end
