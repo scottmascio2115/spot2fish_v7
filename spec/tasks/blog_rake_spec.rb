@@ -42,4 +42,37 @@ RSpec.describe 'blog rake tasks' do
   it 'stops on a post that does not exist' do
     expect { output_of('blog:questions', 'nope') }.to raise_error(SystemExit).and output(/No blog post nope/).to_stderr
   end
+
+  # Scott, 2026-12-29: "don't submit the draft for review until it averages an A".
+  describe 'blog:ready' do
+    def with_points(points)
+      answer = { 'points' => points, 'quote' => 'The release was tiny', 'fix' => 'Say more.' }
+      checks = BlogGrade.new(post, answers: nil).unanswered.index_with(answer)
+      allow(BlogGrade).to receive(:answers)
+        .and_return(post.slug => { 'digest' => BlogGrade.digest(post), 'checks' => checks })
+    end
+
+    it 'passes a post that averages an A' do
+      with_points(2)
+
+      expect(output_of('blog:ready', post.slug)).to match(/\AA \d+ overall$/)
+    end
+
+    it 'fails one that does not, and says what holds it back' do
+      with_points(1)
+
+      expect { output_of('blog:ready', post.slug) }
+        .to raise_error(SystemExit).and output(/has to average an A/).to_stderr
+    end
+
+    it 'fails one with no grade for its text, with a point nobody can trace, or that does not exist' do
+      allow(BlogGrade).to receive(:answers).and_return({})
+      expect { output_of('blog:ready', post.slug) }.to raise_error(SystemExit).and output(/Not graded/).to_stderr
+
+      with_points(3)
+      expect { output_of('blog:ready', post.slug) }
+        .to raise_error(SystemExit).and output(/takeaway: points must be/).to_stderr
+      expect { output_of('blog:ready', 'nope') }.to raise_error(SystemExit).and output(/No blog post nope/).to_stderr
+    end
+  end
 end

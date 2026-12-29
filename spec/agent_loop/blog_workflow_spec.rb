@@ -18,12 +18,12 @@ RSpec.describe 'The blog workflow' do
   let(:judge) { read.call('.claude/agents/blog-judge.md') }
 
   describe 'the order of the steps' do
-    it 'is idea, worth it, write, review, LinkedIn, Scott, publish' do
+    it 'is idea, worth it, write, review, grade, LinkedIn, Scott, publish' do
       headings = skill.scan(/^## \d\. (.+)$/).flatten
 
       expect(headings).to eq(['Get an idea', 'Confirm it is worth a post', 'Write the blog post',
-                              'Adversarial review', 'Write the LinkedIn post', 'Give Scott both drafts',
-                              'Publish, only on his yes'])
+                              'Adversarial review', 'Grade it until it averages an A', 'Write the LinkedIn post',
+                              'Give Scott both drafts', 'Publish, only on his yes'])
     end
 
     it 'spawns the right agent in each step' do
@@ -33,7 +33,8 @@ RSpec.describe 'The blog workflow' do
       expect(steps[1]).to include('`blog-judge`')
       expect(steps[2]).to include('`announcer`', 'What the reader learns', 'spec/blog/examples_spec.rb')
       expect(steps[3]).to include('`blog-critic`', 'only the path', 'two rounds', '`blog-ux-reviewer`')
-      expect(steps[4]).to include('`announcer`', '`blog-critic`', 'both drafts')
+      expect(steps[4]).to include('blog:ready', '`announcer`', '`blog-critic`')
+      expect(steps[5]).to include('`announcer`', '`blog-critic`', 'both drafts')
     end
   end
 
@@ -93,7 +94,7 @@ RSpec.describe 'The blog workflow' do
     expect(review).to include('Learning path check', 'on every post once its text is settled', 'one path at most',
                               'Next step of a path', 'Start of a new path', 'No path')
     expect(review.index('Learning path check')).to be < review.index('`blog-ux-reviewer`')
-    expect(skill[/^## 6\. .*?(?=^## 7\. )/m]).to include('which learning path it joins and why (or why none)')
+    expect(skill[/^## 7\. .*?(?=^## 8\. )/m]).to include('which learning path it joins and why (or why none)')
   end
 
   # Scott, 2026-12-27: run the UX reviewer on each blog post.
@@ -103,13 +104,19 @@ RSpec.describe 'The blog workflow' do
     expect(announcer).to include('one path at most')
   end
 
-  # Scott, 2026-12-29: "aiming for a B or above in each category and an average of a A overall".
-  it 'grades every post once its text is settled, and tells Scott the grades' do
-    review = skill[/^## 4\. .*?(?=^## 5\. )/m]
-    expect(review).to include('blog:questions', 'blog:grades', 'a B or better in every category and an A overall',
-                              'Never raise a point without a change to the post')
-    expect(review.index('`blog-ux-reviewer`')).to be < review.index('**Grade it**')
-    expect(skill[/^## 6\. .*?(?=^## 7\. )/m]).to include('its overall grade and any category below a B')
+  # Scott, 2026-12-29: "make judging part of the creation workflow process and
+  # don't submit the draft for review until it averages an A".
+  it 'keeps a draft from Scott until it averages an A, however many rounds that takes' do
+    grading = skill[/^## 5\. .*?(?=^## 6\. )/m]
+    expect(grading).to include('blog:questions', 'blog:ready', 'only when the overall grade is an A', 'start over at 1',
+                               "Don't send the draft", 'a B or better in every category')
+    expect(skill[/^## 7\. .*?(?=^## 8\. )/m]).to include('Only once `bin/rails "blog:ready[<slug>]"` passes',
+                                                         'its overall grade and any category below a B')
+  end
+
+  it 'never lets a post earn its grade by moving the bar' do
+    expect(skill).to include('Never raise a point without a change to the post', "a result that isn't true",
+                             'never change the rubric to pass a post', 'never the earlier grades')
   end
 
   it 'has the critic read the LinkedIn post too' do

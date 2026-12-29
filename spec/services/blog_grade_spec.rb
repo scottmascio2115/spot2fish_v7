@@ -84,6 +84,20 @@ RSpec.describe BlogGrade do
                                         'c: points must be 0, 1 or 2', 'title: not a question to answer')
   end
 
+  it 'reads the files on every call in development, and once per release in production' do
+    allow(described_class).to receive(:answers).and_call_original
+    2.times { described_class.for_all_posts }
+    expect(described_class).to have_received(:answers).twice
+
+    allow(Rails.env).to receive(:production?).and_return(true)
+    first = described_class.for_all_posts
+    expect(described_class.for_all_posts).to equal(first)
+    expect(described_class).to have_received(:answers).exactly(3).times
+  ensure
+    described_class.instance_variable_set(:@for_all_posts, nil)
+    BlogPost.instance_variable_set(:@all, nil)
+  end
+
   describe 'the real rubric and answers' do
     let(:rubric) { described_class.rubric }
 

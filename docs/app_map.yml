@@ -1503,6 +1503,8 @@ features:
       from the post for each point. Editing a post's title, summary or text makes
       its grade out of date (digest) until it is answered again: rake
       "blog:questions[slug]" prints the questions, rake blog:grades the result.
+      rake "blog:ready[slug]" fails below an A: the blog-post skill holds a draft
+      back from Scott until it passes.
       The goal is a B in every category and an A overall. It never fails CI.
 
   - id: starter_feed
