@@ -205,7 +205,7 @@ RSpec.describe 'Admin::Dashboard', type: :request do
           .to eq(['Post', 'Overall', 'Teaching', 'Storytelling', 'Writing', 'Professionalism', 'Hireability', 'Impress',
                   'Proof', 'Easy to read'])
         expect(row.css('td').map { |td| td.text.strip })
-          .to eq([graded, *graded.categories].map { |part| "#{part.letter} #{part.score.floor}" })
+          .to eq([graded, *graded.categories].map { |part| "#{part.letter}\u00A0#{part.score.floor}" })
         expect(panel.text).to include(graded.categories.flat_map(&:to_improve).first.fix)
         expect(panel.css('tbody tr').size).to eq(BlogPost.all.size)
       end

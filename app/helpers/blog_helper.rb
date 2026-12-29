@@ -13,7 +13,7 @@ module BlogHelper
 
   # A letter and its score on /admin, for a BlogGrade or one of its categories.
   def blog_grade_chip(graded)
-    tag.span("#{graded.letter} #{graded.score.floor}",
+    tag.span("#{graded.letter}\u00A0#{graded.score.floor}",
              class: ['m3-chip', graded.on_target? ? 'm3-chip--primary' : 'm3-chip--error'])
   end
 

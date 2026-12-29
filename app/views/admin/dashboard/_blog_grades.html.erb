@@ -18,7 +18,7 @@
       <tbody>
         <% grades.each do |grade| %>
           <tr>
-            <th scope="row">
+            <th scope="row" style="min-width: 14rem;">
               <%= link_to_if grade.post.published?, grade.post.title, blog_post_path(grade.post.slug) %>
               <% unless grade.post.published? %>(draft)<% end %>
             </th>
