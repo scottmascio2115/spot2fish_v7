@@ -2,7 +2,7 @@
 <% content_for :meta_description, career_change_description(@entry) %>
 <% content_for :canonical, career_change_entry_url(@entry.slug) %>
 <%# Tracked "dynamic" for the reason given in blog/index. %>
-<% content_for :stylesheets, stylesheet_link_tag('blog', 'data-turbo-track': 'dynamic') %>
+<% content_for :stylesheets, stylesheet_link_tag('blog', 'career_2014', 'data-turbo-track': 'dynamic') %>
 <% content_for :og_title, @entry.title %>
 <% content_for :head_json_ld do %>
   <%= json_ld(breadcrumb_schema([['Home', root_url], ['Engineering Blog', blog_url], [CareerChangeHelper::CAREER_CHANGE_TITLE, career_change_url], [@entry.label, career_change_entry_url(@entry.slug)]])) %>
@@ -16,37 +16,56 @@
   <span class="blog-crumb">› <%= @entry.label %></span>
 </nav>
 
-<article class="blog-post career-change" data-controller="blog-view" data-blog-view-url-value="<%= career_change_entry_views_path(@entry.slug) %>">
-  <header class="blog-post__header">
-    <p class="career-change__stamp">Written in 2014</p>
-    <h1><span class="career-change__week"><%= @entry.label %></span> “<%= @entry.quote %>”</h1>
-    <p class="blog-meta">
-      <%= career_change_dates(@entry) %>
-      · by <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, rel: 'author' %>
-      · <%= @entry.minutes %> min read
-      <% if (views = blog_view_count(@view_total)) %>
-        · <span class="blog-views"><%= views %></span>
-      <% end %>
-    </p>
-    <p class="career-change__note">
-      I wrote this as an apprentice developer, after close to seven years as a trader. I haven't changed a word.
-      <%= link_to 'The story behind these pages', career_change_path %>
-    </p>
-    <% if @entry.patterns.any? %>
-      <p class="blog-meta" id="patterns-label">Principles from the book Apprenticeship Patterns, and where I used them:</p>
-      <ul class="blog-tags" aria-labelledby="patterns-label">
-        <% @entry.patterns.each do |pattern| %>
-          <li><%= link_to pattern.name, "##{pattern.anchor}", class: 'm3-chip blog-tag' %></li>
+<%# Looks the way his site did in 2014 (career_2014.scss), so nobody takes it for a new post. %>
+<article class="blog-post career-change career-2014" data-controller="blog-view" data-blog-view-url-value="<%= career_change_entry_views_path(@entry.slug) %>">
+  <p class="career-2014__now">
+    <strong>You're reading a page from 2014, with the look it had back then.</strong>
+    I wrote this as an apprentice developer, after close to seven years as a trader. I haven't changed a word.
+    <%= link_to 'The story behind these pages', career_change_path %>
+  </p>
+
+  <div class="career-2014__site">
+    <p class="career-2014__title">My Apprenticeship Patterns at Neo Columbus</p>
+
+    <div class="career-2014__page">
+      <header>
+        <h1><%= @entry.label %> <span class="career-2014__quote">“<%= @entry.quote %>”</span></h1>
+        <% if @entry.patterns.any? %>
+          <ul class="blog-tags" aria-label="Principles from the book Apprenticeship Patterns">
+            <% @entry.patterns.each do |pattern| %>
+              <li><%= link_to pattern.name, "##{pattern.anchor}" %></li>
+            <% end %>
+          </ul>
+        <% end %>
+        <p class="blog-meta">
+          <%= career_change_dates(@entry) %>
+          · by <%= link_to 'Scott Mascio', AgenticFlowsHelper::LINKEDIN_URL, rel: 'author' %>
+          · <%= @entry.minutes %> min read
+          <% if (views = blog_view_count(@view_total)) %>
+            · <span class="blog-views"><%= views %></span>
+          <% end %>
+        </p>
+      </header>
+
+      <div class="blog-post__body career-change__body">
+        <% if @entry.heading %>
+          <h2><%= @entry.heading %></h2>
+        <% end %>
+        <%= career_change_html(@entry.body) %>
+      </div>
+    </div>
+
+    <nav class="career-2014__weeks" aria-label="All weeks">
+      <ul>
+        <% CareerChangeEntry.all.each do |entry| %>
+          <li>
+            <%= link_to career_change_entry_path(entry.slug), aria: { current: ('page' if entry.slug == @entry.slug) } do %>
+              <%= career_change_2014_dates(entry) %> <span><%= entry.label %></span>
+            <% end %>
+          </li>
         <% end %>
       </ul>
-    <% end %>
-  </header>
-
-  <div class="blog-post__body career-change__body">
-    <% if @entry.heading %>
-      <h2><%= @entry.heading %></h2>
-    <% end %>
-    <%= career_change_html(@entry.body) %>
+    </nav>
   </div>
 
   <nav class="career-change__nav" aria-label="More weeks">

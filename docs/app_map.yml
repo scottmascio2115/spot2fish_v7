@@ -1449,6 +1449,7 @@ features:
       - app/views/blog/**
       - app/views/career_change/**
       - app/assets/stylesheets/blog.scss
+      - app/assets/stylesheets/career_2014.scss
       - app/assets/stylesheets/components/_blog.scss
       - content/blog/**
     specs:
@@ -1505,6 +1506,8 @@ features:
       Scott's words from 2014: never correct, shorten or modernise them, typos
       included; their spec holds a fingerprint of each. They are not BlogPosts, so
       the rules for posts don't apply and /blog's list, tags and search leave them out.
+      Each week's page keeps the look of his 2014 site (career_2014.scss: its greens, pills and fonts, always light),
+      so it can't be taken for a new post (Scott 2026-12-29).
       Their demo-site link is plain text because that site is gone. The story page's
       dashed boxes (career_change/_gap) are parts only Scott can write: a spec stays red while one is left.
       The posts that follow the story (CareerChangePost, content/blog/career-change/*.md) go live one at a time

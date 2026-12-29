@@ -368,22 +368,7 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
     font-size: 1.3rem;
   }
 
-  &__week {
-    display: block;
-    color: var(--md-sys-color-on-surface-variant);
-    font-size: 1.1rem;
-    font-weight: 500;
-  }
-
-  &__note {
-    margin: 1rem 0;
-    padding: 0.75rem 1rem;
-    border-radius: 8px;
-    background: var(--md-sys-color-surface-container);
-  }
-
-  &__welcome,
-  &__body {
+  &__welcome {
     font-family: $career-serif;
     font-size: 1.1rem;
     line-height: 1.75;
@@ -396,24 +381,6 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
     margin: 0;
     padding-left: 1.25rem;
     border-left: 3px solid var(--md-sys-color-outline-variant);
-  }
-
-  &__body {
-    // 2014's highlight on the principle a week is about, and room above it for the app bar.
-    mark {
-      padding: 0 0.2em;
-      border-radius: 3px;
-      background: var(--md-sys-color-primary-container);
-      color: var(--md-sys-color-on-primary-container);
-    }
-
-    p[id] { scroll-margin-top: 6rem; }
-
-    pre {
-      font-size: 0.9rem;
-      line-height: 1.5;
-      overflow-wrap: normal;
-    }
   }
 
   &__nav {

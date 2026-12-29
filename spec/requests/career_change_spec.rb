@@ -56,6 +56,21 @@ RSpec.describe 'Career change pages (/blog/career-change)' do
     end
   end
 
+  it 'gives a week the look and the menu of his 2014 site, and nothing else on the blog' do
+    get career_change_entry_path('week-5')
+    expect(page.css('link[rel="stylesheet"]').pluck('href')).to include(a_string_including('career_2014'))
+    expect(page.at_css('.career-2014__now').text).to include("You're reading a page from 2014")
+    menu = page.css('.career-2014__weeks a')
+    expect(menu.pluck('href')).to eq(entries.map { |entry| career_change_entry_path(entry.slug) })
+    expect(menu.map { |link| link.text.squish }).to include('Feb-24 : Feb-28 Week 1', 'March-31 : April-4 Week 6')
+    expect(menu.select { |link| link['aria-current'] }.pluck('href')).to eq([career_change_entry_path('week-5')])
+
+    [career_change_path, blog_path].each do |path|
+      get path
+      expect(response.body).not_to include('career_2014')
+    end
+  end
+
   it 'leads from one week to the next, and says when the pages end' do
     get career_change_entry_path('week-1')
     expect(page.at_css('.career-change__next')['href']).to eq(career_change_entry_path('week-2'))

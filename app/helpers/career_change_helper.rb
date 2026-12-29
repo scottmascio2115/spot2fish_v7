@@ -16,6 +16,11 @@ module CareerChangeHelper
     "#{entry.from.strftime('%B %-d')} to #{last}"
   end
 
+  # The same dates the way his menu wrote them in 2014: "Feb-24 : Feb-28", "March-31 : April-4"
+  def career_change_2014_dates(entry)
+    [entry.from, entry.to].map { |day| day.strftime('%B-%-d').sub('February', 'Feb') }.join(' : ')
+  end
+
   # The first sentences of a week, for its search result.
   def career_change_description(entry)
     truncate("Written in 2014, the year I went from trader to developer. #{entry.text.squish}",
