@@ -1,7 +1,6 @@
 ---
 source: blog:tdd-everything-heroku-load-testing
-status: approved
-approved_by: scott
+status: draft
 blog: content/blog/2026-12-31-tdd-everything-heroku-load-testing.md
 images:
   - path: work/announcements/images/2026-12-31-tdd-everything-heroku-load-testing/01-discover.jpg
@@ -14,7 +13,7 @@ images:
 
 My fishing app felt fast, but only a handful of people use it. I wanted to know what would happen if 5,000 anglers signed up.
 
-So I filled a copy of Spot2Fish with 5,000 made-up anglers and 10,000 spots, and gave it the traffic of a busy evening. Some pages took more than three seconds. It would've been easy to blame the server, but one page was loading every public spot, about 5,000 of them, just to show 20. After I fixed that page and one more like it, 95 out of 100 pages came back within 0.13 seconds, down from 3.4. I also kept a small test that catches the same mistake with only 45 spots. The post has a short script you can run on your own app to look for this.
+So I filled a copy of Spot2Fish with 5,000 made-up anglers and 10,000 spots, and gave it the traffic of a busy evening. Some pages took more than three seconds. It would've been easy to blame the server, but one page was loading every public spot, about 5,000 of them, just to show 20. With that page and one more like it fixed, 95 out of 100 pages came back within 0.13 seconds, down from 3.4. My agent also wrote a small test that catches the same mistake with only 45 spots. The post has a short script you can run on your own app to look for this.
 
 TDD Everything Part 2: Load Testing My Heroku App for 5,000 Users I Don't Have Yet
 https://www.spot2fish.com/blog/tdd-everything-heroku-load-testing
@@ -29,7 +28,7 @@ Most viewed Spot2Fish Engineering Blog posts
 
 ## Notes for Scott
 
-- Goes out Thursday 2026-12-31 at 7:00 AM ET (Scott, 2026-12-28), after the blog post answers 200. He approved both on 2026-12-28.
+- Goes out Thursday 2026-12-31 at 7:00 AM ET (Scott, 2026-12-28), after the blog post answers 200. He approved an earlier version on 2026-12-28 and asked on 2026-12-30 to review this one, so it waits for his new yes.
 - Every fact is from the blog post.
 - Most viewed list: read from production view counts on 2026-12-28, about 12:55Z. Read again just before posting; only this list may change.
 - Privacy check: no user data, locations or internals. The image is the post's diagram.
