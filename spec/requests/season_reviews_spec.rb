@@ -19,7 +19,7 @@ RSpec.describe 'Season review', type: :request do
 
   def log(owner: user, on: Time.utc(2026, 6, 10, 12), **attributes)
     create(:catch, user: owner, caught_at: on,
-                   **{ fish: bass, spot: nil, bait_used: nil, length: nil, weight: nil }, **attributes)
+                   fish: bass, spot: nil, bait_used: nil, length: nil, weight: nil, **attributes)
   end
 
   def open_season(year = 2026, as: user, **)
@@ -33,7 +33,9 @@ RSpec.describe 'Season review', type: :request do
 
   # The counts of the "Catches by month" table, by row header.
   def months
-    page.css('#season_months tbody tr').to_h { |row| [row.at_css('th').text.strip, row.at_css('td:last-child').text.to_i] }
+    page.css('#season_months tbody tr').to_h do |row|
+      [row.at_css('th').text.strip, row.at_css('td:last-child').text.to_i]
+    end
   end
 
   def log_links = page.css("a[href='#{new_catch_path}']")

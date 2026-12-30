@@ -1,0 +1,112 @@
+<%# "Your 2026 on the water" (S2F-240): the angler's own year, read by
+    SeasonReview. An own spot is named, never placed: no city, state,
+    coordinate or map. %>
+<% title = "Your #{@review.year} on the water" %>
+<% content_for :title, title %>
+<% number = ->(value) { number_with_precision(value, precision: 2, strip_insignificant_zeros: true) } %>
+<% can_log = !current_user.posting_suspended? %>
+<div id="season_review">
+  <h1 class="md-typescale-headline-medium mb-2"><%= title %></h1>
+
+  <% if @review.ready? %>
+    <div id="season_totals" class="card mb-3">
+      <p class="card-body md-typescale-title-medium mb-0">
+        <%= pluralize(@review.count, 'catch') %> · <%= pluralize(@review.species.size, 'species') %>
+      </p>
+    </div>
+
+    <section id="season_species" class="card mb-3">
+      <h2 class="card-header md-typescale-title-medium mb-0"><%= m3_icon('emoji_events') %> Your species</h2>
+      <ul class="m3-list">
+        <% @review.species.each do |row| %>
+          <li class="m3-list__item">
+            <strong><%= link_to_if row.best?, capitalize_name(row.name), (catch_path(row.best_id) if row.best?) %></strong>
+            · <%= pluralize(row.catch_count, 'catch') %>
+            <p class="m3-spot-card__meta mb-0">
+              <% if row.best? %>
+                Best: <%= row.length ? "#{number.(row.length)} in" : '—' %> · <%= row.weight ? "#{number.(row.weight)} lb" : '—' %> · <%= row.caught_at.strftime('%b %-d, %Y') %>
+              <% else %>
+                No size logged yet
+              <% end %>
+            </p>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+
+    <section id="season_months" class="card mb-3">
+      <h2 class="card-header md-typescale-title-medium mb-0"><%= m3_icon('calendar_month') %> Catches by month</h2>
+      <div class="card-body">
+        <table class="w-100">
+          <tbody>
+            <% @review.catches_by_month.each.with_index(1) do |count, month| %>
+              <tr>
+                <th scope="row" class="text-start"><%= Date::ABBR_MONTHNAMES[month] %></th>
+                <td class="w-100"><meter class="w-100" min="0" max="<%= @review.busiest_month_count %>" value="<%= count %>" aria-hidden="true"></meter></td>
+                <td class="text-end"><%= count %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <% if (spot = @review.top_spot) %>
+      <section id="season_top_spot" class="card mb-3">
+        <h2 class="card-header md-typescale-title-medium mb-0"><%= m3_icon('location_on') %> Top spot</h2>
+        <p class="card-body mb-0">
+          <%= link_to capitalize_name(spot.name), spot_path(spot.id) %> · <%= pluralize(spot.count, 'catch') %>
+        </p>
+      </section>
+    <% end %>
+
+    <% if @review.top_baits.any? %>
+      <section id="season_baits" class="card mb-3">
+        <h2 class="card-header md-typescale-title-medium mb-0"><%= m3_icon('phishing') %> Top baits</h2>
+        <ul class="m3-list">
+          <% @review.top_baits.each do |bait, count| %>
+            <li class="m3-list__item"><%= bait %> · <%= pluralize(count, 'catch') %></li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+
+    <% if can_log %>
+      <section id="season_more" class="card mb-3">
+        <h2 class="card-header md-typescale-title-medium mb-0">Missing a fish?</h2>
+        <div class="card-body">
+          <%= link_to new_catch_path, class: 'm3-btn m3-btn--filled' do %>
+            <%= m3_icon('add_circle') %> Log a catch
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+  <% else %>
+    <div class="card mb-3">
+      <div class="card-body m3-empty-state">
+        <%= m3_icon('phishing') %>
+        <p class="md-typescale-title-medium mb-3">
+          <% if @review.any? %>
+            You logged <%= pluralize(@review.count, 'catch') %> in <%= @review.year %>.
+          <% else %>
+            No catches logged in <%= @review.year %>.
+          <% end %>
+        </p>
+        <% if can_log %>
+          <%= link_to new_catch_path, class: 'm3-btn m3-btn--filled' do %>
+            <%= m3_icon('add_circle') %> Log a catch
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+
+  <p>
+    <%= link_to catches_path, class: 'm3-btn m3-btn--text' do %>
+      <%= m3_icon('arrow_back') %> Back to your logbook
+    <% end %>
+    <%= link_to season_review_path(@review.other_year), class: 'm3-btn m3-btn--text' do %>
+      <%= m3_icon('calendar_month') %> Your <%= @review.other_year %> season
+    <% end %>
+  </p>
+</div>

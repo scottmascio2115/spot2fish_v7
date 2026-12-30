@@ -4862,7 +4862,7 @@ test.describe('season review (S2F-240)', () => {
     await expect(rows.nth(1)).toContainText('Walleye');
     await expect(rows.nth(1)).toContainText('No size logged yet');
     await expect(page.getByRole('row')).toHaveCount(12);
-    await expect(page.getByRole('row').filter({ hasText: caught.month }).getByRole('cell')).toHaveText('3');
+    await expect(page.getByRole('row').filter({ hasText: caught.month }).getByRole('cell').last()).toHaveText('3');
     await expect(page.locator('#season_top_spot')).toContainText(spotName);
     await expect(page.locator('#season_top_spot')).toContainText('2 catches');
     await expect(page.locator('#season_top_spot a')).toHaveAttribute('href', new RegExp(`/spots/${spot.id}(-|$)`));

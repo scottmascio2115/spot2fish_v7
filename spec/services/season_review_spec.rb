@@ -19,7 +19,7 @@ RSpec.describe SeasonReview do
   # A catch by `owner`; unmeasured, without bait or spot unless given.
   def log(owner: user, when_caught: at(6, 10), **attributes)
     create(:catch, user: owner, caught_at: when_caught,
-                   **{ fish: bass, spot: nil, bait_used: nil, length: nil, weight: nil }, **attributes)
+                   fish: bass, spot: nil, bait_used: nil, length: nil, weight: nil, **attributes)
   end
 
   def review(year = 2026) = described_class.new(user, year)
