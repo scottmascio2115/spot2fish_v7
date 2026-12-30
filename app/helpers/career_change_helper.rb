@@ -4,6 +4,7 @@
 # his 2014 pages (CareerChangeEntry).
 module CareerChangeHelper
   CAREER_CHANGE_TITLE = 'Trader to Developer'
+  BOOK_URL = 'https://www.oreilly.com/library/view/apprenticeship-patterns/9780596806842/'
   ORIGINAL_SITE_URL = 'https://github.com/scottmascio2115/My_Apprenticeship_Patterns'
 
   def career_change_html(html)

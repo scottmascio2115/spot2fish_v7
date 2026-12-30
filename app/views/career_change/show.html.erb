@@ -47,6 +47,11 @@
         </p>
       </header>
 
+      <%# How his site introduced itself in 2014, on the first page of it. %>
+      <% if @entry.slug == CareerChangeEntry.all.first.slug %>
+        <blockquote class="career-change__welcome"><%= career_change_html(CareerChangeEntry.welcome) %></blockquote>
+      <% end %>
+
       <div class="blog-post__body career-change__body">
         <% if @entry.heading %>
           <h2><%= @entry.heading %></h2>

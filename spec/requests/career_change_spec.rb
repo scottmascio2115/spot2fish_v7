@@ -13,17 +13,16 @@ RSpec.describe 'Career change pages (/blog/career-change)' do
     expect(page.at_css('h1').text).to include("I didn't know how to code and I didn't know where to fish")
     expect(page.css('.career-story__chapter h2').map(&:text)).to eq(
       ['The trading floor', 'Starting over', 'The app that fizzled out', 'The app that stuck', 'A beginner again',
-       'The pages, as I wrote them']
+       'The pages, as I wrote them', 'If you’re where I was']
     )
     weeks = entries.map { |entry| career_change_entry_path(entry.slug) }
     expect(page.css('.career-weeks a').pluck('href')).to eq(weeks)
-    expect(page.at_css('.career-change__welcome').text).to include('I am currently an apprentice at Neo Columbus')
     expect(page.at_css('.blog-about')).to be_present
   end
 
   it 'quotes the weeks word for word, and links each quote to its week' do
     get career_change_path
-    quotes = page.css('.career-story__quote:has(a)').map do |figure|
+    quotes = page.css('.career-story__quote:has(a[href*="/week-"])').map do |figure|
       [figure.at_css('a')['href'], figure.at_css('blockquote').text.delete('“”')]
     end
     changes = CareerChangeStory::CHANGES.flat_map do |change|
@@ -41,6 +40,13 @@ RSpec.describe 'Career change pages (/blog/career-change)' do
   it 'has nothing left for Scott to write' do
     get career_change_path
     expect(page.css('.career-story__gap').map { |gap| gap.text.squish }).to eq([])
+  end
+
+  it "opens the first week with his site's introduction from 2014, and only that one" do
+    get career_change_entry_path('week-1')
+    expect(page.at_css('.career-change__welcome').text).to include('I am currently an apprentice at Neo Columbus')
+    get career_change_entry_path('week-2')
+    expect(page.at_css('.career-change__welcome')).to be_nil
   end
 
   it 'shows each week with nothing lost on the way to the page' do

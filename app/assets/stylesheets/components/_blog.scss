@@ -95,6 +95,14 @@
   margin: 0;
 }
 
+.blog-about summary {
+  width: max-content;
+  padding: 0.75rem 0;
+  color: var(--md-sys-color-primary);
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .blog-about {
   display: flex;
   gap: 1.25rem;
@@ -115,14 +123,6 @@
   p {
     margin: 0.5rem 0 0;
     line-height: 1.6;
-  }
-
-  summary {
-    width: max-content;
-    padding: 0.75rem 0;
-    color: var(--md-sys-color-primary);
-    font-weight: 500;
-    cursor: pointer;
   }
 
   @include bp.down(sm) {
@@ -412,18 +412,15 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
   }
 
   &__welcome {
+    margin: 0;
+    padding-left: 1.25rem;
+    border-left: 3px solid var(--md-sys-color-outline-variant);
     font-family: $career-serif;
     font-size: 1.1rem;
     line-height: 1.75;
 
     // Long method names and addresses in the text wrap instead of widening a phone's page.
     overflow-wrap: anywhere;
-  }
-
-  &__welcome {
-    margin: 0;
-    padding-left: 1.25rem;
-    border-left: 3px solid var(--md-sys-color-outline-variant);
   }
 
   &__nav {
@@ -493,7 +490,10 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
       margin: 0 0 0.4rem;
       font: italic 1.7rem/1.4 $career-serif;
     }
+  }
 
+  &__quote,
+  &__versions {
     a { text-decoration: underline; }
   }
 

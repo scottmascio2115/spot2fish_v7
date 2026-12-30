@@ -28,14 +28,20 @@ module CareerChangeStory
     )
   ].freeze
 
+  Version = Data.define(:tool, :url, :text)
+
   # When each version of the app began: the first commit in its repository.
   VERSIONS = {
-    'October 2013' => 'Mudfish, in Sinatra',
-    'November 2014' => 'A Rails API with an Angular front end',
-    'February 2015' => 'Node.js, with new spots showing up live',
-    'April 2015' => 'An iPhone app in Swift, in the App Store that July',
-    'May 2017' => 'A mobile app in Ionic',
-    'December 2017' => 'Rails again, with paid subscriptions',
-    'April 2023' => 'Rails once more, the version that’s live today'
-  }.freeze
+    'October 2013' => ['Sinatra', 'https://sinatrarb.com/',
+                       ', a small tool for making websites in the Ruby language. This was Mudfish'],
+    'November 2014' => ['Rails', 'https://rubyonrails.org/',
+                        ', a bigger Ruby tool for the data, with a JavaScript one called Angular for the part you see'],
+    'February 2015' => ['Node.js', 'https://nodejs.org/',
+                        ', JavaScript on the server, with new spots showing up without a reload'],
+    'April 2015' => ['Swift', 'https://www.swift.org/',
+                     ', Apple’s language, for an iPhone app that was in the App Store that July'],
+    'May 2017' => ['Ionic', 'https://ionicframework.com/', ', one app for both kinds of phone'],
+    'December 2017' => ['Rails', nil, ' again, with paid subscriptions'],
+    'April 2023' => ['Rails', nil, ' once more, the version that’s live today']
+  }.transform_values { |tool, url, text| Version.new(tool:, url:, text:) }.freeze
 end
