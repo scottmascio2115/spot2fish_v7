@@ -887,6 +887,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no code (the shell shows the same web question).
 
+## I-300: Retire flag spot_light_times
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `spot_light_times` (the "Light and moon" card on a spot's page, S2F-220) has been on for everyone since 2026-12-27T18:54:29Z, more than 3 days, and the Sentry check over its pct:25 -> on watch window was healthy. `bin/flag cleanup` (run 2026-12-30 21:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main c0485d9: stage on, cleanup "on for everyone for 3 days".
+- Proposal: in app/services/light_times.rb, `visible_to?` keeps only the usable-position check; `mark_shown!` still records owners only. Drop the flag wording in its comments, in app/views/admin/dashboard/_light_times.html.erb, docs/app_map.yml and the e2e/journeys.spec.ts comments. Remove the flag-off examples and the `FeatureFlag` stubs for it in spec/services/light_times_spec.rb, spec/requests/spot_light_times_spec.rb and spec/requests/admin_spec.rb; keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the card, the column and the /admin panel. I-220 (phone layout) is separate.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); the card must keep using the position the viewer may see. Touches schema: no. iOS: no.
+
 ## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
 - Kind: polish
 - Source: release
