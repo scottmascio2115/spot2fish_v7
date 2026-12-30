@@ -19,7 +19,7 @@ Status: `new` | `chosen` | `written` | `passed` (with the judge's reason) | `dro
 - Status: passed (judge 2026-12-26: no second Heroku app and no result yet; the best follow-up to TDD Everything once Scott approves the cost and it has run)
 - Reader can: find out how many people one small server handles, and what it costs to ask
 - Surprise: not known yet. TDD Everything Part 2 ends by saying the test machine can't answer it.
-- Evidence: script/load_test.rb, content/blog/2027-01-05-tdd-everything-heroku-load-testing.md. Missing: the second Heroku app, which costs money and needs Scott's yes.
+- Evidence: script/load_test.rb, content/blog/2026-12-31-tdd-everything-heroku-load-testing.md. Missing: the second Heroku app, which costs money and needs Scott's yes.
 - Follows: TDD Everything Part 2
 
 ## B-002: Moving slow AI answers out of the web request
