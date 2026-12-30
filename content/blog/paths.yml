@@ -48,14 +48,15 @@
   icon: verified
   teaser: >-
     A passing test only means something if you've seen it fail. Learn to check that yours would catch a real
-    problem in your code, your servers and the services you depend on.
-  summary: How to test your code, your servers and the services you depend on, and know each test can fail.
+    problem in your code, your servers and your AI agents' instructions.
+  summary: How to test your code, your servers and your AI agents' instructions, and know each test can fail.
   description: >-
     A passing test only means something if you've seen it fail. Start with the code and the agents that write
     it, using mutation testing to find tests that would miss a bug. Then load test a Heroku app for thousands
-    of users before they show up, and finish with a stand-in for Azure that is slow on purpose. By the end
+    of users before they show up, and write tests for the instructions your AI agents work from. By the end
     you'll be able to check whether your own tests would catch a real problem.
   posts:
     - tdd-everything-code-agents-blog-post
     - tdd-everything-heroku-load-testing
+    - tdd-everything-ai-agent-instructions
     - tdd-everything-azure-load-testing

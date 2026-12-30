@@ -66,7 +66,7 @@ RSpec.describe 'Ruby examples in the blog posts' do
     expect(broken).to include('10 failed')
   end
 
-  it 'answers late, the way a slow service does (Part 3)' do
+  it 'answers late, the way a slow service does (Part 4)' do
     port = TCPServer.open('127.0.0.1', 0) { |server| server.addr[1] }
     pid = spawn(RbConfig.ruby, script('tdd-everything-azure-load-testing'), port.to_s, '1')
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

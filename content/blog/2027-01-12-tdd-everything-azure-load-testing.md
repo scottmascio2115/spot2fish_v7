@@ -1,13 +1,13 @@
 ---
 slug: tdd-everything-azure-load-testing
-title: "TDD Everything Part 3: I Built a Fake Azure to See What Breaks When It's Slow"
-date: 2027-01-05
+title: "TDD Everything Part 4: I Built a Fake Azure to See What Breaks When It's Slow"
+date: 2027-01-12
 summary: Six made-up anglers asked my app's AI guide a question while Azure was slow, and people who only wanted to open a page waited up to 39 seconds. The app already had a timeout that was supposed to prevent that. Here's why it didn't, with a small fake service you can use to find out if your app has the same problem.
 cover: /blog/tdd-everything-azure-load-testing/01-before.jpg
 cover_alt: Timeline of three web threads, all taken by questions to Azure for 40 seconds while every other page waits
-position: 8
+position: 9
 tags: [tdd, testing, load-testing, azure]
-published: true
+published: false
 ---
 
 Six anglers asked Skipper a question. Somebody else only wanted to open the feed, and waited 39 seconds for it.
@@ -55,7 +55,7 @@ loop do
 end
 ```
 
-Like last time, I wrote down what should be true before running anything. The app has to serve 10 pages a second for 40 seconds. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer. For everybody else, 95 out of 100 pages should still come back within half a second, and none should fail.
+Like in Part 2, I wrote down what should be true before running anything. The app has to serve 10 pages a second for 40 seconds. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer. For everybody else, 95 out of 100 pages should still come back within half a second, and none should fail.
 
 Then I ran it. Those 95 pages took up to 39 seconds instead of half a second. Three failed. They were anglers saving a catch, and my script counts a save as failed after 30 seconds without an answer.
 

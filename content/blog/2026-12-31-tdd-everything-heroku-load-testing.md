@@ -164,4 +164,4 @@ Paying more wouldn't have fixed Discover. The [next plan up](https://www.heroku.
 
 The load test doesn't tell me everything. The machine it runs on isn't a Heroku server, so I still don't know how many people that $7 can handle. To find out I'd have to put a copy of the app on Heroku and push it until it breaks. Searching for an angler by name and looking for spots near you also still load more than they show, and the load test doesn't open those yet.
 
-There's one more thing the load test left out. Spot2Fish has an AI fishing guide called Skipper that gets its answers from Azure, Microsoft's cloud, and in my busy evening nobody asked it anything. In Part 3 a few people do, on a day when Azure is slow.
+So the code has tests now, and the server has a few too. The instructions I give my AI agents didn't have any, and the agents are the ones writing all of this. In Part 3 I test the instructions.

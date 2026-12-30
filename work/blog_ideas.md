@@ -27,7 +27,7 @@ Status: `new` | `chosen` | `written` | `passed` (with the judge's reason) | `dro
 - Status: passed (judge 2026-12-26: the background job isn't built, so it would be a plan and not a story)
 - Reader can: stop a slow outside service from holding a web thread at all
 - Surprise: not known yet. Today the third person to ask Skipper at the same moment is turned away, even on a good day.
-- Evidence: lib/skipper_slots.rb, content/blog/2027-01-05-tdd-everything-azure-load-testing.md. Missing: the background job itself, which isn't built.
+- Evidence: lib/skipper_slots.rb, content/blog/2027-01-12-tdd-everything-azure-load-testing.md. Missing: the background job itself, which isn't built.
 - Follows: TDD Everything Part 3
 
 ## B-003: Does a quiet error tracker mean healthy, or broken?
