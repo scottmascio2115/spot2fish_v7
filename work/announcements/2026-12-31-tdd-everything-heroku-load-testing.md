@@ -20,9 +20,9 @@ https://www.spot2fish.com/blog/tdd-everything-heroku-load-testing
 
 Most viewed Spot2Fish Engineering Blog posts
 
-1. TDD Everything Part 1: Can You Trust the Tests Your AI Agents Write?
-2. Keeping a team of AI agents out of each other's way
-3. Part 2: A deep dive into running a team of AI agents without a supercomputer
+1. Keeping a team of AI agents out of each other's way
+2. Part 2: A deep dive into running a team of AI agents without a supercomputer
+3. Running a team of AI agents without a supercomputer
 
 #tdd #loadtesting #rails
 
@@ -30,5 +30,5 @@ Most viewed Spot2Fish Engineering Blog posts
 
 - Goes out Thursday 2026-12-31 at 7:00 AM ET (Scott, 2026-12-28), after the blog post answers 200. He approved an earlier version on 2026-12-28 and asked on 2026-12-30 to review this one, so it waits for his new yes.
 - Every fact is from the blog post.
-- Most viewed list: the order on https://www.spot2fish.com/blog?sort=views on 2026-12-30. Read again just before posting; only this list may change.
+- Most viewed list: all-time views from Scott's /admin table on 2026-12-30 (17, 15, 10). https://www.spot2fish.com/blog?sort=views gives the same order, but only in the list under "All posts": the "Latest" link above it is not part of the ranking. Read again just before posting; only this list may change.
 - Privacy check: no user data, locations or internals. The image is the post's diagram.
