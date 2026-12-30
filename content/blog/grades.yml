@@ -729,112 +729,99 @@ tdd-everything-heroku-load-testing:
       quote: "The load test doesn't tell me everything. The machine it runs on isn't a Heroku server"
 
 tdd-everything-azure-load-testing:
-  digest: "2a8b915df5199a3e"
-  graded_on: 2026-12-29
+  digest: "0f9efce595e82e86"
+  graded_on: 2026-12-30
   checks:
-    # Teaching
     takeaway:
       points: 2
-      quote: "Here's a slow service in plain Ruby"
+      quote: "Divide the people who might ask at once by your web threads, round up, and multiply by the timeout."
     concept:
       points: 2
-      quote: "This is called a bulkhead, after the walls inside a ship that keep one leak from flooding the whole thing."
+      quote: "Three threads work like a store with three registers open. Each one helps one person at a time, and everybody else stands in line."
     terms:
       points: 2
-      quote: "it answers with a 429, which means too many requests"
+      quote: "A web worker here is a thread, the part of the app that builds your page and sends it to you."
     limits:
       points: 2
-      quote: "At some higher number it won't be, and then I'd need more threads or a second dyno."
-    # Storytelling
+      quote: "Even on a good day, the third person to ask at the same moment hears that Skipper is busy."
     opening:
-      points: 1
-      quote: "By the end of [Part 2](/blog/tdd-everything-heroku-load-testing) the app could get through a busy evening on my test machine"
-      fix: "Open on the angler waiting 39 seconds for a page because six strangers asked a question."
+      points: 2
+      quote: "Six anglers asked Skipper a question. Somebody else only wanted to open the feed, and waited 39 seconds for it."
     stakes:
       points: 2
-      quote: "The slowest 5 in 100 pages took 39 seconds or more, and three never loaded."
+      quote: "That's 40 seconds when nobody could open anything else."
     turn:
-      points: 1
-      quote: "It passed the first time."
-      fix: "Everything goes as planned until late. Say what he expected before the first run, and how wrong it was."
+      points: 2
+      quote: "So the timeout did its job six times, and the app was still stuck."
     thread:
-      points: 1
-      quote: "Then I tried the other kind of bad day."
-      fix: "After the fix it becomes a list of other tests. Keep the slow one as the story, and move the 429 to the lessons."
+      points: 2
+      quote: "Six questions don't keep anybody from opening the feed anymore."
     ending:
       points: 2
-      quote: "it's the next test I'd like to see fail"
-    # Writing
+      quote: "That's the last part of the series. Six questions don't keep anybody from opening the feed anymore."
     clear:
       points: 1
-      quote: "replace everything from `yield` down to"
-      fix: "This instruction takes two reads. Show the changed method instead."
+      quote: "Those 95 pages took up to 39 seconds instead of half a second."
+      fix: "There were 400 pages, so 'those 95 pages' makes the reader go back. Say 'This time 95 out of 100 pages came back within 39 seconds, not half a second.' Also change 'The line wouldn't move any faster' to 'Heroku giving up wouldn't shorten the line', since it doesn't say faster than what."
     flow:
-      points: 1
-      quote: "Photos are the other thing I keep on Azure."
-      fix: "It comes from nowhere. Cut it, or say why photos matter to this story."
+      points: 2
+      quote: "Then the next three questions were at the front of the line, and they took all three for another 20."
     no_filler:
-      points: 1
-      quote: "Microsoft makes one called Azurite that you can run yourself"
-      fix: "Cut the paragraph about photos. Nothing after it uses it."
-    # Professionalism
+      points: 2
+      quote: "It still works on pages nobody is waiting for anymore."
     tone:
       points: 2
-      quote: "When it has a bad day, the only thing I control is what my app does while it waits."
+      quote: "Azure isn't mine, and when it has a bad day I only control what my app does while it waits."
     standalone:
-      points: 1
-      quote: "So, like the Heroku check, I hadn't seen it go red."
-      fix: "Say in a few words what the Heroku check was, or leave the comparison out."
+      points: 2
+      quote: "Skipper is the AI fishing guide in Spot2Fish, my fishing app, and its answers come from Azure, Microsoft's cloud."
     fair:
       points: 2
-      quote: "That one doesn't count against your questions for the day."
+      quote: "Being turned away doesn't use up one of their questions for the day."
     organised:
       points: 2
-      quote: "For every service your app calls, these are worth answering:"
-    # Hireability
+      quote: "### Try it on your own app"
     judgment:
       points: 2
-      quote: "I could've lowered the 20 second timeout instead."
+      quote: "I'd rather have a few people try again than stop the app for everybody."
     result:
       points: 2
-      quote: "This time 95 of 100 pages came back within 132 ms, and none failed."
+      quote: "This time 95 out of 100 pages came back within 0.13 seconds, and none failed."
     ownership:
       points: 2
-      quote: "I haven't done that yet."
+      quote: "My photos are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a whole minute."
     role:
-      points: 2
-      quote: "I wrote the failing specs and then the fix"
+      points: 1
+      quote: "So one of my AI agents wrote a fake one."
+      fix: "The agents' work is clear, but 'The fix is to let only two questions wait' never says who chose it, and the title says 'I Built' what an agent wrote. If true, open that section with 'I decided to let only two questions wait on Azure at a time', and change the title to 'A Fake Azure Showed Me What Breaks When It's Slow'."
     impact:
       points: 2
-      quote: "Four of the six anglers were turned away without waiting."
-    # Impress
+      quote: "They were anglers saving a catch, and my script counts a save as failed after 30 seconds without an answer."
     surprise:
-      points: 2
-      quote: "it can run out of threads without a single error"
+      points: 1
+      quote: "A timeout limits how long each person waits. It doesn't limit how many can be waiting at once."
+      fix: "An experienced engineer already knows that slow calls use up threads. Show how little the obvious fix buys, using the step 3 math: cut the timeout from 20 seconds to 5, let 20 anglers ask at once, and all three threads are still taken for 35 seconds (20 divided by 3, rounded up to 7, times 5). Put it where the post says 'I could have made the timeout shorter'."
     depth:
       points: 2
-      quote: "Asking Skipper a question held one of them until Azure answered or 20 seconds went by"
+      quote: "It doesn't limit how many can be waiting at once."
     weight:
       points: 2
-      quote: "The slowest 5 in 100 pages took 39 seconds or more"
+      quote: "Then I ran it. Those 95 pages took up to 39 seconds instead of half a second."
     fresh:
-      points: 1
-      quote: "This is called a bulkhead"
-      fix: "The pattern is well known. Put the fake slow service first, since that's the part people don't do."
+      points: 2
+      quote: "A couple of them even pretended it had timed out, but they pretended right away, so nobody in the test had to wait."
     repeatable:
       points: 2
-      quote: "I'd tested Azure being down before, and I hadn't tested it being slow."
-    # Proof
+      quote: "A timeout limits how long each person waits. It doesn't limit how many can be waiting at once."
     method:
       points: 2
-      quote: "It's the same busy evening from Part 2, 10 pages a second, but six anglers each ask Skipper one question"
+      quote: "The app has to serve 10 pages a second for 40 seconds. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer."
     sources:
-      points: 0
-      fix: "Link the 30 second limit on Heroku, the Net::HTTP timeouts and Azurite."
+      points: 2
+      quote: "[gives up on a page after 30 seconds](https://devcenter.heroku.com/articles/request-timeout)"
     checkable:
-      points: 1
-      quote: "a short file called `lib/skipper_slots.rb`"
-      fix: "Link the file and the load test on GitHub."
+      points: 2
+      quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/skipper_slots.rb)"
     gaps:
       points: 2
-      quote: "What I still haven't done is run any of this against a real dyno."
+      quote: "I also haven't run any of this on a real Heroku server, so I don't know yet how many people that one free thread can keep up with."
