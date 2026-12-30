@@ -29,7 +29,7 @@ RSpec.describe 'Career change pages (/blog/career-change)' do
     changes = CareerChangeStory::CHANGES.flat_map do |change|
       [change.before, change.after].map { |line| [career_change_entry_path(change.slug), line] }
     end
-    expect(quotes.size).to eq(3)
+    expect(quotes.size).to eq(2)
     (quotes + changes).each do |path, line|
       week = CareerChangeEntry.find!(path.split('/').last)
       expect(week.text.squish.downcase).to include(line.downcase.delete_suffix('.'))
@@ -77,6 +77,9 @@ RSpec.describe 'Career change pages (/blog/career-change)' do
     get career_change_entry_path('weeks-8-11')
     expect(page.at_css('.career-change__next')).to be_nil
     expect(page.at_css('.career-change__nav').text).to include("That's the last page I wrote as an apprentice.")
+    chapter = page.at_css('.career-change__nav a')['href']
+    get chapter
+    expect(page.at_css(chapter[/#.*/]).text).to eq('The app that fizzled out')
   end
 
   def story_post(position, published: true)
@@ -103,7 +106,8 @@ RSpec.describe 'Career change pages (/blog/career-change)' do
     posts.each_with_index do |post, index|
       get paths[index]
       expect(page.at_css('h1').text).to eq(post.title)
-      expect(page.at_css('.career-change__next')&.[]('href')).to eq(paths[index + 1])
+      links = page.css('.career-change__nav a').pluck('href')
+      expect(links).to eq([paths[index + 1], (paths[index - 1] if index.positive?), career_change_path].compact)
     end
     post career_change_entry_views_path('post-2'), headers: { 'User-Agent' => 'Mozilla/5.0 Safari/605' }
     expect(BlogPageView.totals).to include('career-change/post-2' => 1)

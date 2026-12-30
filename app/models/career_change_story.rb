@@ -15,8 +15,7 @@ module CareerChangeStory
     ),
     Change.new(
       name: 'The scoreboard', slug: 'week-4',
-      before: 'My goal everyday was to make as much money as possible and crush all other traders by any ' \
-              'means necessary.',
+      before: 'My goal everyday was to make as much money as possible',
       after: 'My goals now are to be better than I was the previous day at programming, improve the rate at which ' \
              'I learn new skills, and seek to help my fellow programmers in areas where they may struggle.'
     ),

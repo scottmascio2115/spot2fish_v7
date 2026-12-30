@@ -41,7 +41,11 @@
       <%= link_to career_change_entry_path(following.slug), class: 'career-change__next' do %>
         <span class="blog-meta">Next</span>
         <span><%= following.title %></span>
+        <span><%= following.summary %></span>
       <% end %>
+    <% end %>
+    <% if (previous = @post.previous) %>
+      <p><%= link_to "← #{previous.title}", career_change_entry_path(previous.slug) %></p>
     <% end %>
     <p><%= link_to 'The whole story, with the pages I wrote in 2014', career_change_path %></p>
   </nav>

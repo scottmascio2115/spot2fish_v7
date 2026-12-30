@@ -75,7 +75,10 @@
         <span>“<%= following.quote %>”</span>
       <% end %>
     <% else %>
-      <p>That's the last page I wrote as an apprentice.</p>
+      <p>
+        That's the last page I wrote as an apprentice. Four days later I
+        <%= link_to 'went back to my fishing app', career_change_path(anchor: 'fizzled-out') %>.
+      </p>
     <% end %>
     <% if (previous = @entry.previous) %>
       <p><%= link_to "← #{previous.label}: “#{previous.quote}”", career_change_entry_path(previous.slug) %></p>

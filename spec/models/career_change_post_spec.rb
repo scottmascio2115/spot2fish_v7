@@ -45,5 +45,7 @@ RSpec.describe CareerChangePost do
     expect(described_class.listed.map(&:slug)).to eq(%w[x live])
     expect(described_class.find('x').following.slug).to eq('live')
     expect(described_class.find('live').following).to be_nil
+    expect(described_class.find('live').previous.slug).to eq('x')
+    expect(described_class.find('x').previous).to be_nil
   end
 end

@@ -32,7 +32,7 @@
 .blog-paths__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 0.75rem;
+  gap: 0 1.5rem;
   margin: 1rem 0 0;
   padding: 0;
   list-style: none;
@@ -43,10 +43,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 1rem;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 12px;
-  background: var(--md-sys-color-surface-container);
+  padding: 1rem 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
 
   &:hover,
   &:focus-within {
@@ -76,6 +74,7 @@
     padding-top: 0.5rem;
 
     p { margin: 0; }
+    .m3-btn { padding-inline: 0; }
   }
 }
 
@@ -84,6 +83,12 @@
   vertical-align: -0.2em;
 
   &--large { font-size: 48px; }
+}
+
+.blog-hero {
+  padding: 1.5rem 0 1.25rem;
+
+  .m3-public-hero__subtitle { margin-bottom: 0.75rem; }
 }
 
 .blog-latest {
@@ -110,6 +115,14 @@
   p {
     margin: 0.5rem 0 0;
     line-height: 1.6;
+  }
+
+  summary {
+    width: max-content;
+    padding: 0.75rem 0;
+    color: var(--md-sys-color-primary);
+    font-weight: 500;
+    cursor: pointer;
   }
 
   @include bp.down(sm) {
@@ -143,6 +156,22 @@
 
 nav.blog-tags .blog-tag {
   min-height: 40px;
+}
+
+// A post's own tags are quiet links: as chips they competed with the filter's.
+.blog-list .blog-tags {
+  gap: 0 1rem;
+  margin: 0.25rem 0 0;
+
+  .blog-tag {
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--md-sys-color-on-surface-variant);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .blog-results {
@@ -193,7 +222,7 @@ nav.blog-tags .blog-tag {
 }
 
 .blog-list__item {
-  padding: 1.25rem 0;
+  padding: 1rem 0;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
@@ -321,7 +350,7 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
 .career-card {
   position: relative;
   max-width: 44rem;
-  margin: 0 auto 2.5rem;
+  margin: 0 auto 1.25rem;
   padding: 1.25rem;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-left: 4px solid var(--md-sys-color-primary);
@@ -338,6 +367,25 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
     font-size: 1.5rem;
   }
 
+  &__top {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+
+    img {
+      flex: none;
+      border-radius: 50%;
+    }
+
+    p { margin-bottom: 0.35rem; }
+  }
+
+  // Under the title's link, which covers the card.
+  .m3-btn {
+    position: static;
+    margin-top: 0.75rem;
+  }
+
   // The whole card is the link, like a learning path's.
   h2 a::after {
     position: absolute;
@@ -345,14 +393,14 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
     content: "";
   }
 
-  p:last-child {
+  > p:last-of-type {
     margin: 0;
     line-height: 1.6;
   }
 
   &__quote {
-    margin: 0.5rem 0;
-    font: italic 1.35rem/1.4 $career-serif;
+    margin: 0.75rem 0 0.5rem;
+    font: italic 1.5rem/1.4 $career-serif;
   }
 }
 
@@ -361,11 +409,6 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
     margin: 0 0 0.5rem;
     color: var(--md-sys-color-on-surface-variant);
     font-size: 1.15rem;
-  }
-
-  &__heading {
-    margin: 2.5rem 0 0.5rem;
-    font-size: 1.3rem;
   }
 
   &__welcome {
@@ -405,7 +448,7 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
 
     span { display: block; }
 
-    span:last-child { font: italic 1.25rem/1.4 $career-serif; }
+    span:nth-child(2) { font: italic 1.25rem/1.4 $career-serif; }
   }
 }
 
@@ -450,6 +493,8 @@ $career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
       margin: 0 0 0.4rem;
       font: italic 1.7rem/1.4 $career-serif;
     }
+
+    a { text-decoration: underline; }
   }
 
   &__picture {

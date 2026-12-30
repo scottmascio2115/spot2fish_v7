@@ -42,7 +42,10 @@ class CareerChangePost
 
   def published? = @published
   def view_key = "#{CareerChangeEntry::VIEW_KEY}/#{slug}"
+
+  # The post after this one and the one before it, nil at either end.
   def following = self.class.listed.find { |post| post.position > position }
+  def previous = self.class.listed.reverse.find { |post| post.position < position }
 
   # What stops it from going live, if anything.
   def problems

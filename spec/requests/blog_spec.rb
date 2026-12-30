@@ -172,12 +172,23 @@ RSpec.describe 'Engineering blog' do
   end
 
   it 'says who writes it, with a photo no larger than stays sharp' do
+    { blog_path => '.career-card', career_change_path => '.blog-about' }.each do |path, holder|
+      get path
+      about = response.parsed_body.at_css('.blog-about')
+      expect(about.text).to include('Scott Mascio is', 'Director of Software Engineering', '$165 million')
+      photos = response.parsed_body.css('img[src*="scott-mascio"]')
+      expect(photos.map { |photo| photo.ancestors(holder).size }).to eq([1])
+      expect(BlogPost.image_size(photos.first['src']).min).to be >= photos.first['width'].to_i * 2
+    end
+  end
+
+  it 'opens with the career story, and keeps the rest of who he is one tap away' do
     get blog_path
-    about = response.parsed_body.at_css('.blog-about')
-    expect(about.text).to include('Scott Mascio is', 'Director of Software Engineering')
-    photo = about.at_css('img')
-    pixels = BlogPost.image_size(photo['src'])
-    expect(pixels.min).to be >= photo['width'].to_i * 2
+    sections = response.parsed_body.css('.career-card, .blog-about, .blog-paths, .blog-find')
+    expect(sections.pluck('class')).to eq(%w[career-card blog-about blog-paths blog-find])
+    fold = response.parsed_body.at_css('.blog-about details')
+    expect(fold['open']).to be_nil
+    expect(fold.text).to include('More about Scott', 'CoverMyMeds')
   end
 
   it 'links each image of a post to its full size and reserves its space' do
