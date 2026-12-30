@@ -1,7 +1,7 @@
 ---
 id: S2F-240
 title: An angler can open "Your 2026 on the water", a private page that sums up their season from their own logbook
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-240-your-season-page
 depends_on: []          # does not wait for PR 499; see "Order with PR 499"
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 504
 ---
 
 ## Why
@@ -113,3 +113,57 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-30 judge: approve (gate 1 round 2): criterion 5, its Verify line and the journey note follow the link-year ruling; nothing else is open
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/504 (head 7f16de52)
+
+Checks, 2026-12-30:
+- `bin/verify --fast`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (64 of 64 lines, 18 of 18 arms), `bin/brakeman` (0 warnings) and `bin/test-hygiene` passed on the feature commit. After the last, view-only commit: `bin/lint`, `bin/rubocop`, the season request specs and the season journeys passed again.
+- New and swept specs pass with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (before the view-only commit).
+- `bin/e2e`: both season journeys pass on desktop and mobile, with axe and the page-width check on the full and the short page. Accessibility, page hygiene and bundle budget gates ran before the view-only commit.
+- Not run here: system specs (no support in this environment).
+- `CI gate`: still running at hand-off, not waited for. Known: the mutation workflow fails at its baseline since PR 502 (its sandbox skips `work/`); not from this card.
+
+Red first (before any app code, commit "test(S2F-240): failing specs for criteria 1..6"):
+- `bin/rspec spec/services/bait_tally_spec.rb` (whole file): `NameError: uninitialized constant BaitTally`
+- `bin/rspec spec/services/season_review_spec.rb` (whole file): `NameError: uninitialized constant SeasonReview`
+- `bin/rspec spec/services/personal_bests_spec.rb`, the two `within` examples: failed at `species_summary`, which took no keyword
+- `bin/rspec spec/requests/season_reviews_spec.rb`, 19 of 20 failed:
+  - "sums up the angler's own year", "a year without catches": `expected 200 but it was :not_found (404)`
+  - "signed out goes to sign-in", "asks for the terms first": `Expected response to be a <3XX: redirect>, but was a <404: Not Found>`
+  - "404 for the year before last, next year and 0000": `No route matches [GET] "/logbook/2024"`
+  - the logbook link examples: the link was `nil`; the other page examples: `#season_review` was `nil`
+  - the flag-off example passed from the start: it describes the old behaviour
+- `bin/rspec spec/routing`: `undefined method 'season_review_path'` (privacy and native sweeps), `season_reviews#show` listed but not routed (completeness examples)
+- `bin/e2e e2e/journeys.spec.ts -g "season review"`, 4 failed: the logbook link and `#season_review` "element(s) not found"
+- Added after the code, because the sweep asked for it: the `season_reviews#show` rule in `ownership_sweep_spec.rb` (`No ownership rule ... for: season_reviews#show`)
+
+Files: `season_reviews_controller.rb`, `season_review.rb`, `bait_tally.rb`, `season_reviews/show.html.erb` (new); `personal_bests.rb`, `spot_patterns.rb`, `catches_helper.rb`, `catches/index.html.erb`, `routes.rb`, `feature_flags.yml`, `app_map.yml`, e2e and specs.
+
+For the reviewer:
+- PR 499 is still open and `catch_time.rb` is not on `main`, so the day is read in UTC in `SeasonReview#day_of`. The PR body says what the catch-up must change.
+- `spec/support/route_coverage.rb` gives `:year` a sample value; the sweeps' `0` does not meet the route constraint.
+- The logbook link's rule is in `CatchesHelper#season_link_year`: `CatchesController` is at RuboCop's class length limit.
+- The accessibility gate's angler has one catch, so that gate opens the short page; the full page gets axe in the journey.
+- The flag's `code` list names `catches_helper.rb` instead of the unchanged `catches_controller.rb`.
+
+## Review
+Verdict: approve
+
+Range read: 2df9dcddd50dfb9f1826ed62d15e21f1643e519d..7f16de52592e2c55d109b8875b5ba324e4ef9bd2 (2026-12-30, round 1). `CI gate`: success on 7f16de52.
+
+Findings: none.
+
+Checked closely:
+- `spec/support/route_coverage.rb`: no sweep is weakened. Only a segment named `year` changes, from `0` to `2026`, and `/logbook/:year` is the only route with one; an explicit param still wins and no route is excluded. With sign-in and terms skipped on the controller, the safety net's `/logbook/:year` examples failed (3 of 4), so the sample path reaches the action. That stays true once 2026 is no longer an open year: the sweep records that the action ran, not its status.
+- `SpotPatterns#top_baits`: `BaitTally.top` is the old chain unchanged (fold, tally, tie order, limit, capitalise). `spot_patterns_spec` is unedited and passes; without the space folding it fails.
+- `PersonalBests#species_summary`: with no `within` the scope and the SQL are as before, and `species_summary_for` still calls it that way. With ids, the angler's `user_id` filter stays on, so a stranger's id returns nothing (spec covers it).
+- Ran here: the season, bait, personal bests and spot patterns specs with all of `spec/routing`: 1240 examples, 0 failures. In a scratch copy, removing the owned-spot scope, the `deleted_at` filter, the year scope of the bests, or moving the January/February rule each made specs fail.
+- Not run here: Playwright and system specs (read, and covered by the green `CI gate`).
+
+Review-only principles: 1 ok · 2 n/a · 3 n/a (no disabled check added) · 4 n/a · 5 n/a (no form) · 6 n/a · 7 n/a · 8 n/a · 9 ok · 10 n/a (own catches only) · 11 ok (no system spec; both journeys run on desktop and mobile with the page-width check) · 12 ok
+
+For PR 499: if this merges first, its catch-up must move `SeasonReview#day_of` to `CatchTime.local` with both zone examples, as this PR's body says.
+
+Optional:
+- `app/views/season_reviews/show.html.erb`, short page: with posting suspended, the button's `card-body` renders empty. Put the `if can_log` around the div.
