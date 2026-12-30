@@ -128,11 +128,11 @@ Save it as `load.rb`, start your app on your laptop and run `ruby load.rb http:/
 
 Start with the few rows you have now, and run it twice, because the first visits after a start are often slow. The second result is the one to keep. If that one still takes seconds, your laptop can't keep up with 10 pages a second, so lower `RATE` until it can. Then fill the table with as many rows as you hope to have in a year (a loop in the console will do), and do the same. If the time barely moves, that page is fine. If it climbs, the page does more work with every row you add, and you've found that out before your users did. Look first for code that loads everything and then picks, like mine did, and after that for a missing index.
 
-There's one line in there that's easy to get wrong. The clock starts at `due`, the moment a visitor would have clicked, even if the app is still busy with the people before them. If the script waited for each page to finish before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is.
+If you write a script like this yourself, there's one line that's easy to get wrong. The clock starts at `due`, the moment a visitor would have clicked, even if the app is still busy with the people before them. If the script waited for each page to finish before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is.
 
 ### What about a second server?
 
-I still wanted to know what I'd do when the server ran out of room, so I kept turning up the traffic to see where it would give in. On that machine it held up with 400 people online, and with 500 some pages took more than five seconds. (The exact point moves around from one run to the next, so I don't read much into it.)
+I still wanted to know what I'd do when the server ran out of room, so I kept turning up the traffic to see where it would give in. On the test machine it held up with 400 people online, and with 500 some pages took more than five seconds. (The exact point moves around from one run to the next, so I don't read much into it.)
 
 The usual answer to that is a second server, so I checked if I could add one. I keep a file that says how my Heroku setup should look, and a script that compares it with the real thing, `bin/heroku-check`. I asked it about two servers and it said no, for two reasons. My $7 plan only allows one, which I could have looked up. The other one would've surprised me on the day I needed it: together, the two could run out of database connections.
 
