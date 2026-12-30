@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -445,3 +445,76 @@ Head `23d9b0ab238cbc9f9fdf1c7e399f7181fa078629`, main `f441ef7a4b07c48846218ee9f
 - **Migrations pass (`30331125`): still holds.** The migration and `db/schema.rb` are byte-identical at `23d9b0ab` (blobs `d9fab939`, `0a262940`), as are `script/upgrade_path` and `spec/migrations`. `bin/migration-guard` run again at `255e9de3`: pass.
 - **Privacy pass (`bf14eef1`): its files are not all byte-identical.** `app/services/catch_time.rb`, `catch_zone_controller.js` and `offline_catch_form_controller.js` changed since. I read that delta: an unknown stored zone is read as UTC, and a time the browser restored in "When?" is kept. No new output, log or request field carries the zone, so the pass stands on that reading, not on identity. The migration is identical. LOW I-262 (privacy policy) still stands before the flag goes past admins.
 - **Rollback:** see S2F-233's card, `## Risk (head 255e9de3)`.
+
+## Review (catch-up through PR 499, 2026-12-30)
+Head `ee54cc44836c650bf7f3fdee0016f5e8da43709f` (PR 499), which contains this card at `23d9b0ab`, on main `2df9dcddd50dfb9f1826ed62d15e21f1643e519d`. Last approved: `255e9de3` on `f441ef7a`.
+
+Verdict: changes
+
+This card's code is fine and needs no edit. The one finding comes from main, but it makes the head's `CI gate` fail.
+
+Findings:
+1. **Mutation testing cannot run on this head: jobs 2, 3 and 4 of 4 failed.** `script/agent_loop/mutation_runner.rb:19` leaves `work/` out of its copy of the app, and since PRs 502 and 503 `/admin` reads files in `work/announcements/` (`app/services/blog_grade_measures.rb:14`). It runs here because this card changes `app/models/catch.rb`. Plain main fails the same way. Done: the runner keeps that folder, in a separate PR to main that Scott merges (`gate_integrity`); then PR 499 catches up and `CI gate` is green. Details: S2F-233's card, `## Review (round 4, catch-up, 2026-12-30)`.
+
+- **Merge:** the same as git's own, with nothing lost. This card's added and removed lines are unchanged.
+- **Catch times panel with main's new Blog post grades panel:** each is where its card or PR put it (`catch-times` right after `late-catches`, `blog-grades` right after `blog-views`). The panel adds one query (47 against 46 on main), the same with more catches, and never shows a zone. No duplicate ids or titles, no skipped heading level.
+- **Migration:** still the newest version; main added none.
+- **Run on this head:** this card's Ruby specs with main's blog grade and admin specs, 796 examples; "catch time", "catch form offline" and the admin journey on desktop and phone. All pass.
+
+Review-only principles: 1 ok (the zone is on no page others see), 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 ok, 8 n/a (no backfill), 9 ok (tests unchanged), 10 n/a, 11 ok, 12 ok
+
+History: earlier rounds are in the Review sections above; the last one approved `23d9b0ab`.
+
+## Visual (head ee54cc44, 2026-12-30)
+Verdict: pass
+
+History: `a81bf04e` pass, `23d9b0ab` pass. This is PR 499's head `ee54cc44836c650bf7f3fdee0016f5e8da43709f` (this card with S2F-233) against main `2df9dcdd`: same scratch database and port, `catch_local_time` and the other catch flags on, browser in Los Angeles.
+
+**Compared (26 page captures x 4: desktop 1280 px and Pixel 7, light and dark):** the suite's default pages, a full feed, `/catches/new`, `/catches/1` and its edit form, `/spots/new`, `/spots/510`, `/blog`, `/blog?tag=releases`, all six published posts, one learning path, `/agentic-flow`. Twice at 1% tolerance, once at zero. Main was also compared with itself at zero tolerance, to know its noise.
+
+**Differences**
+- `/admin`, all four, every run: **intended** (criterion 6, "`/admin` shows counts only"). Catch times sits between Catches sent late and What works here, and the new Blog post grades panel is still in its place before the charts. The page is 227 px taller on desktop and 364 px on the phone. With that shift taken out, only some lines of text below differ; the ones I opened (11 of about 50) are the same text, drawn up to 1 px off. The grades table itself is identical to main. `admin-*.png`, `admin-diff-*.png`
+- Both panels looked at in light and dark, on desktop, Pixel 7 and a 360 px phone, the grades panel also with two of its sections open: readable, cards wrap two and one, no sideways page scroll. `catch-times-phone.png`, `catch-times-desktop-dark.png`, `blog-grades-phone.png`, `blog-grades-desktop-light.png`
+- `/catches/new`, zero tolerance only: **intended** (criterion 1). Only "When?" changes: 02:00 AM on Dec 30 on main, 06:09 PM on Dec 29 here. `catch-form-phone-main-then-branch.png`
+- `/agentic-flow`, zero tolerance only: **intended**, a side effect. Its "Test files" number goes from 507 to 512.
+- `/profiles` (order of anglers; also in one 1% run, phone light), minutes in the full feed, a few pixels one colour step off on `/trips` and `/catches/1`: **noise**. Main differs from itself in the same way.
+- Every other page is pixel-identical outside the masks (maps, charts, `time` elements).
+
+**Catch form, once in each size and theme:** opens at the phone's time; 8:30 PM the evening before survives a refused save and shows again on the edit form; the logbook card says Dec 28, not Dec 29. No script errors.
+
+**Already on main, not this card:** at 1280 px the grades table is 1,033 px wide in a 971 px space, so its last column (Easy to read) is cut off until you scroll the table sideways, although its stylesheet says it fits a laptop. The faults listed for `23d9b0ab` (Trophy Case hint in three columns, "highlighted fields" with nothing highlighted) are still there.
+
+**Not looked at:** the win-back email, the shared page for a catch with a zone, the flag-off form, the offline save, the iOS app. Map tiles are blocked in this session.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-230/visual/head-ee54cc44/`
+
+## QA (round 3, 2026-12-30, PR 499's head `ee54cc44`)
+Verdict: pass (all six criteria). **`CI gate` is red on this head, so it cannot merge yet; the cause is on main, not in this card.** Details are in S2F-233's card, QA round 4.
+
+Head `ee54cc44836c650bf7f3fdee0016f5e8da43709f`: this card (`23d9b0ab`) and S2F-233, with main `2df9dcdd` (blog grades) merged in. History: round 1 `a81bf04e` pass; round 2 `23d9b0ab` pass. No tests added, nothing pushed.
+
+| # | Result | Evidence on this head |
+| --- | --- | --- |
+| 1 | pass | "an evening catch keeps its own day" (both zones), desktop and phone; request and Vitest examples |
+| 2 | pass | "a simple catch waits and is logged once", desktop and phone; `catch_time_spec.rb`, `offline_catch_form_controller.test.js` |
+| 3 | pass | "a refused save keeps the time", "editing from another time zone changes nothing", "Back keeps what the angler left in the form", desktop and phone; request examples |
+| 4 | pass | `catch_local_time_spec.rb` (flag off included), `catch_spec.rb`, `catch_time_spec.rb` |
+| 5 | pass | `catch_local_time_spec.rb` (one example per place) and the service specs |
+| 6 | pass | admin journey, desktop and phone; request, Sentry, filter and admin specs; the panel checks below |
+
+**`/admin` with both panels** (Chromium, desktop and Pixel 7; no script errors, page itself never scrolls sideways):
+
+| Catches in 7 days | Blog grades | Catch times shows | Blog grades shows |
+| --- | --- | --- | --- |
+| none | as in the repository | 0, 0, 0% | 7 posts graded, 1 "Not graded yet" |
+| none | none | 0, 0, 0% | 8 "Not graded yet" |
+| some | as in the repository | 3, 1, 33% | 7 posts graded, 1 "Not graded yet" |
+| some | none | 3, 1, 33% | 8 "Not graded yet" |
+
+- The zoned catch was logged through the real form in Los Angeles. Planted beside it: two without a zone (counted), and one sent late, one from bite mode and one 8 days old (all left out). No zone name is anywhere in the page.
+- A member who opens `/admin` is sent away and sees neither panel.
+- Not from this card: at 1,280 px the grades table's last column is cut off until you scroll the table sideways.
+
+**Run here:** `bin/e2e` "catch time", "catch form offline" and the admin journey: 36 passed. The PR's Ruby specs plus main's blog grade and admin dashboard specs: 717 examples, 0 failures, on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`. `bin/verify --fast` passed (4,829 examples, 0 failures, 64 pending). `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed.
+**Not covered:** Safari and the real iOS app; the five zones by hand and the flag switched off in a browser were not repeated (round 2).
+**Screenshots:** `/mnt/project-files/feature-loop-2026-12-28/S2F-233/qa-ee54cc44/` (both panels in the four states, desktop and phone).

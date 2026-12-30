@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: in_review
+status: in_checks
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -335,3 +335,84 @@ Rollback (production v332, `f441ef7a`):
 
 ### Catch-up, 2026-12-30 (PR 499, head `ee54cc44836c650bf7f3fdee0016f5e8da43709f`)
 Merged main `2df9dcdd` (PRs 502 and 503, blog grades, live as v333). No conflicts. The cards' own added and removed lines are the same as at `255e9de3`. `bin/catch-up-check` says not clean, because main also changed `app/services/admin_metrics.rb` and `app/views/admin/dashboard/index.html.erb` (S2F-230's admin panel sits there too), so review, QA and the pre-merge checks run again. PR 490 stays at `23d9b0ab`, contained in this head.
+
+## Review (round 4, catch-up, 2026-12-30)
+Head `ee54cc44836c650bf7f3fdee0016f5e8da43709f` (PR 499), main `2df9dcddd50dfb9f1826ed62d15e21f1643e519d`. Last approved: `255e9de3` on `f441ef7a`.
+
+Verdict: changes
+
+The merge and both cards' code are fine. The one finding comes from main, but it makes this head's `CI gate` fail.
+
+Findings:
+1. **Mutation testing cannot run on this head: jobs 2, 3 and 4 of 4 failed; job 1 was still running** ([run 52657911921](https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52657911921)). No mutant survived; the specs failed before any mutant was made.
+   - Where: `script/agent_loop/mutation_runner.rb:19` leaves `work/` out of its copy of the app. Since PRs 502 and 503, `/admin` reads `work/announcements/voice_reference.yml` and two posts beside it (`app/services/blog_grade_measures.rb:14` and `:33`, through `script/agent_loop/voice.rb:127`). So the admin specs of `app/controllers/admin/base_controller.rb` fail there with `Errno::ENOENT`.
+   - Not from these cards: plain main `2df9dcdd` without `work/` fails 45 admin examples the same way. Main's own checks did not show it, because this workflow runs only on pull requests that touch a listed file (here `app/models/catch.rb`) and nightly. The next nightly run on main should fail too.
+   - Production is not affected by this, from reading: there is no `.slugignore`, so `work/` is deployed.
+   - Done: a separate PR to main lets the mutation copy keep `work/announcements/`, with a spec; then this branch catches up and `CI gate` is green. Tried here: with only that folder kept and the other skipped folders (`ios`, `e2e`, `docs`, `.claude`, `.github`) removed, the admin and route specs pass, 557 of 557. The runner is a gate script, so that PR is a `gate_integrity` stop for Scott. Do not put it on this branch, and do not get round it by editing `config/mutation.yml`.
+
+**The merge**
+- Its tree equals git's own merge of `255e9de3` and `2df9dcdd` (tree `441b14ff`); nothing was edited by hand and nothing is lost from either side.
+- Diff identity: every added and removed line is the same as at `255e9de3`, and so are main's. `bin/catch-up-check` says not clean only for `app/services/admin_metrics.rb` and `app/views/admin/dashboard/index.html.erb`, as expected.
+
+**The two changes together on `/admin`** (measured on this head and on main)
+- Placement: `catch-times` stays right after `late-catches`; `blog-grades` stays right after `blog-views`. No duplicate ids or section titles, and no skipped heading level.
+- Queries: 47, against 46 on main; the extra one is the catch times count. The number stays the same with more catches. The blog grades add none.
+- Caching: only the blog grades are kept in memory, in production, from files that change only with a release. The catch times count is read on every load. Neither affects the other.
+- Sizes: `application.js` 167,152 of 167,200 B, unchanged. `application.css` 20,994 of 21,000 B, the same on main: 6 B left, so the next style change will need room.
+
+**Run here** (own copy, database and ports): 796 Ruby examples of both changes, 586 Vitest, `yarn budget`, `bin/app-map --check`, RuboCop on the changed files, `bin/lint` and `bin/migration-guard` pass. `bin/e2e`, 41 of 41: both blog tests, Turbo back and forward, "catch time", "catch form offline" and the admin journey, desktop and phone. The 20-run and slowed-CPU runs were not repeated.
+
+**Still running in CI when this was written:** RSpec (non-system), Playwright, XCUITest, mutation job 1 and `CI gate`.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 ok (the count is in `AdminMetrics`), 8 n/a, 9 ok (tests unchanged), 10 n/a, 11 ok, 12 ok
+
+History: round 1 `3d432b9a`, round 2 `3ba5b0fa`, round 3 `255e9de3`: approve.
+
+## Visual (head ee54cc44, 2026-12-30)
+Verdict: pass
+
+History: `3d432b9a` pass, `255e9de3` pass. This is head `ee54cc44836c650bf7f3fdee0016f5e8da43709f` (with S2F-230) against main `2df9dcdd`, which has the blog grades and the edited posts: same scratch database and port.
+
+**Compared (26 page captures x 4: desktop 1280 px and Pixel 7, light and dark):** the pages listed in S2F-230's section for this head. Twice at 1% tolerance, once at zero.
+
+**Differences: none is a breakage**
+- `/blog`, `/blog?tag=releases`, all six published posts and the learning path: pixel-identical to main outside the masked dates, in all four.
+- `/agentic-flow`, zero tolerance only: **intended**, a side effect. Its "Test files" number goes from 507 to 512. `agentic-flow-main-branch.png`
+- `/admin` and "When?" on `/catches/new`: **intended**, from S2F-230. The rest is noise that main also shows against itself. Details in that card.
+
+**Walk (desktop, Pixel 7 and a 360 px phone, light and dark), the same steps on main and here**
+- Filter the blog by Releases, open a post, go Back the moment it opens: main lands at the top (0 px) every time; here the list is back at the reader's place every time (1,154 px, 1,789 px and 2,094 px). **Intended** (criterion 1). `quick-back-phone-before-main-branch.png`, `quick-back-desktop-main-branch.png`
+- Back at a normal pace returns to the same place on both. A post opens at its top. No sideways scroll, no script errors.
+- Blog list and posts looked at: titles, chips, buttons and pictures are in order, dark text readable. `blog-pages.png`
+
+**Not looked at:** the iOS app; Forward was not walked again.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-233/visual/head-ee54cc44/`
+
+## QA (round 4, 2026-12-30, head `ee54cc44`)
+Verdict: pass (all four criteria). **`CI gate` is red on this head, so it cannot merge yet; the cause is on main, not in this card.**
+
+Head `ee54cc44836c650bf7f3fdee0016f5e8da43709f`: main `2df9dcdd` (blog grades) merged in; the cards' own added and removed lines equal `255e9de3`'s (compared). History: rounds 1 to 3 (`3d432b9a`, `3ba5b0fa`, `255e9de3`) pass. No tests added, nothing pushed.
+
+| Criterion | Result | Evidence on this head |
+| --- | --- | --- |
+| 1. A quick Back keeps the place on the blog | pass | "going back the moment a post opens...": 20 of 20. With the module emptied: 3 of 3 failed, 1,442 px off. `restore_scroll.test.js` passes. |
+| 2. Normal Back, focus and status line unchanged | pass | "filtering the blog keeps the reader's place...": 20 of 20. `blog_list_controller.test.js` passes. |
+| 3. Scrolling is recorded again; other history entries never stop it | pass | `restore_scroll.test.js` passes; `e2e/turbo.spec.ts`: both tests, one run. |
+| 4. 20 runs in a row, normal and slowed 12 times | pass | Both blog tests: 40 of 40 at normal speed, 40 of 40 slowed (throttling not committed). |
+
+**Why `CI gate` is red (needs a fix on main):** 3 of the 4 mutation jobs stop before testing any mutant of `app/controllers/admin/base_controller.rb`: "failed without any mutation".
+- Cause: main's new blog grades panel makes `/admin` read `work/announcements/voice_reference.yml`. The mutation sandbox leaves out `work/` (`SKIPPED`, `script/agent_loop/mutation_runner.rb:19`), so `/admin` raises `Errno::ENOENT` there.
+- It is not a flake: it failed here on this head and on plain main `2df9dcdd`. A re-run will not help, and main's nightly mutation run should fail the same way.
+- Tried in a scratch copy: with `work/` copied into the sandbox, that file's 3 mutants are killed. The runner is one of the loop's gate files, so who may change it is for the orchestrator.
+- The deployed app is not affected by this gap as far as the repository shows: it has no `.slugignore`, so `work/` ships. Production was not checked.
+
+**Where main's change meets this card** (Chromium, desktop and Pixel 7, throwaway script):
+- `/blog`, `/blog?tag=releases`, `/blog?sort=oldest`, normal speed and slowed 12 times: every post opened, two quick Backs in a row, then a normal Back and Forward. All returned to the exact place. A learning path with a quick Back too.
+- The six published posts: 200, images load, no leftover Markdown, no sideways scroll, no dead internal link. The two drafts answer 404.
+- From a grade's link on `/admin` to the post, quick and normal Back: exact place. This also holds without the module, so it shows no harm, not the fix.
+- Not from this card (same with the module left out): Back from `/agentic-flow`, which loads in full, landed 48 px (desktop) or 69 px (phone) above the place on the Releases list.
+
+**Run here:** `bin/verify --fast` passed (4,829 examples, 0 failures, 64 pending; 459 Vitest). A first run had 2 failures, both caused by my own scratch test file being in the checkout; the passing run is on a clean one. `yarn test` 586 passed. `yarn budget` passes. `bin/spec-for` was not run separately.
+**CI:** everything else that ran is green, `XCUITest` included.
+**Not covered:** Safari and the iOS app by hand.
