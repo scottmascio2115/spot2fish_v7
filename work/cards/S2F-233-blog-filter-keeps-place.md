@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: ready_to_release
+status: in_review
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -332,3 +332,6 @@ Rollback (production v332, `f441ef7a`):
 - Stored catches keep the right moment. v332 shows them on the UTC day.
 - `catch_local_time` is at stage `off` in the registry (production settings not read). `flag-off` hides the zone field on new forms only; zoned catches keep their zone display. Where the flag was on, a form opened before a code rollback and sent after it would be read as UTC.
 - The blog Back fix (`restore_scroll.js`) has no flag and applies to every page: undo it by rolling back or reverting.
+
+### Catch-up, 2026-12-30 (PR 499, head `ee54cc44836c650bf7f3fdee0016f5e8da43709f`)
+Merged main `2df9dcdd` (PRs 502 and 503, blog grades, live as v333). No conflicts. The cards' own added and removed lines are the same as at `255e9de3`. `bin/catch-up-check` says not clean, because main also changed `app/services/admin_metrics.rb` and `app/views/admin/dashboard/index.html.erb` (S2F-230's admin panel sits there too), so review, QA and the pre-merge checks run again. PR 490 stays at `23d9b0ab`, contained in this head.
