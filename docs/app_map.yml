@@ -303,23 +303,30 @@ features:
       Behind catch_share_link the owner's own public catches carry a Share
       button (see catch_share). Behind catch_local_time "When?" opens in the
       phone's own time and the catch is shown on the day it was there (S2F-230).
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
+      Behind season_review the logbook links to "Your 2026 on the water"
+      (/logbook/:year): a private page that sums up the angler's own year
+      (species, months, top spot, top baits).
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/concerns/catch_cards.rb
       - app/controllers/bite_mode_controller.rb
+      - app/controllers/season_reviews_controller.rb
       - app/controllers/concerns/client_catch_answers.rb
       - app/controllers/concerns/catch_form_from_phone.rb
       - app/services/client_catch.rb
       - app/services/catch_time.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
+      - app/services/season_review.rb
+      - app/services/bait_tally.rb
       - app/services/smart_catch_defaults.rb
       - app/services/smart_catch_prefill.rb
       - app/services/personal_bests.rb
       - app/services/personal_bests/*.rb
       - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
+      - app/views/season_reviews/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
@@ -359,6 +366,9 @@ features:
       - spec/migrations/create_deleted_catch_uuids_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
+      - spec/services/season_review_spec.rb
+      - spec/services/bait_tally_spec.rb
+      - spec/requests/season_reviews_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
       - spec/services/smart_catch_prefill_spec.rb
       - spec/services/personal_bests_spec.rb
@@ -524,6 +534,18 @@ features:
       catches/_species_summary renders it outside the catches frame. Rows
       carry no spot field; the best is the same ranking winner even with one
       measured catch, and links to /catches/:id.
+      Season page (S2F-240, flag season_review): GET /logbook/:year, this UTC
+      year and the one before; any other year, or the flag off, is a 404.
+      SeasonReview reads only current_user.catches in at most three queries
+      (the catches, species_summary(within: ids), the top spot). A catch counts
+      on the day its logbook card shows, read in SeasonReview#day_of alone: if
+      the card's day changes, change that method. Three catches make the full
+      page. The top spot needs two and is named only while the angler owns it
+      (id and name are all that is loaded: no place or coordinate). The
+      logbook's link opens last year in January and February when the angler
+      has a catch dated last year (CatchesHelper#season_link_year,
+      SeasonReview.linked_year). BaitTally counts
+      baits for this page and SpotPatterns.
 
   - id: trophies
     name: Trophy Case

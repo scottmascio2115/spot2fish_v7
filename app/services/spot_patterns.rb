@@ -60,14 +60,9 @@ class SpotPatterns
                          .first(TOP)
   end
 
-  # [[bait, count], ...]: case and spacing folded, blanks ignored, most used
-  # first, ties by the folded text; shown with its first letter capitalised.
+  # [[bait, count], ...], most used first (BaitTally has the rules).
   def top_baits
-    @top_baits ||= rows.filter_map { |row| row.bait_used.to_s.squish.downcase.presence }
-                       .tally
-                       .sort_by { |bait, size| [-size, bait] }
-                       .first(TOP)
-                       .map { |bait, size| [bait.upcase_first, size] }
+    @top_baits ||= BaitTally.top(rows.map(&:bait_used), TOP)
   end
 
   # Month numbers (1..12) where the fish were caught, most catches first, ties in calendar order.

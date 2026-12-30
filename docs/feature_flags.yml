@@ -277,3 +277,16 @@ flags:
       - app/services/admin_metrics.rb
       - app/views/admin/dashboard/_catch_times.html.erb
     metric: /admin Catch times panel, the share of catches with a time zone (the form from S2F-230, bite mode and sent late from S2F-231). Stay at admins until S2F-231 is released.
+  season_review:
+    added: "2026-12-30"
+    summary: '"Your 2026 on the water", a private page at /logbook/:year that sums up the angler''s own season from their logbook, and the logbook''s link to it (S2F-240).'
+    class: ui
+    code:
+      - app/controllers/season_reviews_controller.rb
+      - app/services/season_review.rb
+      - app/services/bait_tally.rb
+      - app/services/personal_bests.rb
+      - app/views/season_reviews/**
+      - app/helpers/catches_helper.rb
+      - app/views/catches/index.html.erb
+    metric: "/admin Season review panel (S2F-241): anglers who opened the page, catches logged from its link; required before season_review goes past admins"

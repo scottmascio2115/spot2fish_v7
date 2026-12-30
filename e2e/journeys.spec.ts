@@ -4947,3 +4947,128 @@ test.describe('catch times (S2F-230)', () => {
     expect(await shown(away)).toBe(evening);
   });
 });
+
+// S2F-240 (season_review): "Your 2026 on the water", from the angler's own
+// logbook. The clock is real, so the year is always read from the date on a
+// catch card and never assumed, and one journey's catches share one day.
+test.describe('season review (S2F-240)', () => {
+  type SeasonCatch = { species: string; spot?: string; bait?: string; length?: string; day?: string };
+  const season = (page: Page) => page.locator('#season_review');
+  const cards = (page: Page) => page.locator('turbo-frame[id^="catch_"]');
+
+  // Fills in and saves the open catch form. `day` (YYYY-MM-DD) dates it.
+  const saveCatch = async (page: Page, entry: SeasonCatch) => {
+    if (entry.spot) {
+      const select = page.locator('md-outlined-select[name="catch[spot_id]"]');
+      await chooseOption(select, select.locator('md-select-option').filter({ hasText: entry.spot }));
+    }
+    const picker = page.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(entry.species);
+    await picker.locator('[role="option"]').filter({ hasText: entry.species }).first().click();
+    await page.locator('.m3-catch-details__summary').click();
+    if (entry.bait) await typeInto(page, '#catch_bait_used', entry.bait, { clear: true });
+    if (entry.length) await typeInto(page, '#catch_length', entry.length);
+    if (entry.day) {
+      const when = page.locator('md-outlined-text-field[name="catch[caught_at]"]');
+      await when.evaluate((field, value) => { (field as HTMLInputElement).value = value; }, `${entry.day}T00:00`);
+    }
+    await submitForm(page, page.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+    await expectFlash(page, 'Catch was successfully logged.');
+  };
+
+  // The date a card shows, in the parts the journeys compare with.
+  const cardDay = async (card: Locator) => {
+    const [, month, day, year] = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(await card.innerText()) as RegExpExecArray;
+    const number = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(month) / 3 + 1;
+    return { month, year, text: `${month} ${day}, ${year}`, iso: `${year}-${String(number).padStart(2, '0')}-${day.padStart(2, '0')}` };
+  };
+
+  const expectReadable = async (page: Page) => {
+    await fontsReady(page);
+    await expectFitsScreen(page);
+    expect((await new AxeBuilder({ page }).include('#season_review').analyze()).violations).toEqual([]);
+  };
+
+  test('season review: a year of catches from the logbook', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const spotName = `Season Point ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const link = angler.getByRole('link', { name: /Your \d{4} season/ });
+
+    // An empty logbook has no link.
+    await angler.goto('/catches');
+    await expect(angler.getByText('No catches logged yet')).toBeVisible();
+    await expect(link).toHaveCount(0);
+
+    await angler.goto('/catches/new');
+    await saveCatch(angler, { species: 'Walleye', bait: 'Worm' });
+    await angler.goto('/catches');
+    const caught = await cardDay(cards(angler).first());
+    for (const entry of [{ bait: 'Green Senko', length: '14' }, { bait: 'green  senko', length: '18' }]) {
+      await angler.goto('/catches/new');
+      await saveCatch(angler, { ...entry, species, spot: spotName, day: caught.iso });
+    }
+
+    // Every catch has the same year, so by the link's rule it opens that year.
+    await angler.goto('/catches');
+    await expect(cards(angler)).toHaveCount(3);
+    await expect(link).toHaveText(new RegExp(`Your ${caught.year} season`));
+    await link.click();
+    await expect(angler).toHaveURL(new RegExp(`/logbook/${caught.year}$`));
+    await expect(angler.getByRole('heading', { level: 1 })).toHaveText(`Your ${caught.year} on the water`);
+
+    const page = season(angler);
+    await expect(page.locator('#season_totals')).toHaveText(/3 catches\s+·\s+2 species/);
+    const rows = page.locator('#season_species li');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText(species);
+    await expect(rows.nth(0)).toContainText('2 catches');
+    await expect(rows.nth(0)).toContainText(`Best: 18 in · — · ${caught.text}`);
+    await expect(rows.nth(1)).toContainText('Walleye');
+    await expect(rows.nth(1)).toContainText('No size logged yet');
+    await expect(page.getByRole('row')).toHaveCount(12);
+    await expect(page.getByRole('row').filter({ hasText: caught.month }).getByRole('cell').last()).toHaveText('3');
+    await expect(page.locator('#season_top_spot')).toContainText(spotName);
+    await expect(page.locator('#season_top_spot')).toContainText('2 catches');
+    await expect(page.locator('#season_top_spot a')).toHaveAttribute('href', new RegExp(`/spots/${spot.id}(-|$)`));
+    await expect(page.locator('#season_baits')).toContainText('Green senko · 2 catches');
+    await expect(page.locator('#season_baits')).toContainText('Worm · 1 catch');
+    await expect(page.locator('#season_more')).toContainText('Missing a fish?');
+    await expect(page).not.toContainText('Stubhaven');
+    await expectReadable(angler);
+
+    // To the other year (nothing logged), and back to the logbook.
+    await page.getByRole('link', { name: /Your \d{4} season/ }).click();
+    await expect(page).toContainText(/No catches logged in \d{4}\./);
+    await expect(angler.getByRole('heading', { level: 1 })).not.toContainText(caught.year);
+    await page.getByRole('link', { name: /logbook/i }).click();
+    await expect(angler).toHaveURL(/\/catches$/);
+  });
+
+  test('season review: a thin year asks for the next catch', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'angler' }]);
+    const angler = await signedInPage(browser, anglers.angler);
+
+    await angler.goto('/catches/new');
+    await saveCatch(angler, { species: 'Walleye' });
+    await angler.goto('/catches');
+    const caught = await cardDay(cards(angler).first());
+
+    await angler.goto(`/logbook/${caught.year}`);
+    await expect(season(angler)).toContainText(`You logged 1 catch in ${caught.year}.`);
+    await expect(season(angler)).not.toContainText('Catches by month');
+    await expectReadable(angler);
+    await season(angler).getByRole('link', { name: /log a catch/i }).click();
+    await expect(angler).toHaveURL(/\/catches\/new$/);
+    await saveCatch(angler, { species: 'Walleye', day: caught.iso });
+
+    await angler.goto(`/logbook/${caught.year}`);
+    await expect(season(angler)).toContainText(`You logged 2 catches in ${caught.year}.`);
+    await expect(season(angler)).not.toContainText('Missing a fish?');
+  });
+});

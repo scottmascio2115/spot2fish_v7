@@ -19,6 +19,14 @@
 
 <div class="row">
   <div class="col-12">
+    <% if (season_year = season_link_year(@catches)) %>
+      <p>
+        <%= link_to season_review_path(season_year), class: 'm3-btn m3-btn--tonal' do %>
+          <%= m3_icon('calendar_month') %> Your <%= season_year %> season
+        <% end %>
+      </p>
+    <% end %>
+
     <% if @species_summary %>
       <%= render 'catches/species_summary', rows: @species_summary %>
     <% end %>

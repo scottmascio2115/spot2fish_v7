@@ -167,8 +167,15 @@ class PersonalBests
   # last in either measure (and it never makes a species rank by weight), so
   # the winner is unmeasured only when the whole species is, and the
   # winners' `measured` count is then every catch of the species.
-  def species_summary
-    self.class.winners(Catch.where(user_id: @user.id))
+  #
+  # `within`: catch ids to count and rank among instead of all of them (a year
+  # of catches, SeasonReview); no ids, no rows and no query.
+  def species_summary(within: nil)
+    return [] if within == []
+
+    scope = Catch.where(user_id: @user.id)
+    scope = scope.where(id: within) if within
+    self.class.winners(scope)
         .joins('INNER JOIN fishes ON fishes.id = ranked.fish_id')
         .order(Arel.sql('LOWER(fishes.name), fishes.name, ranked.fish_id'))
         .pluck('ranked.fish_id', 'fishes.name', 'ranked.measured', 'ranked.id', 'ranked.length', 'ranked.weight',
