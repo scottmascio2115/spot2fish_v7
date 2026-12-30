@@ -405,7 +405,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-037: Your season on the water: a private year-in-review from your own logbook
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: carded (S2F-240, S2F-241; judge 2026-12-30, 3.7; slice 1 without the feed card, streak and cache, conditions in work/decisions.md)
 - Problem: a season of logging ends with nothing to show for it. The logbook is a list, the Trophy Case belongs to a handful of anglers, and nobody looks back at what the year taught them. The BassResource "do you keep a log" thread in the market report says loggers stop when the effort doesn't pay off.
 - Why anglers would use it: in late December or a January cabin-fever evening, you open "Your 2026 on the water": 63 catches, 9 species, best month September, your most-fished spot and what worked there, your top three baits, your biggest fish of each species, your longest run of weeks with a catch, and the first and last fish of the year. At the bottom: "Missing a fish? Log it" and "Start your 2027 log". It turns a year of taps into a story you want to keep adding to.
 - Evidence: creative bet, timed to the calendar (today is 2026-12-16, and Q1 is when anglers plan the new season). work/market/2026-12-16.md section 3 (logging motivation fades; the anglers who keep going say it helps them compare seasons) and section 4 (ASA/OIA 2026: fishing is becoming occasional, 68% fish 11 times a year or fewer, so the log needs a payoff and a reason to return between trips). Catches carry everything needed (`caught_at`, `fish_id`, `spot_id`, `bait_used`, `length`, `weight`, indexed on `[user_id, caught_at]`).

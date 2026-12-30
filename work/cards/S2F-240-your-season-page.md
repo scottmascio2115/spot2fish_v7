@@ -1,0 +1,115 @@
+---
+id: S2F-240
+title: An angler can open "Your 2026 on the water", a private page that sums up their season from their own logbook
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-037
+branch: card/S2F-240-your-season-page
+depends_on: []          # does not wait for PR 499; see "Order with PR 499"
+touches_schema: false
+ios: false              # Rails only; the app shows the same page
+flag: season_review
+hard_stop: []           # the one new docs/feature_flags.yml entry is off, class ui: inside the NewFlagEntries exemption
+overlaps: [S2F-230, S2F-231, S2F-233, S2F-241]   # S2F-230/233 (PR 499): spot_patterns.rb, personal_bests.rb, docs/feature_flags.yml, docs/app_map.yml, e2e/journeys.spec.ts; S2F-231: app_map, journeys; S2F-241: the season files
+fixes_release: null
+release_attempt: 0
+sentry_issues: []
+skills: [spot-privacy, frontend, test]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+risk: null
+pr: null
+---
+
+## Why
+A season of logging ends with nothing to show for it: the logbook is a list, and nobody looks
+back at what the year taught them (I-037). Late December and January are when anglers do look
+back. This is a creative bet: the market report says logging fades when the effort does not pay
+off, and we have no usage numbers. So it is one read-only page behind a flag, with no migration,
+no JavaScript and no change to the catch form. The judge fixed the scope on 2026-12-30
+(work/decisions.md).
+
+## Acceptance criteria
+Each one is observable and has a Verify line naming the test that proves it.
+
+1. With `season_review` on, an angler with 3 or more catches in a year opens `/logbook/2026` and sees "Your 2026 on the water": the number of catches; the number of species, each with its catch count and best catch; the catches in each of the 12 months; and their top baits (up to 3). Private catches count. Another angler's catches never do, also at a co-owned spot.
+   Verify: e2e: `e2e/journeys.spec.ts` "season review: a year of catches from the logbook" · integration: `spec/requests/season_reviews_spec.rb` "sums up the angler's own year, private catches included" and "never counts another angler's catch at a co-owned spot" · unit: `spec/services/season_review_spec.rb` "counts catches, species, months and baits of the year only", "ranks each species by PersonalBests over that year's catches", "a species without a size has no best", "runs at most 3 queries however many catches"
+2. A catch counts in the year and month of the date on its logbook card. A catch dated December 31 is in the old year's December, one dated January 1 is in the new year's January, and the same holds at the end of any month.
+   Verify: unit: `spec/services/season_review_spec.rb` "New Year's Eve and New Year's Day fall in the years their cards show", "a month end falls in the month its card shows" · integration: `spec/requests/season_reviews_spec.rb` "agrees with the date on the logbook card at New Year"
+3. The page names the spot with the most catches that year and its count, linked to the spot, only while the angler still owns that spot. A spot that was deleted, or that they no longer co-own, is never named. The page holds no city, state, coordinate or map.
+   Verify: e2e: the journey in 1 (spot name and count) · integration: `spec/requests/season_reviews_spec.rb` "names no spot the angler does not own any more", "holds no place, coordinate or map" · unit: `spec/services/season_review_spec.rb` "top spot is the owned spot with the most catches", "no top spot with one catch each" · `spec/routing/location_privacy_sweep_spec.rb` (new `season_reviews#show` entry)
+4. With 0 to 2 catches in the year, the page shows none of the summary. It says how many were logged ("You logged 2 catches in 2026.") and offers "Log a catch". The full page has the same button under "Missing a fish?". An angler whose posting is suspended sees no such button on either.
+   Verify: e2e: `e2e/journeys.spec.ts` "season review: a thin year asks for the next catch" · integration: `spec/requests/season_reviews_spec.rb` "2 catches show the prompt, 3 show the summary", "a year without catches", "no log button while posting is suspended"
+5. The logbook has a link to the season page, above the catch list, once the angler has a catch. From March to December it opens this year. In January and February it opens last year if the angler has a catch dated last year, else this year. The season page links back to the logbook and to the other of the two years.
+   Verify: e2e: the journey in 1 (follows the link) · integration: `spec/requests/season_reviews_spec.rb` "the logbook links to last year in January and February for an angler with a catch dated last year, to this year from March", "in January an angler with no catch last year gets this year's link", "no link on an empty logbook or in a paged frame", "links to the other year"
+6. Only this year and last year exist. Any other year is a 404 page. With the flag off every year is a 404 and the logbook is unchanged. Signed out, it asks for sign-in; without agreeing to the terms, it goes to the terms first.
+   Verify: integration: `spec/requests/season_reviews_spec.rb` "404 for the year before last, next year and 0000", "404 and no logbook link with season_review off", "signed out goes to sign-in", "asks for the terms first"
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+**Route and controller**
+- `get 'logbook/:year', to: 'season_reviews#show', as: :season_review, constraints: { year: /\d{4}/ }`, placed after `resources :catches`. No plain `/logbook`.
+- `SeasonReviewsController#show`: flag check, then the year must be `Date.current.year` or the year before. Both refusals render `errors/not_found` with status 404, as `BiteModeController#bite_not_found` does. The app-wide `record_not_found` redirects, so do not use it.
+- `authenticate_user!` and `ensure_eula!` stay on. No id in the path, so there is nobody else's page to ask for: everything reads from `current_user`.
+- "This year" is the server's UTC year. Accepted: an angler ahead of UTC gets the new year's page a few hours late, and the year before last disappears on New Year's Eve in the Americas.
+
+**Service: `app/services/season_review.rb`, `SeasonReview.new(user, year)`**
+- One `pluck` of `user.catches` for the year, then sums in Ruby, memoised, like `SpotPatterns`. At most 3 queries: the catches, the species ranking, the top spot.
+- Widen the query by a day on each side of the year, then keep only rows whose day falls in it. Read the day in ONE private method, used for both year and month.
+- Species and bests: give `PersonalBests#species_summary` an optional keyword for the catch ids to rank within; without it, it works as today. It already ranks with `PersonalBests.winners` and returns name, count and best. Do not write a second ranking.
+- Call `species_summary` directly, not `species_summary_for`: this page does not depend on the `personal_bests` flag. No "PB" chip or "personal best" wording: a season's best may not be the angler's record.
+- Species order: most catches first, then name. `READY_AT = 3`.
+- Baits: move the folding, counting and capitalising out of `SpotPatterns#top_baits` into `app/services/bait_tally.rb`, `BaitTally.top(baits, limit)`. `SpotPatterns` and `SeasonReview` both call it. The existing `spot_patterns_spec` bait examples stay green unchanged; the new spec `spec/services/bait_tally_spec.rb` covers blanks, case, spacing and ties. No bait logged: leave the bait section out.
+- Top spot: among `user.spots` with `deleted_at` nil, the one with the most of this year's catches, ties to the lower spot id. It needs at least 2 catches there; otherwise leave the section out. If the busiest spot is no longer owned, the next owned one is shown.
+- Under-review catches count: it is the angler's own logbook. No cache.
+
+**Page: `app/views/season_reviews/show.html.erb`**
+- Title and `h1` "Your 2026 on the water". Then cards in this order: catches and species totals, "Your species", "Catches by month", "Top spot", "Top baits", "Missing a fish?".
+- The best of a species reads like the logbook's list: length, weight, date, linked to the catch. "No size logged yet" when there is none.
+- Months: a plain `<table class="w-100">`, 12 rows, `Jan` as row header, a `<meter>` with class `w-100` (min 0, max the busiest month's count, `aria-hidden="true"`), and the count as text. All 12 months, also zeros. No Chartkick, no script.
+- `application.css` is at its budget (21.0 of 21.0 kB): use existing classes only (`card`, `m3-list`, `m3-spot-card__meta`, `m3-btn`, spacing helpers). Do not add SCSS and do not edit `script/bundle_budget.mjs`.
+- Use icons already in `app/assets/fonts/material-symbols-icons.txt` (`emoji_events`, `calendar_month`, `phishing`, `location_on`, `add_circle`, `arrow_back`).
+- The log button is a plain link to `new_catch_path`. S2F-241 adds its marker.
+- The logbook link is a `m3-btn m3-btn--tonal` in `catches/index`, outside the `catches` turbo frame and above "Your species", worded "Your 2026 season". Shown when the flag is on, `@catches.any?` and it is not a turbo frame request.
+
+**Flag**
+- Add one entry at the end of `docs/feature_flags.yml`: `added`, `summary`, `class: ui`, `code`, `metric`. No other field (no stage), and no change to any existing entry, comment or order: anything else is a `gate_integrity` stop.
+- `metric` must be final, because editing it later is a stop: "/admin Season review panel (S2F-241): anglers who opened the page, catches logged from its link; required before season_review goes past admins".
+- Every `code` glob must match a file that exists in this PR (`flag_registry_spec`).
+
+**Order with PR 499 (S2F-230, `local_caught_at`)**
+- Rule in either order: the season page uses the same day as the catch card.
+- PR 499 merged first (likely): add `caught_at_zone` to the plucked columns and read the day as `CatchTime.local(caught_at, caught_at_zone)`, like `SpotPatterns::Row#local_caught_at`. Add the example "8 pm on New Year's Eve in Chicago is December of the old year" (02:00 UTC on January 1, zone `America/Chicago`) and one for a zone ahead of UTC.
+- This card merged first: read the day from `caught_at` (UTC), as the card on `main` does. Then PR 499's catch-up must make the change above, with both examples; its reviewer checks for it. Write that in this PR's body.
+- Never show or log the zone: it hints at where the angler is.
+- Before opening the PR, check `origin/main` for `app/services/catch_time.rb` to know which case applies.
+
+**Judge rulings (gate 1, 2026-12-30)**
+- Judge: link year. In January and February the logbook link opens last year only when the angler has at least one catch dated last year; otherwise it opens this year. March to December: this year. A new angler in January must not land on a page about a year before they joined. Decide "dated last year" with the same day rule as the page (`SeasonReview` for last year has a count above 0), and only ask in January and February.
+- Judge: top spot needs at least 2 catches, ties to the lower spot id, the next owned spot when the busiest is no longer owned: accepted.
+- Judge: "this year" is the server's UTC year: accepted, with the few hours' difference at New Year.
+- Judge: the second log button ("Missing a fish?" on the full page): accepted, the same plain link as on the thin page and hidden while posting is suspended.
+- Judge: a year with no catches says "No catches logged in 2026.", not "You logged 0 catches"; one catch says "1 catch".
+- Judge: the number this should move is weekly active anglers, through catches logged from the page's button; an admin reads it on the S2F-241 panel.
+
+## Out of scope
+- The feed card, the weekly streak, first and last fish, a share card, and a per-day cache (judge, 2026-12-30).
+- The admin metric and the `from=season_review` marker: S2F-241.
+- Any change to the catch form, `CatchesController#new`/`#create`, or the offline queue.
+- Older years, an email or a push about the page.
+
+## Notes for the developer
+- Files: `config/routes.rb`, the new controller, service, view and `bait_tally.rb`, `app/services/spot_patterns.rb`, `app/services/personal_bests.rb`, `app/views/catches/index.html.erb`, `docs/feature_flags.yml`, `docs/app_map.yml` (feature `catches`: route, code, specs, summary, notes; `bait_tally.rb` once).
+- The route sweeps fail for an unlisted GET route: add `season_reviews#show` to `location_privacy_sweep_spec.rb` and `native_variant_sweep_spec.rb`. Give the sweep's owner 3 catches so the full page is what gets searched.
+- Add the page to the angler list in `e2e/support/gates.ts` so the accessibility and overflow gates open it. Do not add it to `e2e/pages.spec.ts`: that also runs on production, where the page is a 404 while the flag is off.
+- Freeze time in the Ruby specs. The journeys run on the real clock and must pass in January too: open the season page by the year of the catches they log, and expect the logbook link's year by the rule in criterion 5. A fresh journey angler whose catches are all dated this year gets this year's link in January and February too; last year's link is right only if one of their catches is dated last year. The form may date a catch by the real clock, so around New Year read the year from the date on the catch card, never assume it, and keep one journey's catches in one year.
+- `species_summary` takes ids: with none, return no rows without a query.
+- Invariants: spot privacy (own spot names only, no place; privacy-auditor reads this card), N+1 (prosopite; load the top spot once), `ensure_eula!` unchanged. Feed determinism and Skipper caps are not touched.
+- Rollout: `season_review` stays at admins until S2F-241 is released. If the page cannot reach members by about 2027-01-15, it goes back to the judge.
+
+## Log
+- 2026-12-30 refiner: created
+- 2026-12-30 judge: revise (gate 1 round 1): criterion 5 and its tests must follow the link-year ruling; the journey note with them. The other four decisions are accepted; see the `Judge:` lines
+- 2026-12-30 refiner: gate 1 fixes: criterion 5, its Verify line and the journey note follow the link-year ruling
+- 2026-12-30 judge: approve (gate 1 round 2): criterion 5, its Verify line and the journey note follow the link-year ruling; nothing else is open
+
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
