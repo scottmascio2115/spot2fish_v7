@@ -416,3 +416,6 @@ Head `ee54cc44836c650bf7f3fdee0016f5e8da43709f`: main `2df9dcdd` (blog grades) m
 **Run here:** `bin/verify --fast` passed (4,829 examples, 0 failures, 64 pending; 459 Vitest). A first run had 2 failures, both caused by my own scratch test file being in the checkout; the passing run is on a clean one. `yarn test` 586 passed. `yarn budget` passes. `bin/spec-for` was not run separately.
 **CI:** everything else that ran is green, `XCUITest` included.
 **Not covered:** Safari and the iOS app by hand.
+
+### Next catch-up (noted 2026-12-30 08:33Z)
+Hold until PR 504 (S2F-240, season page, flag off) is live and Scott has answered the mutation check card. Then in one go: merge main, the check fix if he says yes inside this PR, and the season page's `SeasonReview#day_of` reads the day with `CatchTime.local` and `caught_at_zone`, with two examples (PR 504's description says how). That last part is a real change to S2F-230: review, QA, visual, CI and risk again.
