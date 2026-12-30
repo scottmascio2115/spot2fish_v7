@@ -468,7 +468,9 @@ features:
       known, read and shown in UTC; old catches are never rewritten). CatchTime
       holds every rule: which names count, reading "When?" in a zone (first of a
       repeated hour, a skipped time moved on, as browsers do) and showing it.
-      Show any catch date from Catch#local_caught_at, never caught_at. The flag
+      Show any catch date from Catch#local_caught_at, never caught_at; code that
+      plucks columns (SpotPatterns, SeasonReview, PersonalBests) takes the zone
+      too and asks CatchTime.local. The flag
       only decides whether a new form carries the blank zone field that
       catch_zone_controller.js fills in; create takes a zone whatever the flag,
       update never does, and drops a "When?" equal to what the form showed (no
@@ -538,8 +540,10 @@ features:
       year and the one before; any other year, or the flag off, is a 404.
       SeasonReview reads only current_user.catches in at most three queries
       (the catches, species_summary(within: ids), the top spot). A catch counts
-      on the day its logbook card shows, read in SeasonReview#day_of alone: if
-      the card's day changes, change that method. Three catches make the full
+      on the day its logbook card shows, the one in its own zone (S2F-230), read
+      in SeasonReview#day_of alone: the SQL range is a day wider than the year on
+      each side, and if the card's day changes, change that method. Which years
+      have a page still goes by UTC. Three catches make the full
       page. The top spot needs two and is named only while the angler owns it
       (id and name are all that is loaded: no place or coordinate). The
       logbook's link opens last year in January and February when the angler

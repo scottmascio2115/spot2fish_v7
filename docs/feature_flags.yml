@@ -271,6 +271,7 @@ flags:
       - app/views/spots/_form.html.erb
       - app/views/winback_mailer/**
       - app/services/spot_patterns.rb
+      - app/services/season_review.rb
       - app/services/personal_bests.rb
       - app/services/personal_bests/**
       - app/services/catch_share.rb
