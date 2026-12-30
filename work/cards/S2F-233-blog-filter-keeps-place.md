@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: in_checks
+status: in_review
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -469,3 +469,24 @@ Head `15e9ecf4110bf4187f8e0135794423225a84cdda` on main `ad1505a4`. History: rou
 **CI:** 3 of 4 mutation jobs fail for the reason given in round 4 (the runner's copy lacks `work/`); every other check is green.
 **Not covered:** Safari and the iOS app by hand. The blog was not walked by hand again on this head.
 The season page checks are in S2F-230's section for this head.
+
+## Dev (safety check change, 2026-12-30, head `7e4f69ac`)
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/499, head `7e4f69ac77aca7320b43be2d7c3b67d42393c0d1`, pushed without force. Answers finding 1 of Review round 4. Scott approved this gate change on 2026-12-30, on a decision card, inside this PR; the PR body says so near the top.
+
+**Changed (two files):**
+- `script/agent_loop/mutation_runner.rb`: the check's copy of the app keeps `work/announcements/`. The rest of `work/` is still skipped. No other gate file, threshold or `config/mutation.yml` entry changed.
+- `spec/agent_loop/mutation_spec.rb`: "copies work/announcements/, which /admin reads, and nothing else from work/". It builds a small repository and runs the runner's real copy step.
+
+**Red first:** `bin/rspec -r rails_helper spec/agent_loop/mutation_spec.rb`: `expected: ["app/models/spot.rb", "work/announcements/voice_reference.yml", "work/announcements/2026-12-20-post.md"] got: ["app/models/spot.rb"]`; 35 examples, 1 failure (commit `b65b2b93`). After the change: 0 failures. The file run alone without `-r rails_helper` stops at `uninitialized constant DatabaseCleaner`; it did so before this change too.
+
+**Mutation check, run here:** no survivor, no new equivalent entry.
+- `app/controllers/admin/base_controller.rb`: 3 of 3 killed.
+- The failed CI parts, 2, 3 and 4 of 4, one after another with 4 workers: 255 mutants each, 765 in all. 727 killed by a spec, 1 timeout, 37 already listed as equivalent. All 24 subjects passed unmutated.
+- The timeout is `app/models/concerns/sign_in_lock.rb:53`, drop `.super_method`. It timed out again when run alone (32 s against 2.5 s for the unmutated specs), so it is not load. The check counts a timeout as killed.
+- Part 1 was not run here; it passed in CI on `15e9ecf4`.
+
+**Quick checks:** `bin/verify --fast` (4,897 examples, 0 failures, 64 pending; 459 Vitest), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code --base origin/main`: pass. `bin/e2e` not run: nothing a browser shows changed.
+
+**CI gate:** not waited for; it started with this push.
+
+**For the orchestrator:** `main` moved to `c0485d97` (PR 487, blog post Part 2) during this work. It is not merged into this branch; git reports no conflict.

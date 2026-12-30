@@ -1008,3 +1008,4 @@ the bottom. Format:
 - 2026-12-30 09:31Z orchestrator: PR 499 caught up with v334 at 15e9ecf4; the season page now reads each catch's own day. Review, QA and visual run on it.
 - 2026-12-30 10:01Z orchestrator: PR 499 at 15e9ecf4 (on v334): review approve, QA pass, visual pass, iPhone tests green. Only the mutation jobs are red, waiting for Scott's answer on the gate fix. Then: fix, review, CI, risk. Filed I-290.
 - 2026-12-30 13:49Z Scott, on a decision card: "Yes, inside PR 499" (script/agent_loop/mutation_runner.rb stops leaving work/announcements/ out of the check's copy of the app, plus a test that fails if that folder goes missing again). He presses Merge himself.
+- 2026-12-30 14:19Z orchestrator: the mutation check fix is on PR 499 (7e4f69ac), then main c0485d97 (PR 487, blog only) merged in: head a3c321f2, clean catch-up. Review and QA of the check change run beside CI; no visual check, since no page, style or script changed.
