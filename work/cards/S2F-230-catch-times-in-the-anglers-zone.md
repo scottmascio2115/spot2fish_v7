@@ -670,3 +670,5 @@ Head `a3c321f2295bfb0806538dca430f7627ea498822` on main `c0485d97`. History: rou
 **Known limit** from round 4 (New Year's morning ahead of UTC) is unchanged and not blocking.
 **Not covered:** Safari and the real iOS app.
 The mutation check change is tested in S2F-233's section for this head.
+
+Risk, 2026-12-30: PR 499 head `a3c321f2295bfb0806538dca430f7627ea498822` (ships this card): hard_stop/high (gate_integrity, mutation runner only; Scott merges), changed Ruby lines 100% (52/52), 0 gaps, `CI gate` still running at 14:54Z. Details: S2F-233 card.

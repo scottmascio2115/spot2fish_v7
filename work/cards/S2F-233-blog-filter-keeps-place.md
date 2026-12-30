@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: auto_merge/high
+risk: hard_stop/high
 pr: 499
 ---
 
@@ -539,3 +539,30 @@ The committed blog tests always use a 390x844 window. For the desktop (1280x720)
 **Run here:** `bin/verify --fast` passed (4,897 examples, 0 failures, 64 pending; 459 Vitest). It includes `bin/spec-for --no-system`.
 **Small, not blocking:** in `mutation_spec.rb` the comment "What the weekly mutation-tester agent starts from" now sits above the new `Worker` block, not the block it describes.
 **Not covered:** Safari and the iOS app by hand.
+
+## Risk (head a3c321f2295bfb0806538dca430f7627ea498822, 2026-12-30)
+Verdict: hard_stop (pending on CI: `CI gate` and `XCUITest` still running at 14:54Z; a failure there makes this red)
+
+History: round 1 (`3ba5b0fa`) red (XCUITest ran no tests); round 2 (`255e9de3`) auto_merge; round 3 is this one.
+
+Main `c0485d97`. Whole diff of PR 499: S2F-233, S2F-230 (PR 490, `23d9b0ab`, an ancestor, with its season page change) and the mutation runner change.
+
+- **Script:** `hard_stop` (exit 2), tier high, 105 structural points, 55 files, 1,848 lines: auth +20 (`app/controllers/concerns/catch_form_from_phone.rb`), spot_privacy +20 (spot form and patterns views), schema +15, config +15 (`config/initializers/filter_parameter_logging.rb`), jobs_mail +5, admin +5, size +25.
+- **Coverage:** changed Ruby lines 100% (52/52); the tier needs 95%. No uncovered lines. Changed JS: CI "Changed JS lines are tested" green.
+- **Local run:** `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no system specs here): 7,515 examples, 0 failures, 64 pending. `RSpec (system)` is green in CI on this head.
+- **Gaps:** none (0). No raise of the script's score.
+- **Hard stop 1 (the only one):** `gate_integrity`, `script/agent_loop/mutation_runner.rb` (the check's copy of the app now keeps `work/announcements/`). Scott approved it on a decision card, 2026-12-30 13:49Z ("Yes, inside PR 499", `work/decisions.md`), and presses Merge himself. The verdict is not lowered for that.
+- **Other hard stops:** none. `docs/feature_flags.yml` only adds the `catch_local_time` entry (no existing entry changes), so it is not a stop.
+- **For Scott, not a script stop:** the PR also raises the `application.js` size limit in `script/bundle_budget.mjs` from 167,100 to 167,200 B (the judge's ruling on this card, under the 167,300 B ceiling) and adds a 300 B entry for `restore_scroll.js`.
+- **CI:** at 14:54Z every other check run on this head is `success` or `skipped` (`Already passed on its pull request?`), the 4 mutation jobs included. `XCUITest (app + dev server)` (started 14:36Z) and `CI gate` are in progress.
+- **Migration:** `db/migrate/20261228090000_add_caught_at_zone_to_catches.rb` (blob `d9fab939`) and `db/schema.rb` (`0a262940`) are byte-identical to the audited `30331125`; `db/`, `script/upgrade_path`, `spec/migrations` and `spec/upgrade_path` have no diff from it. `bin/migration-guard --base origin/main`: pass.
+- **Privacy (season page):** no zone in any output. `SeasonReview` plucks `caught_at_zone` into a private row and uses it only to pick the day; the view prints counts, names and `%b %-d, %Y` dates.
+
+Rollback (read from `work/decisions.md` and GitHub's deployment records; production was not touched):
+- Last release recorded as healthy: v334, `ad1505a4`. GitHub shows main `c0485d97` (PR 487, blog only) deployed successfully at 14:25:35Z; its Heroku release number and watch result are unknown here (no `work/releases` file for it). Roll the code back to whatever release of `c0485d97` is current at merge time.
+- Do not roll the migration back: `catches.caught_at_zone` is nullable, and neither `ad1505a4` nor `c0485d97` names it (`git grep`, no hits).
+- `Old release on the new schema` boots `954fc19c` (`db/rollback_safety.yml`), not v334. For v334 the assurance is the additive column and the grep.
+- Stored catches keep the right moment; old code shows them, on the season page too, on the UTC day.
+- `flag-off catch_local_time` only hides the zone field on new forms; zoned catches keep their zone display, the season page included. A form opened with the flag on before a code rollback and sent after it would be read as UTC.
+- The blog Back fix (`restore_scroll.js`) and the mutation runner change have no flag: undo by rolling back or reverting.
+- Merge with a merge commit (PR 490 is contained in this head).
