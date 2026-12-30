@@ -291,6 +291,15 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
       expect(page.at_css('#your_species').text).to include('May 31, 2026')
     end
 
+    it 'the season page: the month and the date of the best' do
+      3.times { logged(evening, zone: los_angeles, length: 20) }
+      get season_review_path(2026)
+
+      expect(page.at_css('#season_species').text).to include('May 31, 2026')
+      expect(page.css('#season_months tbody tr').map { |row| row.at_css('td:last-child').text.to_i })
+        .to eq([0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0])
+    end
+
     it 'the personal best notice' do
       logged(evening, zone: los_angeles, length: 20, weight: nil)
       log('2026-12-26T20:30', zone: los_angeles, length: 22)

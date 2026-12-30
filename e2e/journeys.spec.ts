@@ -4952,11 +4952,11 @@ test.describe('catch times (S2F-230)', () => {
 // logbook. The clock is real, so the year is always read from the date on a
 // catch card and never assumed, and one journey's catches share one day.
 test.describe('season review (S2F-240)', () => {
-  type SeasonCatch = { species: string; spot?: string; bait?: string; length?: string; day?: string };
+  type SeasonCatch = { species: string; spot?: string; bait?: string; length?: string; day?: string; time?: string };
   const season = (page: Page) => page.locator('#season_review');
   const cards = (page: Page) => page.locator('turbo-frame[id^="catch_"]');
 
-  // Fills in and saves the open catch form. `day` (YYYY-MM-DD) dates it.
+  // Fills in and saves the open catch form. `day` (YYYY-MM-DD) dates it, at midnight or `time`.
   const saveCatch = async (page: Page, entry: SeasonCatch) => {
     if (entry.spot) {
       const select = page.locator('md-outlined-select[name="catch[spot_id]"]');
@@ -4971,7 +4971,7 @@ test.describe('season review (S2F-240)', () => {
     if (entry.length) await typeInto(page, '#catch_length', entry.length);
     if (entry.day) {
       const when = page.locator('md-outlined-text-field[name="catch[caught_at]"]');
-      await when.evaluate((field, value) => { (field as HTMLInputElement).value = value; }, `${entry.day}T00:00`);
+      await when.evaluate((field, value) => { (field as HTMLInputElement).value = value; }, `${entry.day}T${entry.time ?? '00:00'}`);
     }
     await submitForm(page, page.locator('form[action="/catches"] md-filled-button[type="submit"]'));
     await expectFlash(page, 'Catch was successfully logged.');
@@ -5070,5 +5070,24 @@ test.describe('season review (S2F-240)', () => {
     await angler.goto(`/logbook/${caught.year}`);
     await expect(season(angler)).toContainText(`You logged 2 catches in ${caught.year}.`);
     await expect(season(angler)).not.toContainText('Missing a fish?');
+  });
+
+  // S2F-230: 8:30 PM on December 31 in Los Angeles is January 1 in UTC. Last
+  // year (in UTC, as the page counts) always has a page and has always begun.
+  test("season review: New Year's Eve in Los Angeles counts in the old year", async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'angler' }]);
+    const angler = await signedInPage(browser, anglers.angler, { timezoneId: 'America/Los_Angeles' });
+    const year = new Date().getUTCFullYear() - 1;
+
+    await angler.goto('/catches/new');
+    await expect(angler.locator('[name="catch[caught_at_zone]"]')).toHaveValue('America/Los_Angeles');
+    await saveCatch(angler, { species: 'Walleye', day: `${year}-12-31`, time: '20:30' });
+    await angler.goto('/catches');
+    expect((await cardDay(cards(angler).first())).text).toBe(`Dec 31, ${year}`);
+
+    await angler.goto(`/logbook/${year}`);
+    await expect(season(angler)).toContainText(`You logged 1 catch in ${year}.`);
+    await angler.goto(`/logbook/${year + 1}`);
+    await expect(season(angler)).toContainText(`No catches logged in ${year + 1}.`);
   });
 });

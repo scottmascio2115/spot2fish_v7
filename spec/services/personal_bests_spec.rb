@@ -565,6 +565,14 @@ RSpec.describe PersonalBests do
         .to eq([['Black Crappie', 1, kept.id], ['Largemouth Bass', 1, nil]])
     end
 
+    it "#species_summary within some catches gives the best's day in the catch's own zone" do
+      log(length: 30)
+      kept = log(length: 12, at: Time.utc(2026, 6, 1, 3, 30), caught_at_zone: 'America/Los_Angeles')
+
+      expect(described_class.new(user).species_summary(within: [kept.id]).sole.caught_at.to_date)
+        .to eq(Date.new(2026, 5, 31))
+    end
+
     it '#species_summary within no catches is empty without a query' do
       log(length: 30)
 
