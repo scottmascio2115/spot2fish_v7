@@ -1,0 +1,38 @@
+---
+source: blog:tdd-everything-ai-agent-instructions
+status: draft
+blog: content/blog/2027-01-05-tdd-everything-ai-agent-instructions.md
+images:
+  - path: work/announcements/images/2027-01-05-tdd-everything-ai-agent-instructions/01-two-files.jpg
+    alt: Two instruction files that agreed on December 11, until one changed that evening and the other kept the old advice until December 26
+---
+
+# TDD Everything Part 3: How Do You Test an AI Agent's Instructions?
+
+## Post
+
+One of my AI agents checks every database change before it ships. It took me 11 days to find out its instructions recommended something my own guide says not to do.
+
+Nothing failed, because the instructions are a text file and nothing was testing them. The guide had changed one evening and nobody updated the agent. If you rename a method and miss a place that calls it, something breaks. When two pages of English disagree, both still read fine.
+
+So now I test what I tell my agents. 276 small tests check that the rules are still there, that the files they mention exist, and that two files don't disagree. They run in under a second and never call an AI. Then an agent broke things on purpose, 38 times, to see if the tests would notice. They caught 36 the first time, and all 38 now.
+
+The post has two short tests you can copy, and one of them checks your own CLAUDE.md.
+
+TDD Everything Part 3: How Do You Test an AI Agent's Instructions?
+https://www.spot2fish.com/blog/tdd-everything-ai-agent-instructions
+
+Most viewed Spot2Fish Engineering Blog posts
+
+1. Keeping a team of AI agents out of each other's way
+2. Part 2: A deep dive into running a team of AI agents without a supercomputer
+3. Running a team of AI agents without a supercomputer
+
+#tdd #aiagents #claudecode
+
+## Notes for Scott
+
+- Planned for Tuesday 2027-01-05, after the blog post answers 200. Needs his own "post it".
+- Every fact is from the blog post (PR 421 and the contract specs).
+- Most viewed list: Scott's /admin table on 2026-12-30, the same order as the list under "All posts" on https://www.spot2fish.com/blog?sort=views. Read it again just before posting; only this list may change.
+- Privacy check: no user data, locations or internals. The image is the post's diagram.
