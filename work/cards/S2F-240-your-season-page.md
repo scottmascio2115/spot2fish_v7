@@ -1,7 +1,7 @@
 ---
 id: S2F-240
 title: An angler can open "Your 2026 on the water", a private page that sums up their season from their own logbook
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-240-your-season-page
 depends_on: []          # does not wait for PR 499; see "Order with PR 499"
@@ -237,3 +237,7 @@ Head 7f16de52, base origin/main 2df9dcdd (2026-12-30, round 1; no earlier rounds
 
 ## Privacy
 Verdict: pass (privacy-auditor, 7f16de52 vs origin/main 2df9dcdd, static read). No findings (0 high, 0 medium, 0 low). Sign-in and terms required, no user or record id in the path, every read starts from the signed-in angler; only the top spot's id, name and count are loaded; no coordinates, place, log line, Sentry context, email or JSON.
+
+## Release
+- 2026-12-30 releaser: before merge, live is Heroku v333, commit 2df9dcddd50dfb9f1826ed62d15e21f1643e519d (rollback target). Re-checked head 7f16de52: QA pass, risk auto_merge, hard_stops [], Visual pass, Privacy no findings, CI gate success, up to date with main, slot free.
+- 2026-12-30 releaser: merged 08:35:15Z, merge commit ad1505a4c116ba3b7b593e4e4484c089c82f1c41; release-watcher next
