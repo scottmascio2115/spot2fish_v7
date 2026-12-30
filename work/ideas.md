@@ -1950,7 +1950,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-216: Waiting catches show two kinds of time
 - Kind: feature
 - Source: qa (S2F-203, PR 470)
-- Status: new
+- Status: carded (S2F-230, S2F-231)
 - Problem: in the waiting card a catch from the form shows the time as typed, which opens in UTC, and a bite mode tap shows phone time. Two fish caught together can look hours apart.
 - Evidence: 4:14 AM next to 8:14 PM for a phone in Los Angeles, 2026-12-26. The catch form's "When?" opens in UTC for everyone, queue or not.
 - Proposal: open "When?" in the angler's own time zone and store it with its zone, everywhere the form is used.
@@ -2188,3 +2188,100 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Status: new
 - Evidence: `spec/redis/readiness_spec.rb` stubs `Rails.cache` with an unreachable Redis. If that is the first request of the run, Rack::Attack keeps that store, and later examples see an extra `Redis::CannotConnectError` in Sentry: `spec/sentry/error_context_spec.rb:84` and `spec/requests/skipper_answer_failures_spec.rb:101`. It can turn any branch's CI red by chance.
 - Proposal: set `Rack::Attack.cache.store` before the suite starts (or in that spec, and restore it after), with an example that runs the bad order. Effort S.
+
+## I-265: Find it in your logbook: filter your catches by species, spot and month
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the logbook is one long list, newest first, 20 to a page. An angler with a few seasons in it who wants "the walleyes from Mill Pond in January" has to page back and read every card. The more you log, the harder it is to use what you logged.
+- Why anglers would use it: a buddy asks what you caught crappie on last winter. You open the logbook, tap Crappie and January, and see 11 catches with their baits. At the water it answers "what did I throw here last spring?" in two taps.
+- Evidence: creative bet. Own code: `CatchesController#index` orders and pages `current_user.catches` with no filter or search. Strategy "Who it's for": anglers who "want to remember what worked (where, when, what bait, what conditions)"; themes 2 and 3 (closing a gap in a shipped feature). work/market/2026-12-15.md lists "weak stats filters" among Fishbrain complaints (cited in I-025).
+- Proposal: Slice 1 (S): a filter row on the logbook with three selects, each listing only values the angler has logged: species, spot, and month (January to December, across all years). They are plain GET parameters, so Back, paging and bookmarks work. Above the results: "11 catches, biggest 13 in" and "Clear filters". No match says so and offers to clear. The row appears once the logbook has more than 20 catches. Slice 2 (S): a text box that searches your own bait and notes. No migration, no API, no AI. Flag `logbook_filters`.
+- Value: medium  ·  Effort: S
+- Risks: the query must start from `current_user.catches`, so another angler's spot or catch id matches nothing and reveals nothing. Paging happens inside the `catches` Turbo frame, so page links must carry the filters. Months must use the same time zone the cards show. "Your species" and the personal-best chip must keep ranking over the whole logbook, not the filtered page. Watch the phone layout (three selects at 390px). Overlap: I-018 summarises one spot, I-113 groups baits, I-023 exports; this finds the catches themselves. Admin metric: anglers who used a filter in 7 days would need a small counter, so the card should choose the cheapest one, shown next to catches per active angler.
+
+## I-266: Note to next-time me: leave yourself a line that is waiting when you come back to a spot
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the best lessons come as you pack up: "bring the longer rope", "the north ramp is blocked, park by the bridge", "they were 5 feet off bottom, start there". Today they go into a catch's notes, which nobody rereads, or the spot's Description, which everyone who can see the spot also sees.
+- Why anglers would use it: you leave the lake and type one line on the spot page. Three weeks later you open the spot, or a trip that includes it, and the first thing you read is "From you, Jan 4: bring the longer rope." You tap "Done" and it is gone, or leave it for next time.
+- Evidence: creative bet. A repeat moment for anglers who fish the same few waters all season (strategy "Who it's for", theme 2). Own code: `spots.text` renders on the shared spot card (`app/views/spots/_spot.html.erb`), so there is no private place for a reminder about a spot. BassResource's logging guide suggests jotting quick notes on the water and calls recording what didn't work "very important" (https://www.bassresource.com/fishing/fishing-log-book.html).
+- Proposal: Slice 1 (S): one additive migration, `user_spots.next_time_note` (string, limit 200) and `next_time_noted_at`. On the angler's own spot page, a small "Next time" card near the top shows the note with its date, plus Edit and Done, or a single "Leave yourself a note" button when empty. Slice 2 (S): on a trip page, "Your notes for these spots" lists the viewer's own notes by spot name, a packing reminder the night before. No API, no AI, no email or push. Flag `next_time_note`.
+- Value: medium  ·  Effort: S
+- Risks: the note can describe where a spot is, so it must stay with its writer. Storing it on `user_spots` (the owner's own row, which already holds `light_times_seen_at`) rather than on `spots` keeps it out of the spot card, public pages and map data. A co-owner sees only their own note. It must never reach Skipper prompts, the feed, logs or Sentry; add a spec for co-owner, shared and public viewers. One additive migration. Keep the empty state to one line, because the spot page is already long on phones (I-220). Admin metric: notes left in 7 days, and the share of those anglers who logged a catch at that spot within 30 days (counts only, never the text).
+
+## I-267: "How did it go?": the trip page asks once the trip is over
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a trip is the one time the app knows an angler planned to fish, where and when. Once it ends, nothing happens: the forecast card disappears and the page goes back to a list of spots. If the fish weren't logged on the water, the moment to log them passes.
+- Why anglers would use it: Sunday night on the couch you open the app and the feed says "How did Opening weekend go?" You tap it and see your three spots, each with "Log a catch" and "Nothing here". Two minutes later the weekend is in your logbook, while you still remember which bait it was.
+- Evidence: creative bet, on the Q1 goal's behaviour 1 and its weekly count. work/market/2026-12-17.md: "blank days mostly go unrecorded, so a log only remembers good days". Own code: `trips/show.html.erb` hides the forecast when its window is `:ended` and puts nothing in its place.
+- Proposal: Slice 1 (S): for 7 days after `end_date`, the trip page shows a member a "How did it go?" card with one row per trip spot they own: how many catches they logged there during the trip, "Log a catch" (the form with that spot picked and the date set to the trip's last day), and "Nothing here", which opens the spot page's "How was it?" card when bite reports are on for them. Slice 2 (S): the same question as one closable card on the "All" feed for the most recently ended trip, only while the angler has logged nothing for it. No migration for slice 1; no email or push. Flag `trip_wrap_up`.
+- Value: medium  ·  Effort: S
+- Risks: show each member only their own catch counts, never another member's private catches. Reach is limited to anglers who make trips, so check how many trips ended in the last 30 days before slice 2. The form accepts a `spot_id` today; a prefilled date is new and must be bounded to the trip's dates. A bite report is seen by the crew, so "Nothing here" must open the form and never post by itself. The feed card must not touch the feed's seed or anchor (follow `WelcomeBackCard`), and it needs a stored "seen" or a client-side close. Overlap: I-020 compares members during a trip and I-114 times outings; this only asks one angler afterwards. Admin metric: ended trips in 7 days, and the share with at least one catch logged by a member after the trip ended.
+
+## I-268: "Have we met?": check whether you caught the same fish twice
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: anglers who release fish at the same water often wonder whether that 38-inch pike is the one from June. The photos that could settle it are in the logbook, months apart, with no way to see them side by side.
+- Why anglers would use it: you land a big pike at your usual bay and take the photo. On the catch page you tap "Have we met?" and the app puts it beside your earlier pike from the same spot. The blotches behind the gill match. You tap "Same fish", and the page now says "Met twice: June 14 at 36 in, December 28 at 38 in." That is proof your release worked, and a story no other fish gives you.
+- Evidence: creative bet (bold). A review of fish identification from body markings lists brook trout, cutthroat trout and pike among species told apart by spots or blotches, with anglers helping collect the pike data (https://pmc.ncbi.nlm.nih.gov/articles/PMC12861832/). It also warns that colouring can change. A 2015 student study matched northern pike photos with software in 120 of 120 trials, but only against photos from the same set, so it says nothing about a fish that has grown (https://faculty.bemidjistate.edu/ahafs/wp-content/uploads/sites/2/2024/10/2015-Evans-M.-Using-Wild-I.D.-as-a-reliable-source-for-mark-and-recapture-studies-on-northern-pike-Esox-lucius.pdf). No app in our market reports is described as offering this.
+- Proposal: Slice 1 (S): on the owner's own catch page, when it has a photo and a spot and they have another photographed catch of that species there, a "Have we met?" button opens a compare page: this photo on top, the earlier ones below, one at a time, with date and length. The angler judges by eye; the app matches nothing. Slice 2 (S, one additive nullable column `catches.same_fish_as_id`): "Same fish" links the two, and both pages show "Met twice" with the dates and the growth. Flag `same_fish`.
+- Value: low  ·  Effort: S (slice 1)
+- Risks: few anglers will have two photographed catches of one species at one spot, so count how many qualify before carding. Slice 1 is a cheap test of interest. Privacy: owner only, own catches only, even when a catch is public, because "same fish, same spot" tells others where a big fish lives. Say "looks like" rather than claim proof, and offer it only for pike, musky and trout at first. Use the existing photo variants, and skip photos hidden by moderation. No AI: automatic matching would be new spend and a different idea. It is a theme 7 bet, and the strategy allows one a month. Admin metric: anglers who could use it, and anglers who opened a comparison in 7 days.
+
+## I-269: The pencil log: a free printable fishing log, and a quick way to type it in afterwards
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: some anglers won't take a phone out with wet hands, in the rain or at 10 below. They write on paper or not at all, and paper never becomes a history they can search. We offer them nothing, on the water or on the web.
+- Why anglers would use it: you print a page at home, fold it into the tackle box with a pencil, and tick off each fish: time, species, length, bait. Back home, one screen shaped like the sheet takes the whole day in one go. Someone who has never heard of Spot2fish finds the free sheet while looking for a paper log, and has a reason to sign up once it is full.
+- Evidence: creative bet (bold: a fishing app that hands you paper). One web search on 2026-12-28 for a free printable log returned mostly paid downloads, plus free sheets from BassResource, which says to print it, fill it out every trip and use pencil because pen smears when wet (https://www.bassresource.com/fishing/fishing-log-book.html), and Oklahoma State Extension (https://extension.okstate.edu/fact-sheets/images/improve-fishing-in-your-pond/daily-fishing-log.pdf). No search volume was checked. Strategy theme 5 asks for public pages with real content that lead to a first catch.
+- Proposal: Slice 1 (S): a public page, `/printable-fishing-log`, with a clean one-page sheet (date, water, weather, then 15 rows of time, species, length, weight, bait, notes), a Print button and a short guide to what is worth writing down. A print stylesheet hides everything but the sheet, so no PDF library is needed. A sign-up button says "Full sheet? Type it in and see what works", counted as signup source `printable_log`. Slice 2 (M): "Type in a sheet", a signed-in page that takes one date and one of your spots, then up to 15 rows, and saves them as private catches together. Flag `printable_log`.
+- Value: medium  ·  Effort: S (slice 1)
+- Risks: a page with only a table would be thin, so the guide needs real advice, and the page a sitemap entry, title and description. Logged-out visitors get a 404 until the flag is on for everyone, so add the sitemap entry only then. The public stylesheet is at its size budget (I-248); load the print rules on this page alone. Adding the word to `User::SIGNUP_SOURCES` must keep the existing Do Not Track rule, and today's shared-catch panel must not count it. The sheet should carry no space for coordinates, because paper gets lost. Slice 2 must save all rows or none, keep what was typed after an error, and use the same own-spot rule as `catch_params`. Overlap: I-029 logs many of one species in one entry and I-151 starts from photos; this starts from paper. No migration, API or AI. Admin metric: signups from `printable_log` in 7 days, and how many logged a catch within 7 days.
+
+## I-270: nokogiri advisories turn bundle-audit, and so every CI gate, red
+- Date: 2026-12-28 · Kind: health · Source: orchestrator · Status: carded
+- Problem: `bundle-audit` fails on every branch since 2026-12-28: nokogiri 1.19.7 has GHSA-6hw9-9f4r-6qjx, GHSA-gqcm-cgjr-rj43 and GHSA-m2m9-x8hc-cr69 (High). GHSA-gqcm-cgjr-rj43 (memory use in `Nokogiri::HTML5`) is the one that can matter on our Ruby; the other two are JRuby only.
+- Proposal: update nokogiri to 1.19.8 or later, nothing else, and ship it before any other card.
+- Risks: a native gem; link unfurling and sanitizing use it.
+
+## I-261: The blog filter journey sometimes loses the reader's place after Back
+- Date: 2026-12-28 · Kind: health · Source: reviewer (S2F-230) · Status: carded
+- Problem: `e2e/pages.spec.ts:208` "filtering the blog keeps the reader's place and the keyboard focus" failed once in CI on PR 490 (scroll 1,719 px off after Back). That PR runs nothing on `/blog`; the test passed 10 of 10 locally on the same head and in CI on main. Cause not found: could be the test, or a real slip on slow phones.
+- Proposal: reproduce it with a slowed page or late images, then fix the page or the test's wait. Never skip it.
+- Risks: a flake here reddens every branch's CI gate.
+
+## I-262: The privacy policy doesn't say a catch keeps the phone's time zone
+- Date: 2026-12-28 · Kind: health · Source: privacy-auditor (S2F-230, LOW) · Status: needs-scott
+- Problem: with `catch_local_time` on, a new catch stores the phone's time zone (for example America/New_York). Nobody else ever sees it, but `home/privacy_policy.html.erb` doesn't mention it.
+- Proposal: one sentence: "When you log a catch we save your phone's time zone with it, so its date and time show correctly. We never show it to anyone else."
+- Risks: legal wording is Scott's. Settle it before the flag goes past admins.
+
+## I-263: No test fails when Skipper's answer skips the HTML sanitizer
+- Date: 2026-12-28 · Kind: health · Source: qa (S2F-232) · Status: new
+- Problem: `spec/helpers/ai_helper_spec.rb` still passes with the `sanitize` call bypassed, because Redcarpet already drops raw HTML.
+- Proposal: add an example that only the sanitizer catches (for example a `javascript:` link).
+- Risks: none; test only.
+
+## I-264: The migration guard skips `up` when an empty `down` sits on one line above it
+- Date: 2026-12-28 · Kind: health · Source: developer (PR 496) · Status: needs-scott
+- Problem: `bin/migration-guard` strips `down` with a regex. With `def down; end` on one line above `up`, it strips `up` too, so `drop_table :users` in that layout returns `pass` (reproduced 2026-12-28).
+- Proposal: read the migration with Prism, as `script/agent_loop/plain_table_drop.rb` in PR 496 does, instead of a regex.
+- Risks: gate_integrity, so Scott merges it.
+
+## I-271: A very early Back to a long feed lands at the end of page one
+- Date: 2026-12-28 · Kind: health · Source: qa (S2F-233) · Status: new
+- Problem: with more than one page of the feed loaded, pressing Back at the instant the next page opens lands the reader at the end of page one (phone: 17,351 px down to about 11,976). Turbo has not stored its copy of the feed yet, so it fetches only page one. Before S2F-233 the reader landed at the top.
+- Proposal: keep the loaded pages (or the page count) in the feed's address or history state, using the same `seed` and `at`.
+- Risks: feed paging must stay deterministic.
+
+## I-272: After Back, a catch time that equals the current UTC time becomes now
+- Date: 2026-12-28 · Kind: health · Source: qa (S2F-230) · Status: new
+- Problem: with `catch_local_time` on, if the "When?" the browser puts back has the same digits as the current UTC time, to the minute, the form takes it for its own default and changes it to now. East of UTC that can be a real past time: in Berlin in winter, a catch set to exactly one hour ago became now (seen on desktop and phone). In the US it only touches times hours ahead.
+- Proposal: mark a changed "When?" in the form itself, instead of comparing digits. Judge before the flag goes to everyone.
+- Risks: `application.js` is close to its size limit.
