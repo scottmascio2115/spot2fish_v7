@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+require 'rake'
+
+RSpec.describe 'blog rake tasks' do
+  before(:all) do
+    Rails.application.load_tasks if Rake::Task.tasks.empty?
+  end
+
+  let(:post) { BlogPost.all.find { |candidate| candidate.slug == 'roll-back-first-debug-second' } }
+
+  def output_of(name, *)
+    Rake::Task[name].reenable
+    original = $stdout
+    $stdout = StringIO.new
+    Rake::Task[name].invoke(*)
+    $stdout.string
+  ensure
+    $stdout = original
+  end
+
+  it 'prints each post with its grades, or that it has none' do
+    allow(BlogGrade).to receive(:answers).and_return(BlogGrade.answers.slice(post.slug))
+
+    output = output_of('blog:grades')
+
+    expect(output).to match(/^[A-F] \d+  roll-back-first-debug-second$/)
+    expect(output).to match(/^  Teaching [A-F] \(\d+\), Storytelling [A-F] \(\d+\)/)
+    expect(output).to include('Not graded  how-i-built-my-ai-agent-workflow')
+  end
+
+  it 'prints the questions a reader answers, as YAML to fill in' do
+    output = output_of('blog:questions', post.slug)
+    entry = YAML.safe_load(output.gsub('points: ,', 'points: 2,'), permitted_classes: [Date]).fetch(post.slug)
+
+    expect(entry['digest']).to eq(BlogGrade.digest(post))
+    expect(entry['checks'].keys).to eq(BlogGrade.new(post, answers: nil).unanswered)
+    expect(output).to include('# Teaching: Can a reader name')
+  end
+
+  it 'stops on a post that does not exist' do
+    expect { output_of('blog:questions', 'nope') }.to raise_error(SystemExit).and output(/No blog post nope/).to_stderr
+  end
+
+  # Scott, 2026-12-29: "don't submit the draft for review until it averages an A".
+  describe 'blog:ready' do
+    def with_points(points)
+      answer = { 'points' => points, 'quote' => 'The release was tiny', 'fix' => 'Say more.' }
+      checks = BlogGrade.new(post, answers: nil).unanswered.index_with(answer)
+      allow(BlogGrade).to receive(:answers)
+        .and_return(post.slug => { 'digest' => BlogGrade.digest(post), 'checks' => checks })
+    end
+
+    it 'passes a post that averages an A' do
+      with_points(2)
+
+      expect(output_of('blog:ready', post.slug)).to match(/\AA \d+ overall$/)
+    end
+
+    it 'fails one that does not, and says what holds it back' do
+      with_points(1)
+
+      expect { output_of('blog:ready', post.slug) }
+        .to raise_error(SystemExit).and output(/has to average an A/).to_stderr
+    end
+
+    it 'fails one with no grade for its text, with a point nobody can trace, or that does not exist' do
+      allow(BlogGrade).to receive(:answers).and_return({})
+      expect { output_of('blog:ready', post.slug) }.to raise_error(SystemExit).and output(/Not graded/).to_stderr
+
+      with_points(3)
+      expect { output_of('blog:ready', post.slug) }
+        .to raise_error(SystemExit).and output(/takeaway: points must be/).to_stderr
+      expect { output_of('blog:ready', 'nope') }.to raise_error(SystemExit).and output(/No blog post nope/).to_stderr
+    end
+  end
+end
