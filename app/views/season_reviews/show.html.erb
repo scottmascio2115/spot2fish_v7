@@ -10,7 +10,7 @@
 
   <% if @review.ready? %>
     <div id="season_totals" class="card mb-3">
-      <p class="card-body md-typescale-title-medium mb-0">
+      <p class="card-body md-typescale-title-medium my-0">
         <%= pluralize(@review.count, 'catch') %> · <%= pluralize(@review.species.size, 'species') %>
       </p>
     </div>
@@ -22,7 +22,7 @@
           <li class="m3-list__item">
             <strong><%= link_to_if row.best?, capitalize_name(row.name), (catch_path(row.best_id) if row.best?) %></strong>
             · <%= pluralize(row.catch_count, 'catch') %>
-            <p class="m3-spot-card__meta mb-0">
+            <p class="m3-spot-card__meta my-0">
               <% if row.best? %>
                 Best: <%= row.length ? "#{number.(row.length)} in" : '—' %> · <%= row.weight ? "#{number.(row.weight)} lb" : '—' %> · <%= row.caught_at.strftime('%b %-d, %Y') %>
               <% else %>
@@ -54,7 +54,7 @@
     <% if (spot = @review.top_spot) %>
       <section id="season_top_spot" class="card mb-3">
         <h2 class="card-header md-typescale-title-medium mb-0"><%= m3_icon('location_on') %> Top spot</h2>
-        <p class="card-body mb-0">
+        <p class="card-body my-0">
           <%= link_to capitalize_name(spot.name), spot_path(spot.id) %> · <%= pluralize(spot.count, 'catch') %>
         </p>
       </section>
@@ -83,7 +83,7 @@
     <% end %>
   <% else %>
     <div class="card mb-3">
-      <div class="card-body m3-empty-state">
+      <div class="m3-empty-state pb-0">
         <%= m3_icon('phishing') %>
         <p class="md-typescale-title-medium mb-3">
           <% if @review.any? %>
@@ -92,6 +92,9 @@
             No catches logged in <%= @review.year %>.
           <% end %>
         </p>
+      </div>
+      <%# Outside .m3-empty-state, which would blow up the button's icon too. %>
+      <div class="card-body text-center">
         <% if can_log %>
           <%= link_to new_catch_path, class: 'm3-btn m3-btn--filled' do %>
             <%= m3_icon('add_circle') %> Log a catch
