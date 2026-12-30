@@ -5,210 +5,191 @@
 # would earn the rest. `digest` ties the answers to one version of the text.
 
 roll-back-first-debug-second:
-  digest: "688b6a063606d121"
+  digest: "0b893b969e7acc8d"
   graded_on: 2026-12-29
   checks:
-    # Teaching
     takeaway:
       points: 2
-      quote: "delay your scripts by two seconds in a test and see if the typing survives"
+      quote: "Pick the one thing people have to be able to do, like signing up, and write a browser test for it."
     concept:
       points: 2
-      quote: "Custom elements can be visible before their scripts run."
+      quote: "a browser test has to wait until the page actually works"
     terms:
       points: 1
-      quote: "This is a short version of my helper"
-      fix: "Say Playwright is the tool that drives a real browser, and what `main` is, the first time each appears."
+      quote: "It was behind a feature flag that was still off"
+      fix: "Add a few words saying a feature flag is a switch that hides new code, and that a race is two things happening in an order you can't count on."
     limits:
       points: 2
       quote: "Rolling back isn't always safe, though."
-    # Storytelling
     opening:
       points: 1
       quote: "On December 13 it decided it shouldn't."
-      fix: "Open on the failed sign-up check on December 13, and explain the app and the deploys after that."
+      fix: "Open with the failed sign-up check on December 13 and explain the gate and the release-watcher after it."
     stakes:
       points: 2
-      quote: "would have cost me anglers who tried to join and gave up"
+      quote: "leaving it up while I investigated would have cost me anglers who tried to join and gave up"
     turn:
       points: 2
-      quote: "The bug was a race in the test"
+      quote: "Then it found a note I'd made about an older test that failed the same way."
     thread:
       points: 2
-      quote: "the gate has now checked 157 deploys since December 12"
+      quote: "I could have caught the December 13 bug earlier, because I'd already seen it."
     ending:
       points: 2
       quote: "It hasn't caught one so far."
-    # Writing
     clear:
       points: 2
-      quote: "each passed 20 times in a row, 10 on a desktop screen and 10 on a phone"
+      quote: "If the script hadn't run yet, the keystrokes just disappeared."
     flow:
-      points: 1
-      quote: "The rollback is the part I'd copy first."
-      fix: "Move the rollback steps up beside the rollback story, before the typing helper and its two code blocks."
+      points: 2
+      quote: "What the bug itself taught me is that"
     no_filler:
       points: 2
-      quote: "Now when a test flakes for a reason I can't explain, I treat it as a bug."
-    # Professionalism
+      quote: "I'd fixed the typing and never looked at the clicking."
     tone:
       points: 2
-      quote: "The part I'm less proud of is that I'd already seen this."
+      quote: "I'm glad the default was to roll back without waiting to know the cause."
     standalone:
       points: 2
-      quote: "the fishing app I build with a team of AI agents"
+      quote: "On Spot2Fish, the fishing app I build with a team of AI agents, merging to `main` deploys to production."
     fair:
       points: 2
-      quote: "puts the old code back and leaves the database alone"
+      quote: "I'd never have heard from them."
     organised:
       points: 2
-      quote: "this is the order I'd do it in:"
-    # Hireability
+      quote: "If you want one for your own deploys, this is the order I'd do it in:"
     judgment:
       points: 2
       quote: "rolling it back cost me two hours where nothing else could ship"
     result:
       points: 2
-      quote: "That one failed on `main`, which is what I wanted to see."
+      quote: "the new test and the old flaky one each passed 20 times in a row"
     ownership:
       points: 2
       quote: "I'd written it down instead of fixing it"
     role:
-      points: 2
-      quote: "The release-watcher did what I'd told it to do."
+      points: 1
+      quote: "This is a short version of my helper"
+      fix: "Say who wrote the reproducing test and the typing helper, the agent or Scott, and who approved the fix."
     impact:
       points: 2
-      quote: "If sign-up really had been broken"
-    # Impress
+      quote: "would have cost me anglers who tried to join and gave up"
     surprise:
-      points: 1
-      quote: "The same symptom was sitting in my notes as a flaky test"
-      fix: "Bring the 2-in-157 record, both false alarms, into the story and say what it changed about the gate."
-    depth:
-      points: 2
-      quote: "the keystrokes just disappeared"
-    weight:
-      points: 2
-      quote: "About four minutes after the release went live"
-    fresh:
       points: 2
       quote: "Both got rolled back, and both times the app was fine."
-    repeatable:
-      points: 2
-      quote: "seeing text on the screen isn't proof of that"
-    # Proof
-    method:
-      points: 2
-      quote: "the gate has now checked 157 deploys since December 12 and failed two of them"
-    sources:
-      points: 2
-      quote: "and then check that the text is really in the field"
-    checkable:
-      points: 2
-      quote: "a test that reproduces it on demand"
-    gaps:
-      points: 2
-      quote: "I still can't say how well the gate catches a release that's really broken."
-
-how-i-built-my-ai-agent-workflow:
-  digest: "3d3c43a683848966"
-  graded_on: 2026-12-29
-  checks:
-    # Teaching
-    takeaway:
-      points: 2
-      quote: "I'd start with one reviewer."
-    concept:
-      points: 2
-      quote: "Anything that has to be true every single time can't live only in a prompt."
-    terms:
-      points: 1
-      quote: "extra copies of the code, each on its own branch"
-      fix: "Explain specs (automated tests) and Heroku (the service that hosts the app) where each first appears."
-    limits:
-      points: 2
-      quote: "If you ship once a month or your tests are thin, I'd fix the tests first."
-    # Storytelling
-    opening:
-      points: 2
-      quote: "a timer started my AI agents"
-    stakes:
-      points: 2
-      quote: "When I stopped, everything stopped."
-    turn:
-      points: 2
-      quote: "I dropped the release-watcher agent because it felt like overkill"
-    thread:
-      points: 2
-      quote: "On that same December 16 an agent merged a change"
-    ending:
-      points: 2
-      quote: "My laptop wasn't going to be enough"
-    # Writing
-    clear:
-      points: 2
-      quote: "Hand over one of your own steps, starting with one that a check already covers."
-    flow:
-      points: 1
-      quote: "The panel also went out switched off"
-      fix: "Move the hard stops picture up to where the six are listed. It now splits the script lesson from the feature map."
-    no_filler:
-      points: 2
-      quote: "My list of things we'll never build includes fake activity."
-    # Professionalism
-    tone:
-      points: 2
-      quote: "That's a gap I know about."
-    standalone:
-      points: 2
-      quote: "Spot2Fish is my side project, a Rails and iOS app"
-    fair:
-      points: 2
-      quote: "because a feature can work and still annoy people"
-    organised:
-      points: 1
-      quote: "You can see it in that Wednesday feature"
-      fix: "Split Solution under two subheadings: how the loop grew, and what the Wednesday feature went through."
-    # Hireability
-    judgment:
-      points: 2
-      quote: "I kept six hard stops for myself"
-    result:
-      points: 1
-      quote: "listed 49 cards the loop had shipped"
-      fix: "Give the before: how many changes shipped in the ten days before December 10, from the git history."
-    ownership:
-      points: 2
-      quote: "I never timed that"
-    role:
-      points: 2
-      quote: "A product-judge agent took my seat"
-    impact:
-      points: 1
-      quote: "a panel that tells you what has worked for you at a fishing spot"
-      fix: "Say how many anglers have used the panel, or what a month of running the agents costs."
-    # Impress
-    surprise:
-      points: 1
-      quote: "I hadn't thought of that."
-      fix: "Build the lesson around the agent that missed a live release because a feature switch isn't a merge."
     depth:
       points: 2
-      quote: "the earlier change was a feature switch, so there was no merge to find"
+      quote: "The bug was a race in the test, between the typing and the page's JavaScript."
     weight:
       points: 2
-      quote: "Ten days later there are 25 of them"
+      quote: "the gate has now checked 157 deploys since December 12"
     fresh:
       points: 2
-      quote: "The agents depend on the written strategy more than on anything else I gave them."
+      quote: "I still can't say how well the gate catches a release that's really broken"
+    repeatable:
+      points: 2
+      quote: "Now when a test flakes for a reason I can't explain, I treat it as a bug."
+    method:
+      points: 2
+      quote: "10 on a desktop screen and 10 on a phone"
+    sources:
+      points: 2
+      quote: "Heroku calls that"
+    checkable:
+      points: 2
+      quote: "The fix came in"
+    gaps:
+      points: 2
+      quote: "I still can't say how well the gate catches a release that's really broken"
+
+how-i-built-my-ai-agent-workflow:
+  digest: "5083dfb75980bd72"
+  graded_on: 2026-12-29
+  checks:
+    takeaway:
+      points: 2
+      quote: "I'd start with one that reviews your changes before you merge them."
+    concept:
+      points: 2
+      quote: "The prompt describes the job, and the script decides whether it got done."
+    terms:
+      points: 2
+      quote: "a feature map that lists every feature's files and tests"
+    limits:
+      points: 2
+      quote: "If your tests are thin, I'd fix those before adding any agents"
+    opening:
+      points: 2
+      quote: "At 1:53 AM on Wednesday, December 16, a timer started my AI agents."
+    stakes:
+      points: 1
+      quote: "The coding part had gotten fast. Everything around it hadn't."
+      fix: "Add what that was costing, such as a feature that sat finished but unshipped because Scott had no time to test and deploy it."
+    turn:
+      points: 2
+      quote: "On December 11 I dropped it because it felt like overkill."
+    thread:
+      points: 2
+      quote: "The panel from the start of this post is a good way to show it"
+    ending:
+      points: 2
+      quote: "What I hadn't planned for was where to run them all."
+    clear:
+      points: 2
+      quote: "it would have counted activity from the app's own starter accounts as if it came from your friends"
+    flow:
+      points: 2
+      quote: "Back on December 16, the panel was live but still switched off"
+    no_filler:
+      points: 2
+      quote: "That's a gap I know about."
+    tone:
+      points: 2
+      quote: "so I can't tell you how many hours the loop saves me"
+    standalone:
+      points: 2
+      quote: "Spot2Fish is my side project, a Rails and iOS app where anglers save spots, log catches and plan trips with friends."
+    fair:
+      points: 2
+      quote: "My list of things we'll never build includes fake activity."
+    organised:
+      points: 2
+      quote: "If you want to try some of this, you don't need 25 agents."
+    judgment:
+      points: 2
+      quote: "If an AI workflow needs me at every step, it isn't really faster than doing the work myself."
+    result:
+      points: 1
+      quote: "listed more than 50 cards the loop had shipped in ten days"
+      fix: "Give a before to compare with, such as how many features Scott shipped in the ten days before December 10."
+    ownership:
+      points: 2
+      quote: "I haven't measured what a feature like the spot panel costs me"
+    role:
+      points: 2
+      quote: "I kept six hard stops for myself"
+    impact:
+      points: 1
+      quote: "the app doesn't have enough traffic yet for that to mean anything"
+      fix: "Say what the panel or another shipped feature did for anglers, or give a token bill for the ten days."
+    surprise:
+      points: 2
+      quote: "the earlier change was a feature switch, so there was no merge to find"
+    depth:
+      points: 2
+      quote: "Anything that has to be true every single time can't live only in a prompt."
+    weight:
+      points: 2
+      quote: "more than 50 cards the loop had shipped in ten days, and one of them had been rolled back"
+    fresh:
+      points: 2
+      quote: "So text from outside is treated as data"
     repeatable:
       points: 2
       quote: "The prompt describes the job, and the script decides whether it got done."
-    # Proof
     method:
-      points: 1
-      quote: "in the repo listed 49 cards the loop had shipped"
-      fix: "Back up the claim that the feature map beat prompt tuning: compare files opened or tokens used on one task."
+      points: 2
+      quote: "I used to do all of that work by hand, but I never timed it"
     sources:
       points: 2
       quote: "the service that records the app's errors"
@@ -217,199 +198,179 @@ how-i-built-my-ai-agent-workflow:
       quote: "is in the repo if you want to copy any of it"
     gaps:
       points: 2
-      quote: "so I can't tell you how many hours it saves me"
+      quote: "The two reviewers don't compare metrics between stages"
 
 less-local-compute-for-ai-agents:
-  digest: "12ce70a39c264886"
+  digest: "1857bf57d913339e"
   graded_on: 2026-12-29
   checks:
-    # Teaching
     takeaway:
       points: 2
-      quote: "Have the agents run only the tests for what they changed"
+      quote: "Have the agents run only the tests for what they changed, and move the full run to GitHub Actions."
     concept:
       points: 2
-      quote: "The idea behind the first one works for any project."
+      quote: "An agent needs a fast answer while it's writing code, and it needs the full answer only once, before the merge."
     terms:
       points: 1
-      quote: "CI is the checks that run on every change"
-      fix: "Explain specs, Postgres and Redis in a few words each too, where each first appears."
+      quote: "Two developer agents, a QA agent and a visual-diff agent working at the same time"
+      fix: "Say what a visual-diff agent does, such as comparing screenshots of a page before and after a change."
     limits:
       points: 2
       quote: "If your code has to stay private, you can still do this, but you'll pay for it."
-    # Storytelling
     opening:
       points: 2
       quote: "I ran out of free test minutes on GitHub"
     stakes:
       points: 1
       quote: "that's a stack of 11-minute runs waiting on the same CPU"
-      fix: "Say what the wait cost: how long agents sat idle on December 11 and what didn't ship because of it."
+      fix: "Say what that did to Scott or the work, such as how long a finished change waited or what he couldn't do on the laptop meanwhile."
     turn:
       points: 2
       quote: "I had it written up and closed it the same day"
     thread:
-      points: 1
-      quote: "That plan hit a wall on day two, when the minutes ran out."
-      fix: "Come back to December 11 near the end. The opening problem is solved halfway and the last third is separate lessons."
+      points: 2
+      quote: "Back on my side, the laptop wasn't the limit anymore"
     ending:
       points: 2
-      quote: "They started [getting in each other's way]"
-    # Writing
+      quote: "so I figured I could just add more agents"
     clear:
       points: 2
-      quote: "Half of the runs in the ten days from December 11 to 20 were done in under 8 minutes."
+      quote: "Together they used about 55 minutes of runner time but finished in about 18."
     flow:
-      points: 1
-      quote: "The checks needed one more thing before I could leave agents alone with them."
-      fix: "Move the CI gate paragraph up to the 25 checks. It now follows a paragraph about building Ruby in a container."
+      points: 2
+      quote: "That took care of the tests, but the agents and their copies of the app were still on my laptop."
     no_filler:
       points: 2
-      quote: "You don't need an expensive machine to run a team of agents."
-    # Professionalism
+      quote: "Code can get lost the same way."
     tone:
       points: 2
-      quote: "so don't read it as hours saved"
+      quote: "I wouldn't call that hours saved."
     standalone:
       points: 2
-      quote: "they pick a feature, build it, check it and ship it"
+      quote: "My agents work in a loop: they pick a feature, build it, check it and ship it."
     fair:
       points: 2
-      quote: "it found a credential from 2024 that I'd forgotten about"
+      quote: "Before doing that I had an agent scan the whole git history for secrets"
     organised:
       points: 2
-      quote: "Two moves: the tests went to GitHub, and the agents went to the cloud."
-    # Hireability
+      quote: "I made two moves. The tests went to GitHub, and the agents went to the cloud."
     judgment:
       points: 2
-      quote: "since it would have put the load right back on the machine I was trying to free up"
+      quote: "it came down to whether I was comfortable with people reading the code"
     result:
       points: 1
-      quote: "That's about 270 hours my laptop never had to do."
-      fix: "Measure the before: time the suite on the laptop with one agent running and with four, and put it beside the 18 minutes."
+      quote: "I never measured the laptop, and it would've skipped some of those checks."
+      fix: "Give one before number to set beside the after, such as how long a change took to get through its tests on the laptop."
     ownership:
       points: 2
-      quote: "I never measured the laptop itself"
+      quote: "it found a credential from 2024 that I'd forgotten about"
     role:
-      points: 1
-      quote: "I had an agent scan the whole git history for secrets"
-      fix: "Do the same for the rest: say who wrote the workflows, the startup script and the CI gate, and what you decided."
+      points: 2
+      quote: "Before doing that I had an agent scan the whole git history for secrets"
     impact:
       points: 2
-      quote: "my 270 hours would've been about $100"
-    # Impress
+      quote: "my 270 hours would've been about $100 if every minute had been Linux"
     surprise:
       points: 1
-      quote: "both of those were decisions I could make in an afternoon"
-      fix: "Lead a lesson with the watcher that died with its cloud session, and how long production went unwatched."
+      quote: "what actually limited me was the free minutes on GitHub"
+      fix: "Lead this lesson with the least expected finding, that ten days of checks for a whole agent team would have cost only about $100 on Linux."
     depth:
-      points: 2
-      quote: "What actually limited me was CI minutes"
+      points: 1
+      quote: "The watch got killed partway through"
+      fix: "Say what killed the watch, such as a time limit on background commands, so the 9-minute pieces make sense as the fix."
     weight:
       points: 2
-      quote: "about 270 hours"
+      quote: "which works out to about 270 hours in total"
     fresh:
-      points: 1
-      quote: "Cloud sessions are disposable, and the workflow has to assume that."
-      fix: "Tests in CI is common advice. Give more room to what breaks when agents live in throwaway containers, with an example."
+      points: 2
+      quote: "I replaced it with a new one."
     repeatable:
       points: 2
       quote: "Deleting the line doesn't take it out of the history."
-    # Proof
     method:
       points: 2
-      quote: "in 60 runs I picked at random they used 47 minutes of runner time on average"
+      quote: "I picked 60 of those runs at random"
     sources:
       points: 2
-      quote: "$0.006 a minute"
+      quote: "a separate copy of the code, so they don't trip over each other"
     checkable:
       points: 2
-      quote: "got 25 checks, running side by side"
+      quote: "in the repo installs the right Ruby, Node, gems and test database"
     gaps:
       points: 2
-      quote: "it would've skipped some of those checks"
+      quote: "I never measured the laptop"
 
 agents-out-of-each-others-way:
-  digest: "14839e6776af1d8e"
+  digest: "eee750f8b30256e9"
   graded_on: 2026-12-29
   checks:
-    # Teaching
     takeaway:
       points: 2
-      quote: "Make two worktrees and run your full test suite in both at the same time."
+      quote: "Give each worktree its own copy of whatever you can name after the folder."
     concept:
       points: 2
-      quote: "Most of what an agent needs can be copied."
+      quote: "whether every agent gets its own copy or whether they line up for it"
     terms:
       points: 1
-      quote: "a separate folder with the code in it"
-      fix: "Explain specs (automated tests) and a feature flag (a switch that hides a feature) where each first appears."
+      quote: "only the automated tests and the risk score run again"
+      fix: "Say in a few words what the risk score is and what it decides, since it comes up twice without an explanation."
     limits:
       points: 2
-      quote: "It's for repositories owned by an organization"
-    # Storytelling
+      quote: "It didn't fit for me, because it's for repositories owned by an organization and mine is under my own account."
     opening:
       points: 2
-      quote: "Two of my AI agents ran their tests at the same time"
+      quote: "Two of my AI agents ran their tests at the same time, and both got failures that looked exactly like real bugs."
     stakes:
       points: 2
-      quote: "Anglers can't sign up while you work that out."
+      quote: "you can't tell which one did it, and nobody can join while you work that out"
     turn:
-      points: 1
-      quote: "Counting every session turned out to matter more than I expected."
-      fix: "Show the wrong guess: what you expected to be the limit, and the moment on Monday you saw it was the release lane."
+      points: 2
+      quote: "The problem came back once after that, in a smaller way."
     thread:
-      points: 1
-      quote: "They kept getting in each other's way"
-      fix: "Follow one approved change from the shared database to the release queue, in place of a list of separate collisions."
+      points: 2
+      quote: "There's still one shared thing I haven't fixed, and it's Redis."
     ending:
       points: 2
-      quote: "my first guess is that two of them are sharing something"
-    # Writing
+      quote: "I look for a bug in the code after that."
     clear:
-      points: 1
-      quote: "so they weren't short of CPU anymore"
-      fix: "Say 'the agents', since 'them' now follows the line about the loop. Explain how 11 waiting pull requests became 12 cards."
+      points: 2
+      quote: "as long as the lines the approved branch added haven't changed"
     flow:
       points: 2
-      quote: "Neither one would've known about the other's release by looking at its own work."
+      quote: "That left the shared file, and all the repeat reviews it was causing."
     no_filler:
-      points: 1
-      quote: "they sorted out the order from that"
-      fix: "Cut the two paragraphs about the two loops to two sentences, or show a clash that counting sessions prevented."
-    # Professionalism
+      points: 2
+      quote: "Ports had the same problem as the database, and they got the same fix."
     tone:
       points: 2
-      quote: "so I wouldn't read much into the exact number"
+      quote: "It's two days of one project, so I wouldn't read much into the exact number."
     standalone:
       points: 2
-      quote: "The whole cycle, from an idea to a release, is what I call a loop."
+      quote: "Those two are part of a team of agents that builds Spot2Fish, my fishing app."
     fair:
       points: 2
-      quote: "that's worth a look first"
+      quote: "It didn't fit for me, because it's for repositories owned by an organization"
     organised:
       points: 2
-      quote: "Then there are shared files."
-    # Hireability
+      quote: "Copies were right for the database and the ports."
     judgment:
       points: 2
       quote: "A queue of green pull requests is annoying, but it's a lot cheaper than guessing."
     result:
       points: 2
-      quote: "On December 17 and 18, 7 of 11 catch-ups came back clean."
+      quote: "On December 17 and 18, 7 of 11 did."
     ownership:
       points: 2
-      quote: "The one I haven't fixed is Redis"
+      quote: "There's still one shared thing I haven't fixed, and it's Redis."
     role:
       points: 2
       quote: "I never told them who goes first."
     impact:
       points: 2
-      quote: "if two changes go out ten minutes apart and sign-up stops working"
-    # Impress
+      quote: "with only a handful of people using it at once, a bad change might not show up in Sentry for a while"
     surprise:
       points: 2
-      quote: "Adding more agents wouldn't have changed that day at all"
+      quote: "Adding more agents wouldn't have changed that day at all, because the lane was full by breakfast."
     depth:
       points: 2
       quote: "usually because both sides had added lines to that one file"
@@ -418,129 +379,120 @@ agents-out-of-each-others-way:
       quote: "my agents had used all six by 5:14 AM"
     fresh:
       points: 2
-      quote: "Is the forecast change line for line what it was?"
+      quote: "I wanted the line to wait until production had been fine for a while"
     repeatable:
       points: 2
-      quote: "deciding, for each thing, whether every agent gets its own copy or whether they line up for it"
-    # Proof
+      quote: "Spacing releases out is how I find out which one caused it."
     method:
       points: 2
-      quote: "I counted the same log after that went in."
+      quote: "8 of the 9 catch-ups in the loop's log came back \"not clean\""
     sources:
       points: 2
-      quote: "where the app's errors show up"
+      quote: "After that it watches the app's errors in"
     checkable:
       points: 2
-      quote: "which answers free or busy"
+      quote: "to tell me when a branch that caught up with `main` really needs another review"
     gaps:
       points: 2
-      quote: "It's two days of one project"
+      quote: "I wouldn't read much into the exact number"
 
 agents-write-github-checks:
-  digest: "4f2c16b962a90e73"
+  digest: "018ba472ae61ae9e"
   graded_on: 2026-12-29
   checks:
-    # Teaching
     takeaway:
       points: 2
-      quote: "Tell your agent to run only the tests for what it changed"
+      quote: "Start by moving your full test suite into GitHub Actions."
     concept:
       points: 2
-      quote: "does this step need judgment?"
+      quote: "I split the work by one question: does this step need judgment?"
     terms:
-      points: 1
-      quote: "the small chunks of text an AI company bills you by"
-      fix: "Explain specs, Postgres, Redis and Heroku in a few words each too, where each first appears."
+      points: 2
+      quote: "lint, which flags style mistakes"
     limits:
       points: 2
-      quote: "Free also doesn't mean unlimited."
-    # Storytelling
+      quote: "All of those checks are free for me, but only because the repository is public."
     opening:
       points: 2
-      quote: "11 pull requests for Spot2Fish, my fishing app, asked GitHub for checks"
+      quote: "at one point 155 of them were waiting in line"
     stakes:
       points: 2
-      quote: "most of the computer's power goes to checking code instead of writing it"
+      quote: "While an agent sits there waiting on a test run, it isn't building another feature."
     turn:
       points: 2
-      quote: "I'd moved the tests to GitHub and never told the agents to stop running them."
+      quote: "I'd moved the tests to GitHub, but I never told the agents to stop running them."
     thread:
       points: 1
-      quote: "That's what happened on Tuesday, and it took about 45 minutes to clear the line."
-      fix: "End on Tuesday's two red pull requests: what failed, and what the agent did to fix it."
+      quote: "That's why 155 jobs were in line that Tuesday afternoon"
+      fix: "Follow one of Tuesday's 11 pull requests through the seven steps, and come back to it at the end."
     ending:
       points: 2
-      quote: "the next thing I pointed the agents at was the test suite itself"
-    # Writing
+      quote: "That's why the next thing I pointed the agents at was the test suite itself."
     clear:
-      points: 2
-      quote: "Running 25 checks should give the same answer no matter who runs them"
+      points: 1
+      quote: "working out why a test failed all do"
+      fix: "Split the sentence so \"failed all do\" doesn't trip the reader, such as \"Picking a feature, writing the code and reviewing it all need judgment, and so does working out why a test failed.\""
     flow:
       points: 2
-      quote: "GitHub runs all of these checks for free because the repository is public."
+      quote: "That's the setup I wrote about a few posts back"
     no_filler:
       points: 1
-      quote: "The moral for me is to be deliberate and efficient with your tools"
-      fix: "Cut that sentence and keep the next one, which makes the same point with linters and test runners."
-    # Professionalism
+      quote: "The moral for me is to be deliberate and efficient with your tools and not throw it all at AI."
+      fix: "Cut this paragraph, since the judgment question in the Solution already makes the point with more detail."
     tone:
       points: 2
-      quote: "so take that as a rough size"
+      quote: "I was doing a version of this too."
     standalone:
       points: 2
-      quote: "the part of GitHub that runs your tests when you push"
+      quote: "which is the part of GitHub that runs your tests when you push"
     fair:
       points: 2
-      quote: "and plenty of people do"
+      quote: "You can put an AI reviewer in there, but then a check could pass today and fail tomorrow on the same code."
     organised:
       points: 2
       quote: "Here's one feature from start to finish:"
-    # Hireability
     judgment:
       points: 2
-      quote: "What I give up is some time: an agent only hears about a broken browser test after it has pushed."
+      quote: "What I give up is some time, because an agent only hears about a broken browser test after it has pushed."
     result:
       points: 2
-      quote: "Taking that line out saved 11 minutes on every handoff."
+      quote: "Taking that line out of the instructions saved 11 minutes on every handoff."
     ownership:
       points: 2
-      quote: "I was doing the same thing."
+      quote: "I never told the agents to stop running them"
     role:
       points: 2
-      quote: "I split the work by one question"
+      quote: "I split the work between Claude Code and GitHub Actions"
     impact:
-      points: 1
-      quote: "45,000 tokens to find out nothing was wrong"
-      fix: "Put a price on it: what 45,000 tokens cost on your plan or at the API rate, times the runs in a week."
-    # Impress
+      points: 2
+      quote: "Mine started out private, and I ran out of free minutes on the second day."
     surprise:
       points: 2
-      quote: "The Ruby linter failed on one of them."
+      quote: "The Ruby linter, which the agents do run, failed on only one."
     depth:
       points: 2
-      quote: "I went back through those 61 to see what they had in common."
+      quote: "it was mostly things the agents don't run before they push"
     weight:
       points: 2
-      quote: "at one point 155 of them were waiting in line"
+      quote: "206 branches have been through it since then, and 61 of them went red at least once"
     fresh:
       points: 2
       quote: "There's no AI in my workflow files at all."
     repeatable:
       points: 2
-      quote: "Linters and test runners were already good at their jobs before any of this"
-    # Proof
+      quote: "that's 45,000 tokens to find out nothing was wrong"
     method:
       points: 2
-      quote: "I went back through those 61"
+      quote: "at roughly four characters to a token"
     sources:
       points: 2
-      quote: "where the app's errors show up"
+      quote: "On a private one you get a"
     checkable:
       points: 2
       quote: "which waits for all the others and goes green or red"
     gaps:
       points: 2
-      quote: "I haven't measured a whole session"
+      quote: "I haven't measured a whole session, so take that as a rough size."
 
 tdd-everything-code-agents-blog-post:
   digest: "e77fded466d07d11"
