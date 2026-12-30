@@ -73,5 +73,6 @@ Fixed choices the developer must follow. Do not invent alternatives.
 ## Log
 - 2026-12-30 refiner: created
 - 2026-12-30 judge: approve (gate 1 round 1): 5 observable criteria with Verify paths, one additive nullable column, counts only, no registry edit. Starts once S2F-240 and PR 499 are merged
+- 2026-12-30 orchestrator: QA of S2F-240 left three extra request examples (shared spot never named, names shown as text, admins stage); add them here: /mnt/project-files/season-review/S2F-240-extra-specs.patch
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->

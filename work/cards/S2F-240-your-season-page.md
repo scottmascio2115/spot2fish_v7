@@ -1,7 +1,7 @@
 ---
 id: S2F-240
 title: An angler can open "Your 2026 on the water", a private page that sums up their season from their own logbook
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-240-your-season-page
 depends_on: []          # does not wait for PR 499; see "Order with PR 499"
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null
+risk: auto_merge/medium
 pr: 504
 ---
 
@@ -195,3 +195,45 @@ Not blocking:
 Extra tests, not committed: `/mnt/project-files/season-review/S2F-240-extra-specs.patch` adds 3 passing examples to `spec/requests/season_reviews_spec.rb`: a spot only shared with the angler is never named, names show as text not markup, and the flag at `admins` opens the page for an admin only. Worth adding, not required.
 
 Verdict: pass
+
+## Visual
+2026-12-30, round 1, head 7f16de52 against `origin/main` 2df9dcdd. Images are in `/tmp/visual-S2F-240/` (this session only).
+
+Covered:
+- Diff against main, light theme, desktop (1280) and Pixel 7 (412): `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`. Two runs with `season_review` off, two with it on.
+- One more diff run with `personal_bests` and `spot_patterns` also on: `/catches` and a spot page (its bait list now uses `BaitTally`).
+- No baseline on main, so judged by eye: `/logbook/2026` full (27 catches, 7 species, long spot and bait names, a species without a size) and `/logbook/2025` with 2 catches and with none. Light and dark, desktop, 412 and 320 px. `/catches` in the same themes and widths, flag off and on. Not every one of these images was opened; all were measured for overflow.
+
+Differences:
+
+| Page | Runs | Class | What |
+| --- | --- | --- | --- |
+| all pages, flag off | 2 | none | No difference except `/profiles` below; the logbook is unchanged |
+| `/catches`, flag on, desktop and mobile | 2 of 2, and the run with the other flags | intended | Criterion 5: "The logbook has a link to the season page, above the catch list". Tonal button; the list moves down 56 px (72 px with "Your species" shown) and is otherwise the same. `results-flag-on/`, `results-other-flags/` |
+| `/profiles`, mobile | 3 of 4 (1 of 2 flag off, 2 of 2 flag on) | noise | The anglers come in another order: `AnglerRanker` is seeded by sign-in time and each test signs in again. The same code and flag passed once and failed once, and the card does not touch this page. `results-flag-off/` |
+| spot page, `spot_patterns` on | 1 | none | No difference |
+
+New page: no page overflow at any width, long names wrap, buttons keep their Material styling, icons show as icons, text is readable in both themes. The "Mark Spot" button and bottom bar over the list in full-page images are the app's fixed bars, not a fault of this page.
+
+Not blocking:
+- "Your species" and "Top baits": `m3-list` has its own border and rounded corners, so inside a `card` there is a faint second outline and small notches under the header. `card-list-outline.png`. The card asks for these classes and forbids new SCSS.
+
+Not captured: posting suspended (QA checked it by hand) and the iOS app variant.
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge
+
+Head 7f16de52, base origin/main 2df9dcdd (2026-12-30, round 1; no earlier rounds).
+
+- Tier: medium, 30 structural points: routes +5 (`config/routes.rb`), size +25 (1072 lines, 22 files).
+- Changed-line coverage: 100% (64/64); medium needs 90%. Request spec and UI test present (`spec/requests/season_reviews_spec.rb`, `e2e/journeys.spec.ts`).
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"`: 7440 examples, 0 failures, 64 pending. System specs cannot run in a cloud session; they are covered by CI.
+- `CI gate`: success on 7f16de52 (RSpec system and non-system, Playwright e2e among the green checks).
+- Script sanity check: no raise. The new page is signed-in, reads only the viewer's catches, and is in the privacy, ownership and native sweeps. Had it scored as spot privacy (+20, high tier), its requirements (95%, request specs updated in this PR) are also met.
+- Gaps: none.
+- Hard stops: none.
+
+## Privacy
+Verdict: pass (privacy-auditor, 7f16de52 vs origin/main 2df9dcdd, static read). No findings (0 high, 0 medium, 0 low). Sign-in and terms required, no user or record id in the path, every read starts from the signed-in angler; only the top spot's id, name and count are loaded; no coordinates, place, log line, Sentry context, email or JSON.
