@@ -1006,3 +1006,4 @@ the bottom. Format:
 - 2026-12-30 08:33Z orchestrator: PR 504 (S2F-240) releases before PR 499 while Scott's answer is awaited. PR 499's next catch-up waits for it and also makes the season page use the catch's own zone.
 - 2026-12-30 09:13Z orchestrator: PR 504 is live and healthy (v334, ad1505a4). PR 499 is caught up now, with the season page reading each catch's own zone; the check fix still waits for Scott. Rollback target v334.
 - 2026-12-30 09:31Z orchestrator: PR 499 caught up with v334 at 15e9ecf4; the season page now reads each catch's own day. Review, QA and visual run on it.
+- 2026-12-30 10:01Z orchestrator: PR 499 at 15e9ecf4 (on v334): review approve, QA pass, visual pass, iPhone tests green. Only the mutation jobs are red, waiting for Scott's answer on the gate fix. Then: fix, review, CI, risk. Filed I-290.

@@ -2274,3 +2274,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: with `catch_local_time` on, if the "When?" the browser puts back has the same digits as the current UTC time, to the minute, the form takes it for its own default and changes it to now. East of UTC that can be a real past time: in Berlin in winter, a catch set to exactly one hour ago became now (seen on desktop and phone). In the US it only touches times hours ahead.
 - Proposal: mark a changed "When?" in the form itself, instead of comparing digits. Judge before the flag goes to everyone.
 - Risks: `application.js` is close to its size limit.
+
+## I-290: The new season page opens hours late for anglers ahead of UTC
+- Date: 2026-12-30 · Kind: health · Source: qa (S2F-230 on PR 499) · Status: new
+- Problem: which years have a season page goes by the UTC year. In Auckland at 8:30 AM on January 1, the catch card says January 1, but the logbook links to last year's page and `/logbook/<new year>` is a 404 until midnight UTC. It lasts at most 14 hours a year, only in zones ahead of UTC, and corrects itself.
+- Proposal: also open the year of the angler's own latest catch.
+- Risks: small; the `season_review` flag is off.

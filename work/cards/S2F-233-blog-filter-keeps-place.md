@@ -419,3 +419,53 @@ Head `ee54cc44836c650bf7f3fdee0016f5e8da43709f`: main `2df9dcdd` (blog grades) m
 
 ### Next catch-up (noted 2026-12-30 08:33Z)
 Hold until PR 504 (S2F-240, season page, flag off) is live and Scott has answered the mutation check card. Then in one go: merge main, the check fix if he says yes inside this PR, and the season page's `SeasonReview#day_of` reads the day with `CatchTime.local` and `caught_at_zone`, with two examples (PR 504's description says how). That last part is a real change to S2F-230: review, QA, visual, CI and risk again.
+
+## Review (round 5, catch-up, 2026-12-30)
+Head `15e9ecf4110bf4187f8e0135794423225a84cdda` on main `ad1505a4c116ba3b7b593e4e4484c089c82f1c41`. This card's code was last approved up to `ee54cc44`.
+
+Verdict: approve
+
+Findings: none blocking. **This does not make the head mergeable: `CI gate` is red.** The failed jobs it lists are mutation 2, 3 and 4 of 4, all from the known gap on main (the runner leaves out `work/`), which waits for Scott. `XCUITest` was still running at the last look. The gate must be green before release.
+
+- **This card's code is unchanged.** The merge `b482200b` lost nothing from either side: it differs from git's own merge only in the three resolved conflicts (`docs/app_map.yml`, `docs/feature_flags.yml`, `e2e/journeys.spec.ts`), and each keeps both sides.
+- **New on this branch since then:** `a72a036c` and `15e9ecf4`, the season page on the catch's own day. That is S2F-230's change, judged in its card, "Review (season page and catch-up through PR 499, 2026-12-30)". It has no JavaScript and does not touch Back or scrolling.
+- **Not run here:** the blog tests on this head; QA has them.
+
+Review-only principles: 1 n/a, 2 n/a, 3 n/a, 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (this card's tests unchanged), 10 n/a, 11 ok (no new UI), 12 ok
+
+History: rounds 1 to 3 (`3d432b9a`, `3ba5b0fa`, `255e9de3`) approve; round 4 (`ee54cc44`) changes, for the mutation runner only.
+
+## Visual (head 15e9ecf4, 2026-12-30)
+Verdict: pass
+
+History: `3d432b9a`, `255e9de3` and `ee54cc44` pass. This is head `15e9ecf4110bf4187f8e0135794423225a84cdda` (with S2F-230) against main `ad1505a4`, which adds the season page: same scratch database and port.
+
+**Compared (25 pages x 4: desktop 1280 px and Pixel 7, light and dark):** the pages listed in S2F-230's section for this head. Twice at 1% tolerance, once at zero.
+
+**Differences: none is a breakage**
+- `/blog`, `/blog?tag=releases` and all six published posts: pixel-identical to main outside the masked dates, in all four. `blog-list.png`
+- `/agentic-flow`, zero tolerance only: **intended**, a side effect. "Test files" goes from 510 to 515. `agentic-flow-main-branch.png`
+- The season page, logbook dates, `/admin` and "When?" on `/catches/new`: **intended**, from S2F-230. The rest is noise that main also shows against itself. Details in that card.
+
+**Walk on this head (desktop and Pixel 7, light and dark):** filter the blog by Releases, open a post, go Back the moment it opens. The post opens at its top and the list is back at the reader's place every time (1,413 px on desktop, 2,095 px on the phone; criterion 1). No script errors. Main was not walked again: its jump to the top is recorded for `ee54cc44`.
+
+**Not looked at:** Forward, Back at a normal pace, the learning path page, the iOS app.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-233/visual/head-15e9ecf4/`
+
+## QA (round 5, 2026-12-30, head `15e9ecf4`)
+Verdict: pass (all four criteria). `CI gate` is red on this head, only from the known mutation problem.
+
+Head `15e9ecf4110bf4187f8e0135794423225a84cdda` on main `ad1505a4`. History: rounds 1 to 4 (`3d432b9a`, `3ba5b0fa`, `255e9de3`, `ee54cc44`) pass. No tests added, nothing pushed.
+
+| Criterion | Result | Evidence on this head |
+| --- | --- | --- |
+| 1. A quick Back keeps the place on the blog | pass | "going back the moment a post opens...": 20 of 20. With the module emptied: 3 of 3 failed, 1,442 px off. `restore_scroll.test.js` passes. |
+| 2. Normal Back, focus and status line unchanged | pass | "filtering the blog keeps the reader's place...": 20 of 20. `blog_list_controller.test.js` passes. |
+| 3. Scrolling is recorded again; other history entries never stop it | pass | `restore_scroll.test.js` passes; `e2e/turbo.spec.ts` "navigates without full reloads...", one run. |
+| 4. 20 runs in a row, normal and slowed 12 times | pass | Both blog tests: 40 of 40 at normal speed, 40 of 40 slowed (throttling not committed). |
+
+**Run here:** `bin/verify --fast` passed (4,896 examples, 0 failures, 64 pending; 459 Vitest). `yarn test` 586 passed. `yarn budget` passes, `application.js` at 167.2 of 167.2 kB. `bin/spec-for` was not run separately.
+**CI:** 3 of 4 mutation jobs fail for the reason given in round 4 (the runner's copy lacks `work/`); every other check is green.
+**Not covered:** Safari and the iOS app by hand. The blog was not walked by hand again on this head.
+The season page checks are in S2F-230's section for this head.

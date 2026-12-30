@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -556,3 +556,96 @@ PR 499, head `15e9ecf4110bf4187f8e0135794423225a84cdda`. PR 490's branch is unch
 **For the reviewer:**
 - PR 490 alone on main would leave the season page on the UTC day while the cards show the angler's day. Only PR 499 has the fix.
 - Which years have a page still goes by the UTC year (S2F-240's rule, unchanged). An angler ahead of UTC who logs a catch on the morning of January 1 finds it on the new year's page only once it is January 1 in UTC.
+
+## Review (season page and catch-up through PR 499, 2026-12-30)
+Head `15e9ecf4110bf4187f8e0135794423225a84cdda` (PR 499), which contains this card at `23d9b0ab`, on main `ad1505a4c116ba3b7b593e4e4484c089c82f1c41`. This card's code was last approved up to `ee54cc44`.
+
+Verdict: approve
+
+Findings: none blocking. **This does not make the head mergeable: `CI gate` is red** (last bullet).
+
+- **Merge `b482200b`:** nothing lost. Against git's own merge of the two parents, only the three conflicts differ, and each keeps both sides. The cards' added and removed lines are the same as at `ee54cc44`; only the logbook text in `docs/app_map.yml` is wrapped differently. `PersonalBests#species_summary` has both `within:` and the zone.
+- **Year and month edges:** right in all 598 zones the server knows, and without a zone, for 2025 and 2026: the first and last second of each year fall in the year and month of the catch's own day. No zone is more than 14 hours from UTC, so the day of margin in `app/services/season_review.rb:91` is enough.
+- **Zone missing, blank, unknown or an old name (planted in the database), with `catch_local_time` off:** no error. The first three count by UTC and the old name by its current zone, each as its logbook card does. The flag does not change how a stored zone is read, as criterion 4 says.
+- **Queries:** still at most three. A year of 5,000 catches took 2 queries (no spots in it) and about 0.3 s.
+- **Privacy:** no zone name in either year's page, nor in the test log of those requests.
+- **Tests:** committed before the code (`a72a036c`, then `15e9ecf4`). Going back to the UTC day fails 8 examples; taking away the day before the year or the day after it fails 3 and 5.
+- **Other places:** I found no other catch date shown from `caught_at` in UTC.
+- **`docs/feature_flags.yml`:** `season_review.rb` is added to the `catch_local_time` entry, which the card calls final. The entry is not on main yet, so no existing entry changes, and the line is true.
+
+The gap the developer left (which years have a page goes by the UTC year): **acceptable, no change asked.**
+- Tried with 8 AM on January 1 in Auckland: the card says Jan 1, 2026, the logbook links to 2025, that page says "No catches logged in 2025.", and `/logbook/2026` is a 404. One second after midnight UTC, the 2026 page shows the catch.
+- It lasts at most 14 hours a year, only for anglers ahead of UTC. Nothing is lost, and no link leads to the 404. It is S2F-240's own rule, and that flag is off.
+- West of UTC, the page of two years ago closes some hours before the angler's own New Year. Harmless.
+
+Run on this head, in my own copy: 1,326 examples (season, personal bests, catch time, spot patterns and routing specs), 0 failures, on the real clock and under each of the four `SPEC_CLOCK` values; `bin/e2e` "season review" and "catch time", 16 of 16 on desktop and phone; `bin/app-map --check`, RuboCop on the services and `bin/tests-accompany-code`: clean. Not run: `bin/verify --fast`, the blog journeys.
+
+- **`CI gate`: red.** The failed jobs it lists are mutation 2, 3 and 4 of 4, with `Errno::ENOENT` in the admin specs: the known gap (the runner leaves out `work/`), which waits for Scott. So these jobs prove nothing about `app/models/catch.rb` on this head. `XCUITest` was still running at the last look. The gate must be green before release.
+
+Optional:
+- `app/services/season_review.rb:98`: each row's zone is looked up twice, once for the year and once for the month. Keeping the day on the row would halve that; it only matters for very large logbooks.
+
+Review-only principles: 1 ok (the zone is not shown), 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok, 10 n/a (own catches only), 11 ok (journeys run at phone width), 12 ok
+
+History: earlier rounds are in the Review sections above; the last one, on `ee54cc44`, was `changes` for the mutation runner only, with this card's code approved.
+
+## Visual (head 15e9ecf4, 2026-12-30)
+Verdict: pass
+
+History: `a81bf04e`, `23d9b0ab` and `ee54cc44` pass. This is PR 499's head `15e9ecf4110bf4187f8e0135794423225a84cdda` against main `ad1505a4`: same scratch database and port, `season_review`, `catch_local_time` and the other catch flags on, browser in Los Angeles.
+
+**Compared (25 pages x 4: desktop 1280 px and Pixel 7, light and dark):** the suite's default pages, `/logbook/2025`, `/logbook/2026`, `/catches/new`, `/catches/1`, `/spots/new`, `/spots/510`, `/blog`, `/blog?tag=releases`, all six published posts, `/agentic-flow`. Twice at 1% tolerance, once at zero. Main was also compared with itself at zero.
+
+**Season page and logbook, with catches near New Year in Chicago, Los Angeles and Auckland (zones set in the database) and one without a zone**
+- `/logbook/2025` (every run) and `/logbook/2026` (zero tolerance only): **intended** (criterion 5). 8:00 PM in Chicago and 8:30 PM in Los Angeles on Dec 31 move from January 2026 to December 2025; 8 AM on Jan 1 in Auckland moves from December 2025 to January 2026; a May 31 evening moves from June to May. The catch without a zone stays. Totals, species, month bars, top spot and baits follow. The 2025 page is 49 px shorter only because it lists two baits, not three. `season-desktop-2026-main-branch-2025-main-branch.png`, `season-phone-main-branch.png`
+- `/catches`, zero tolerance only: **intended**. Only the card dates change, and those I read match the season page. `logbook-phone-main-branch-dark.png`
+- Server clock set to 2 January 2027, an angler whose one catch is from 8 PM on Dec 31: main links "Your 2027 season" and says "No catches logged in 2026."; here the link is "Your 2026 season", the page says 1 catch, and the card says Dec 31, 2026. **Intended**. `january-2-phone-main-then-branch.png`
+- Logbook to season to the other year, walked on desktop, Pixel 7 and a 360 px phone, light and dark, on both clocks: no sideways scroll, no script errors. I opened a sample of these screenshots, light and dark: cards, bars and buttons are in order and dark text is readable. At 360 px the two links at the foot stack. `season-dark-phone-desktop.png`
+
+**Other differences**
+- `/admin`, every run: **intended** (criterion 6). The Catch times panel matches its neighbours, light and dark. The page is 227 px taller on desktop, 364 px on the phone. With that shift taken out, the lines that still differ clearly (18 on desktop light, 9 on phone dark, all opened) are the same text, drawn slightly off. `admin-catch-times.png`, `admin-lines-main-above-branch.png`
+- `/catches/new`, zero tolerance only: **intended** (criterion 1), only the "When?" digits. 8:30 PM on Dec 31 survives a refused save in all four. `catch-form.png`
+- `/agentic-flow`, zero tolerance only: **intended**, a side effect. "Test files" goes from 510 to 515.
+- `/profiles` (order of anglers; also in one 1% run, phone dark) and a one-step colour difference on `/trips`: **noise**. Main differs from itself in the same way.
+- Every other page is pixel-identical outside the masks (maps, charts, `time` elements).
+
+**Already on main, not this card:** the floating "Mark Spot" button covers a few month names, or part of the "Catches by month" heading on desktop, until you scroll. The Trophy Case hint in three columns and "highlighted fields" with nothing highlighted are still there.
+
+**Not looked at:** a New Year catch saved through the form (QA's), the win-back email, the shared page for a catch with a zone, flags off, the offline save, the iOS app. The suite's feed uses its fixed anchor only. Map tiles are blocked in this session.
+
+Screenshots: `/mnt/project-files/feature-loop-2026-12-28/S2F-230/visual/head-15e9ecf4/`
+
+## QA (round 4, 2026-12-30, PR 499's head `15e9ecf4`)
+Verdict: pass (all six criteria). `CI gate` is red on this head, only from the known mutation problem (below).
+
+Head `15e9ecf4110bf4187f8e0135794423225a84cdda` on main `ad1505a4`. History: rounds 1 to 3 (`a81bf04e`, `23d9b0ab`, `ee54cc44`) pass. No tests added, nothing pushed.
+
+| # | Result | Evidence on this head |
+| --- | --- | --- |
+| 1 | pass | "catch time: an evening catch keeps its own day", New York and Los Angeles, desktop and phone; request and Vitest examples |
+| 2 | pass | "a simple catch waits and is logged once", desktop and phone; `catch_time_spec.rb`, `offline_catch_form_controller.test.js` |
+| 3 | pass | "a refused save keeps the time", "editing from another time zone changes nothing", "Back keeps what the angler left in the form", desktop and phone; request examples |
+| 4 | pass | `catch_local_time_spec.rb`, `catch_spec.rb`, `catch_time_spec.rb`; in the browser, the form with the flag off and catches with and without a zone |
+| 5 | pass | `catch_local_time_spec.rb` (one example per place, the season page now among them), the service specs, and the season page checks below |
+| 6 | pass | admin journey, desktop and phone; request, Sentry, filter and admin specs; no zone name in the season page's source |
+
+**Season page in a browser** (Chromium, desktop and Pixel 7, throwaway script, 8 of 8 passed). Catches were logged and edited through the real forms. After each step the days on the logbook cards were compared with the expected days, then with both years' pages (total, months, each species' count and best date) and the logbook link.
+
+| Case | Result |
+| --- | --- |
+| Los Angeles: Dec 31 2025 8:30 PM; Jan 31 9:00 PM, May 31 8:30 PM, Nov 30 11:59 PM 2026 | Each counts in its own month and year |
+| Ahead of UTC: Auckland Jan 1 8:00 AM, Jul 1 6:00 AM, Dec 31 11:59 PM; Kiritimati (UTC+14) both sides of midnight at New Year | Same |
+| No zone (logged with `catch_local_time` off): Dec 31 11:30 PM, Jan 1 4:30 AM | Counts on its UTC day, as its card shows |
+| Edited into another year: from a phone in Tokyo and in Kiritimati, with a zone and without | Leaves the old year's page and joins the new one |
+| Both flags on; only `season_review`; only `catch_local_time`; both off | Card days are the same in all four. Page and link are there only with `season_review` on; otherwise no link and a 404 |
+| Server clock at the 2027 New Year, both flags on, Los Angeles, Dec 31 8:45 PM, form left alone | Card Dec 31, 2026; link opens 2026, which has the catch; 2027 is empty. In March the link opens 2027 |
+
+- Another angler's page shows none of it, signed out goes to sign-in, the iOS app's user agent gets the same page, axe finds nothing, no sideways scroll.
+- **The checks can fail:** with `season_review.rb` from before the fix, the Los Angeles and ahead-of-UTC runs both failed (2025 said "No catches logged").
+
+**Known limit, seen in the browser, not blocking:** at 8:30 AM on January 1, 2027 in Auckland it is still 2026 in UTC. The card says Jan 1, 2027, the link opens 2026, that page says "No catches logged in 2026.", and `/logbook/2027` is a 404. Once it is 2027 in UTC, page, card and link agree. This is S2F-240's rule that years open by UTC; it lasts at most 14 hours a year, and only for zones ahead of UTC.
+
+**Run here:** `bin/verify --fast` passed (4,896 examples, 0 failures, 64 pending; 459 Vitest). Both cards' changed Ruby specs plus the two season review specs: 726 examples, 0 failures, on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`. `bin/e2e` for the season, catch time, offline and admin journeys and the Turbo test: 45 passed. `yarn test` 586 passed. `bin/spec-for` was not run separately.
+**CI:** 3 of 4 mutation jobs stop at `app/controllers/admin/base_controller.rb`, "failed without any mutation" (`Errno::ENOENT`), before testing their mutants. The fourth killed all of its own. So most mutants are untested on this head; `bin/mutation-test` was not run here. Every other check is green.
+**Not covered:** Safari and the real iOS app; the New Year clock runs with a flag off; the clock was moved in the app and the browser, not in Postgres.
+**Screenshots:** `/mnt/project-files/feature-loop-2026-12-28/S2F-230/qa-15e9ecf4/`
