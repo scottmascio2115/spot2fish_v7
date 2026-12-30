@@ -18,12 +18,12 @@ RSpec.describe 'The blog workflow' do
   let(:judge) { read.call('.claude/agents/blog-judge.md') }
 
   describe 'the order of the steps' do
-    it 'is idea, worth it, write, review, grade, LinkedIn, Scott, publish' do
+    it 'is idea, worth it, write, review, grade, LinkedIn, last read, Scott, publish' do
       headings = skill.scan(/^## \d\. (.+)$/).flatten
 
       expect(headings).to eq(['Get an idea', 'Confirm it is worth a post', 'Write the blog post',
                               'Adversarial review', 'Grade it until it averages an A', 'Write the LinkedIn post',
-                              'Give Scott both drafts', 'Publish, only on his yes'])
+                              'One last read-through', 'Give Scott both drafts', 'Publish, only on his yes'])
     end
 
     it 'spawns the right agent in each step' do
@@ -94,7 +94,7 @@ RSpec.describe 'The blog workflow' do
     expect(review).to include('Learning path check', 'on every post once its text is settled', 'one path at most',
                               'Next step of a path', 'Start of a new path', 'No path')
     expect(review.index('Learning path check')).to be < review.index('`blog-ux-reviewer`')
-    expect(skill[/^## 7\. .*?(?=^## 8\. )/m]).to include('which learning path it joins and why (or why none)')
+    expect(skill[/^## 8\. .*?(?=^## 9\. )/m]).to include('which learning path it joins and why (or why none)')
   end
 
   # Scott, 2026-12-27: run the UX reviewer on each blog post.
@@ -110,8 +110,18 @@ RSpec.describe 'The blog workflow' do
     grading = skill[/^## 5\. .*?(?=^## 6\. )/m]
     expect(grading).to include('blog:questions', 'blog:ready', 'only when the overall grade is an A', 'start over at 1',
                                "Don't send the draft", 'a B or better in every category')
-    expect(skill[/^## 7\. .*?(?=^## 8\. )/m]).to include('Only once `bin/rails "blog:ready[<slug>]"` passes',
-                                                         'its overall grade and any category below a B')
+    handover = skill[/^## 8\. .*?(?=^## 9\. )/m]
+    expect(handover).to include('the last read-through passed', '`bin/rails "blog:ready[<slug>]"` passes',
+                                'its overall grade and any category below a B')
+  end
+
+  # Scott, 2026-12-29: "the final step in each blog post creation should be one
+  # last adversarial read through to ensure everything flows".
+  it 'ends with a fresh adversarial read of the finished post, and nothing changes after it' do
+    last_read = skill[/^## 7\. .*?(?=^## 8\. )/m]
+    expect(last_read).to include('fresh `blog-critic`', 'only the path', 'whether the post flows',
+                                 'Nothing in the post changes after this read')
+    expect(last_read).to include('the grade in step 5 again, and then this read again', "Don't send the draft")
   end
 
   it 'never lets a post earn its grade by moving the bar' do

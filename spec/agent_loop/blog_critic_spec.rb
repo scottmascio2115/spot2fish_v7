@@ -53,6 +53,6 @@ RSpec.describe 'The blog critic' do
     step = skill[/^## 4\. Adversarial review\n(.*?)^## /m, 1]
 
     expect(step).to include('`blog-critic`', 'only the path', 'two rounds', 'Scott')
-    expect(skill.index('## 4. Adversarial review')).to be < skill.index('## 7. Give Scott both drafts')
+    expect(skill.index('## 4. Adversarial review')).to be < skill.index('## 8. Give Scott both drafts')
   end
 end
