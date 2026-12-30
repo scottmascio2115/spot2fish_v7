@@ -44,6 +44,9 @@ module RouteCoverage
 
   OUTPUT_PATH = 'coverage/route_hits.json'
 
+  # What fills a dynamic segment whose route constraint refuses '0'.
+  SEGMENT_SAMPLES = { year: '2026' }.freeze
+
   # One route that dispatches to a controller. The sweeping specs in
   # spec/routing build a request from it: #path fills every dynamic segment.
   Entry = Struct.new(:key, :verb, :route) do
@@ -52,7 +55,7 @@ module RouteCoverage
     end
 
     def path(params = {})
-      route.format(segments.index_with { |name| params.fetch(name, '0') })
+      route.format(segments.index_with { |name| params.fetch(name) { SEGMENT_SAMPLES.fetch(name, '0') } })
     end
 
     def label

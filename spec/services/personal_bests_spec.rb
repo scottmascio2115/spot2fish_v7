@@ -544,6 +544,25 @@ RSpec.describe PersonalBests do
       expect(summary).to eq([])
     end
 
+    # S2F-240: the season page ranks one year's catches with it.
+    it '#species_summary ranks only the given catches, never another angler\'s' do
+      log(length: 30)
+      kept = log(length: 12)
+      unmeasured = log(fish: bass)
+      stranger = log(length: 40, user: create(:user))
+
+      rows = described_class.new(user).species_summary(within: [kept.id, unmeasured.id, stranger.id])
+
+      expect(rows.map { |row| [row.name, row.catch_count, row.best_id] })
+        .to eq([['Black Crappie', 1, kept.id], ['Largemouth Bass', 1, nil]])
+    end
+
+    it '#species_summary within no catches is empty without a query' do
+      log(length: 30)
+
+      expect(count_queries { expect(described_class.new(user).species_summary(within: [])).to eq([]) }).to eq(0)
+    end
+
     describe '.species_summary_for' do
       it "is the owner's rows when their logbook page has a catch" do
         log(length: 10)
