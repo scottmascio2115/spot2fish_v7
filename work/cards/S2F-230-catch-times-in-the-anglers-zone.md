@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -518,3 +518,41 @@ Head `ee54cc44836c650bf7f3fdee0016f5e8da43709f`: this card (`23d9b0ab`) and S2F-
 **Run here:** `bin/e2e` "catch time", "catch form offline" and the admin journey: 36 passed. The PR's Ruby specs plus main's blog grade and admin dashboard specs: 717 examples, 0 failures, on the real clock and under each of `utc-midnight`, `month-end`, `year-end`, `leap-day`. `bin/verify --fast` passed (4,829 examples, 0 failures, 64 pending). `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed.
 **Not covered:** Safari and the real iOS app; the five zones by hand and the flag switched off in a browser were not repeated (round 2).
 **Screenshots:** `/mnt/project-files/feature-loop-2026-12-28/S2F-233/qa-ee54cc44/` (both panels in the four states, desktop and phone).
+
+## Dev (season page and catch-up through PR 499, 2026-12-30)
+PR 499, head `15e9ecf4110bf4187f8e0135794423225a84cdda`. PR 490's branch is unchanged (`23d9b0ab`) and is contained in it.
+
+**Merge:** main `ad1505a4` (v334, S2F-240's season page) with a merge commit. Three conflicts, each two additions in the same place (`docs/app_map.yml`, `docs/feature_flags.yml`, `e2e/journeys.spec.ts`); both sides kept. `PersonalBests#species_summary` merged by itself and has both `within:` and the zone.
+
+**Changed beyond the merge (criterion 5):**
+- `app/services/season_review.rb`: `caught_at_zone` in `COLUMNS`; `#day_of` asks `CatchTime.local`. The year, the month and the logbook link's January rule follow from it.
+- `docs/app_map.yml` notes, and `season_review.rb` in the `catch_local_time` file list in `docs/feature_flags.yml`.
+- The body of PR 499 says it changes the season page.
+
+**Checked, no change needed:**
+- The SQL range is already a day wider than the year on each side, which covers UTC+14 and UTC-12. New examples hold it there.
+- The best's date on the page comes from `species_summary`, so it has the zone.
+- The only new `caught_at` readers from main since `f441ef7a` are `SeasonReview` and its view.
+
+**Red first:** `bin/rspec` on the four spec files below, before the code: 133 examples, 8 failures.
+- season_review_spec "8 pm on New Year's Eve in Chicago ...": expected December 1, got all zeros
+- season_review_spec "8 am on New Year's Day in Auckland ...": expected January 1, got all zeros
+- season_review_spec "finds the first and last second of the year in the zones furthest from UTC": expected January 1 and December 1, got all zeros
+- season_review_spec "a month end falls in the month of the catch's own zone ...": expected [1, 0], got [0, 1]
+- season_review_spec "links last year by the catch's own day": expected 2027, got 2026
+- season_reviews_spec "agrees with the date on the logbook card at New Year in the catch's own zone ...": expected Dec 3, got Dec 4
+- season_reviews_spec "in January a catch of New Year's Eve in the angler's zone links last year": expected /logbook/2025, got /logbook/2026
+- catch_local_time_spec "the season page: the month and the date of the best": expected 3 in May, got 3 in June
+- `bin/e2e e2e/journeys.spec.ts -g "New Year's Eve in Los Angeles"`: the old year's page said "No catches logged in 2025." (desktop and phone)
+- Not red first: personal_bests_spec "within some catches gives the best's day in the catch's own zone" passed at once, because the merge already kept both sides. It fails when the zone is taken out.
+
+**Run here (2026-12-30):**
+- The four spec files: 133 examples, 0 failures, on the real clock and under `utc-midnight`, `month-end`, `year-end`, `leap-day`.
+- `bin/e2e` "season review", "catch time", "catch form offline": 40 passed.
+- `bin/verify --fast`: passed, 4,896 examples, 0 failures, 64 pending; Vitest 459 passed.
+- `yarn budget`, `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code --base origin/main`: passed.
+- `CI gate`: not waited for. The mutation jobs are expected to be red (the runner leaves `work/` out of its copy); no gate file was touched, and `bin/mutation-test` was not run on this head.
+
+**For the reviewer:**
+- PR 490 alone on main would leave the season page on the UTC day while the cards show the angler's day. Only PR 499 has the fix.
+- Which years have a page still goes by the UTC year (S2F-240's rule, unchanged). An angler ahead of UTC who logs a catch on the morning of January 1 finds it on the new year's page only once it is January 1 in UTC.
