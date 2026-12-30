@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -649,3 +649,24 @@ Head `15e9ecf4110bf4187f8e0135794423225a84cdda` on main `ad1505a4`. History: rou
 **CI:** 3 of 4 mutation jobs stop at `app/controllers/admin/base_controller.rb`, "failed without any mutation" (`Errno::ENOENT`), before testing their mutants. The fourth killed all of its own. So most mutants are untested on this head; `bin/mutation-test` was not run here. Every other check is green.
 **Not covered:** Safari and the real iOS app; the New Year clock runs with a flag off; the clock was moved in the app and the browser, not in Postgres.
 **Screenshots:** `/mnt/project-files/feature-loop-2026-12-28/S2F-230/qa-15e9ecf4/`
+
+Review, 2026-12-30: PR 499 head `a3c321f2295bfb0806538dca430f7627ea498822` on main `c0485d97`: approve. This card's code is the same as approved at `15e9ecf4`; the new mutation runner change is judged in S2F-233, "Review (round 6)". `CI gate` was still running.
+
+## QA (round 5, 2026-12-30, PR 499's head `a3c321f2`)
+Verdict: pass (all six criteria). `CI gate` was still running at 14:36Z, waiting for XCUITest; every other check that applies is green, all 4 mutation jobs among them (red in round 4).
+
+Head `a3c321f2295bfb0806538dca430f7627ea498822` on main `c0485d97`. History: rounds 1 to 4 (`a81bf04e`, `23d9b0ab`, `ee54cc44`, `15e9ecf4`) pass. No file in `app/`, `config/`, `lib/`, `db/` or `e2e/` changed since `15e9ecf4`, so the round 4 results carry over. The journeys below ran again once, on desktop and phone. No tests added, nothing pushed.
+
+| # | Result | Run again on this head | Carried over from `15e9ecf4` |
+| --- | --- | --- | --- |
+| 1 | pass | "an evening catch keeps its own day", New York and Los Angeles | request examples under the four clocks |
+| 2 | pass | all "catch form offline" journeys | `catch_time_spec.rb` under the four clocks |
+| 3 | pass | "a refused save keeps the time", "editing from another time zone changes nothing", "Back keeps what the angler left in the form" | request examples under the four clocks |
+| 4 | pass | nothing in a browser | flag off, and catches with and without a zone, in the browser; request, model and service specs |
+| 5 | pass | the three season review journeys | one request example per place; the season page checks in a browser |
+| 6 | pass | nothing in a browser | admin journey; request, Sentry, filter and admin specs |
+
+**Run here:** those journeys, 40 of 40 passed (2 workers). `bin/verify --fast` passed (4,897 examples, 0 failures, 64 pending; 459 Vitest). The four `SPEC_CLOCK` runs were not repeated.
+**Known limit** from round 4 (New Year's morning ahead of UTC) is unchanged and not blocking.
+**Not covered:** Safari and the real iOS app.
+The mutation check change is tested in S2F-233's section for this head.

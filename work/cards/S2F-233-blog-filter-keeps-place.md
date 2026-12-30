@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: in_review
+status: in_checks
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
@@ -490,3 +490,52 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/499, head `7e4f69ac77ac
 **CI gate:** not waited for; it started with this push.
 
 **For the orchestrator:** `main` moved to `c0485d97` (PR 487, blog post Part 2) during this work. It is not merged into this branch; git reports no conflict.
+
+## Review (round 6, safety check change and catch-up, 2026-12-30)
+Head `a3c321f2295bfb0806538dca430f7627ea498822` (PR 499) on main `c0485d97944c04a59368638c89a89ab6b27ec12f`. Last approved: `15e9ecf4` on `ad1505a4`.
+
+Verdict: approve
+
+Findings: none blocking. **Not mergeable until `CI gate` is green:** when this was written the four mutation jobs, both RSpec jobs, Playwright and XCUITest were unfinished, with nothing red.
+
+**Diff identity: same.** `ad1505a4..7e4f69ac` and `c0485d97..a3c321f2`; `bin/catch-up-check` says clean, and so does a direct comparison without `index` lines. The merge is git's own merge of its two parents, unedited. Apart from the two mutation runner files, the diff is also the one approved at `15e9ecf4`.
+
+**The gate change (`b65b2b93`, `7e4f69ac`) does what the approval quoted in the review request says, and nothing wider.** I did not see the decision card itself. It stays a `gate_integrity` stop, so the releaser confirms the approval.
+- **Pattern, `script/agent_loop/mutation_runner.rb:20`:** old and new compared on every path in the repository's history (2,234) and 1,292 made-up ones. They differ only for paths under `work/announcements/`, which are now kept. Nothing that was copied before is skipped now. The `x` flag drops only the line break; the escapes are intact.
+- **The check is no weaker:** mutants, specs, time limits, how results are counted and `config/mutation.yml` are untouched. Specs must still pass unmutated first. The copy gains 20 small files (0.9 MB).
+- **Run here on `app/controllers/admin/base_controller.rb`:** old runner stops with `Errno::ENOENT`, "failed without any mutation"; new runner kills 3 of 3. The other subjects were not run here; the developer reports parts 2 to 4 without a survivor.
+- **Test, `spec/agent_loop/mutation_spec.rb:222`:** committed first, runs the real copy step, and fails with the old pattern. It also fails when all of `work/` is kept, when the lookahead loses its last slash or its anchor, and when `.github` is no longer skipped.
+- **PR body:** describes the change plainly near the top: what, why, test, proof, and Scott's approval.
+
+Run on this head, in my own copy and databases: `mutation_spec.rb` 35 examples, 0 failures; blog, admin, season page and catch time request specs 182, 0 failures; RuboCop on both files and `bin/app-map --check` clean. Not run: the blog browser tests (QA has them) and `bin/verify --fast`.
+
+Optional:
+- `spec/agent_loop/mutation_spec.rb:203`: the comment "What the weekly mutation-tester agent starts from" belongs to the block at line 231; the new block was put between them.
+- PR body, "What": "no other gate file, threshold ... changes" is true of the gate change, but the same PR raises the `application.js` limit by 100 B (explained under "Bundle"). "In this change" would avoid a misreading.
+
+Review-only principles: 1 n/a, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 n/a, 9 ok (failed first, and again here with the old pattern), 10 n/a, 11 n/a, 12 ok
+
+History: rounds 1 to 3 and 5 (`3d432b9a`, `3ba5b0fa`, `255e9de3`, `15e9ecf4`) approve; round 4 (`ee54cc44`) changes, for the mutation runner only, now answered.
+
+## QA (round 6, 2026-12-30, head `a3c321f2`)
+Verdict: pass (all four criteria, and the mutation check change). `CI gate` was still running at 14:36Z, waiting for XCUITest; every other check that applies is green, all 4 mutation jobs among them.
+
+Head `a3c321f2295bfb0806538dca430f7627ea498822` on main `c0485d97`. History: rounds 1 to 5 (`3d432b9a`, `3ba5b0fa`, `255e9de3`, `ee54cc44`, `15e9ecf4`) pass. No file in `app/`, `config/`, `lib/`, `db/` or `e2e/` changed since `15e9ecf4`. No tests added, nothing pushed.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. A quick Back keeps the place on the blog | pass | Run again: "going back the moment a post opens...", 5 of 5 as committed, 5 of 5 on desktop, 5 of 5 on Pixel 7. The run with the fix taken out carries over from `15e9ecf4`. |
+| 2. Normal Back, focus and status line unchanged | pass | Run again: "filtering the blog keeps the reader's place...", the same 15 of 15. |
+| 3. Scrolling is recorded again; other history entries never stop it | pass | Vitest ran again in `bin/verify --fast`. `e2e/turbo.spec.ts` carries over from `15e9ecf4`. |
+| 4. 20 runs in a row, normal and slowed 12 times | pass | Carries over from `15e9ecf4` (40 of 40 each). Not repeated: 5 runs per size here, none slowed. |
+
+The committed blog tests always use a 390x844 window. For the desktop (1280x720) and Pixel 7 runs, that line was taken out in a scratch copy. The new Part 2 post is published, so it was in the list.
+
+**Mutation check change (`b65b2b93`, `7e4f69ac`):**
+- `bin/mutation-test --subject app/controllers/admin/base_controller.rb` works: 3 of 3 killed, exit 0.
+- With `mutation_runner.rb` as on main, in a scratch copy: the new example fails (`got: ["app/models/spot.rb"]`; 35 examples, 1 failure), and the same mutation command stops at "failed without any mutation", exit 2. Without `work/announcements/`, the admin example it stopped at fails on the missing `voice_reference.yml`.
+- On this head `mutation_spec.rb` passes, 35 examples.
+
+**Run here:** `bin/verify --fast` passed (4,897 examples, 0 failures, 64 pending; 459 Vitest). It includes `bin/spec-for --no-system`.
+**Small, not blocking:** in `mutation_spec.rb` the comment "What the weekly mutation-tester agent starts from" now sits above the new `Worker` block, not the block it describes.
+**Not covered:** Safari and the iOS app by hand.
