@@ -38,7 +38,7 @@ Over those ten days GitHub ran the checks 351 times. I picked 60 of those runs a
 
 That many checks caused a problem of its own. The checks are split across 20 workflows, which are the files that tell GitHub what to run, and it's easy for an agent to look at the wrong one, see green and move on. So one check, called the CI gate, waits for all the others, and an agent can only merge when that one is green.
 
-That took care of the tests, but the agents and their copies of the app were still on my laptop. So the second move was running them in [Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web). Each session gets its own container, a small throwaway computer, with Postgres and Redis on it. A [startup script](https://github.com/scottmascio2115/spot2fish_v7/blob/main/.claude/hooks/session-start.sh) in the repo installs the right Ruby, Node, gems and test database. All I see of it is a browser tab.
+That took care of the tests, but the agents and their copies of the app were still on my laptop. So the second move was running them in [Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web). Each session gets its own container, a small throwaway computer, with Postgres and Redis on it. A [startup script](https://github.com/scottmascio2115/spot2fish_v7/blob/main/.claude/hooks/session-start.sh) in the repo installs the right Ruby, Node, gems and test database. All I see is a browser tab.
 
 ![Before and after: where the agents and the tests run](/blog/less-local-compute-for-ai-agents/01-where-the-work-runs.jpg)
 
@@ -56,7 +56,7 @@ Code can get lost the same way. Anything that isn't pushed can disappear when a 
 
 Starting over has a cost too. A brand new container needs about five minutes to build the right Ruby before it can run anything. Setup can also fail partway, so the startup script logs what's missing and carries on, and the agent still gets a session it can work in.
 
-If you want to try this yourself, I'd start with the tests and leave the agents where they are for now. This is the order I'd go in:
+If you want to try this yourself, I'd start with the tests and move the agents later. This is the order I'd go in:
 
 1. Time your full test run, and count how many times a day your agents start it.
 2. Have the agents run only the tests for what they changed, and move the full run to GitHub Actions.

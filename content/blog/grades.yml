@@ -103,7 +103,7 @@ roll-back-first-debug-second:
       quote: "I still can't say how well the gate catches a release that's really broken"
 
 how-i-built-my-ai-agent-workflow:
-  digest: "5083dfb75980bd72"
+  digest: "d8e8c124b84d0b9b"
   graded_on: 2026-12-29
   checks:
     takeaway:
@@ -201,7 +201,7 @@ how-i-built-my-ai-agent-workflow:
       quote: "The two reviewers don't compare metrics between stages"
 
 less-local-compute-for-ai-agents:
-  digest: "1857bf57d913339e"
+  digest: "2656640a1eefb1cc"
   graded_on: 2026-12-29
   checks:
     takeaway:

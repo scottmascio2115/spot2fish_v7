@@ -54,7 +54,7 @@ By December 20 the [release notes](https://github.com/scottmascio2115/spot2fish_
 
 The agents depend on the written strategy more than on anything else I gave them. When it lived in my head, I was the only one deciding, and it didn't matter that parts of it were fuzzy. Once an agent was choosing what to build, the fuzzy parts showed up as odd picks.
 
-The upside is that a clear rule can catch things I would've missed. My list of things we'll never build includes fake activity. On the second day of running on its own, the judge sent back a card for a "welcome back" feature because it would have counted activity from the app's own starter accounts as if it came from your friends. I hadn't thought of that.
+The upside is that a clear rule can catch things I'd have missed. My list of things we'll never build includes fake activity. On the second day of running on its own, the judge sent back a card for a "welcome back" feature because it would have counted activity from the app's own starter accounts as if it came from your friends. I hadn't thought of that.
 
 ## Technical lesson learned
 
