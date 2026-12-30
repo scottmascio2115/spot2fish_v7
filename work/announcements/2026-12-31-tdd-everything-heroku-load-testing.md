@@ -1,6 +1,7 @@
 ---
 source: blog:tdd-everything-heroku-load-testing
-status: approved
+status: posted
+urn: urn:li:share:7544046314234368000
 approved_by: scott
 blog: content/blog/2026-12-31-tdd-everything-heroku-load-testing.md
 images:
