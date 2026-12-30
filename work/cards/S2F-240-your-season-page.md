@@ -1,7 +1,7 @@
 ---
 id: S2F-240
 title: An angler can open "Your 2026 on the water", a private page that sums up their season from their own logbook
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-240-your-season-page
 depends_on: []          # does not wait for PR 499; see "Order with PR 499"
@@ -167,3 +167,31 @@ For PR 499: if this merges first, its catch-up must move `SeasonReview#day_of` t
 
 Optional:
 - `app/views/season_reviews/show.html.erb`, short page: with posting suspended, the button's `card-body` renders empty. Put the `if can_log` around the div.
+
+## QA
+2026-12-30, round 1, head 7f16de52 (`CI gate` green). No commits pushed.
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | The year summed up, own catches only | pass | All named specs exist and pass; journey passes on desktop and phone. By hand: 25 catches, 5 species, months, baits and top spot equal separate SQL on the same data; a co-owner's 6 catches at the top spot do not show |
+| 2 | Day of the logbook card decides year and month | pass | Named specs pass, also with `SPEC_CLOCK` utc-midnight, month-end, year-end, leap-day. By hand: a catch at 23:20 UTC on Dec 31, 2025 is in 2025's December |
+| 3 | Top spot only while owned; no place or map | pass | Named specs and the privacy sweep pass; the spot link opens the spot |
+| 4 | Thin year, no catches, posting suspended | pass | Named specs and journey pass. By hand on phone and desktop: "You logged 2 catches in 2026.", "No catches logged in 2026.", no log button in either page's content when suspended |
+| 5 | Logbook link and links between years | pass | Named specs pass (January, February, March by clock travel). By hand in December: link, other year, back links, log button |
+| 6 | Only two years; flag off; signed out; terms | pass | Named specs pass. By hand: 2024, 2027, 0000 are 404; flag off gives a 404 and no logbook link; signed out goes to sign-in |
+
+Ran: season, bait, personal bests and spot patterns specs with `spec/routing` (1240 examples, 0 failures, real clock and four `SPEC_CLOCK` values); `bin/verify --fast` passed; `bin/spec-for --no-system` over the card's app files and routes (1188 examples, 0 failures); both season journeys; all of `e2e/gates`. System specs not run here (green in CI).
+
+Tests are worth the tick: 12 one-line breaks in a scratch copy (thresholds, January/February rule, open years, owner scope, deleted spot, tie order, suspended button, frame check, flag check) each failed at least one example. No file is in `config/mutation.yml`.
+
+By hand: axe clean in all states; full page also in dark theme; no page overflow at 320, 390 and 1280 px; no script errors. Screenshots: `/mnt/project-files/season-review/page-phone.png`, `page-desktop.png`.
+
+Posting suspended, short page: the empty `card-body` does not look broken. It reads as even padding under the sentence. The reviewer's tidy-up stays optional.
+
+Not blocking:
+- A bait typed as one unbroken 78-character word is cut off at the card edge on a phone; its count still shows.
+- `e2e/gates/accessibility.spec.ts` "admin pages" (light theme) fails here on `/admin/ai_usage`, `#chart-2`, contrast 2.84. The same failure came twice out of two runs on `origin/main` (2df9dcdd), so it is not from this card; it was green in CI on this head. Cause not looked into.
+
+Extra tests, not committed: `/mnt/project-files/season-review/S2F-240-extra-specs.patch` adds 3 passing examples to `spec/requests/season_reviews_spec.rb`: a spot only shared with the angler is never named, names show as text not markup, and the flag at `admins` opens the page for an admin only. Worth adding, not required.
+
+Verdict: pass
