@@ -1,7 +1,7 @@
 ---
 id: S2F-240
 title: An angler can open "Your 2026 on the water", a private page that sums up their season from their own logbook
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released         # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-240-your-season-page
 depends_on: []          # does not wait for PR 499; see "Order with PR 499"
@@ -241,3 +241,7 @@ Verdict: pass (privacy-auditor, 7f16de52 vs origin/main 2df9dcdd, static read). 
 ## Release
 - 2026-12-30 releaser: before merge, live is Heroku v333, commit 2df9dcddd50dfb9f1826ed62d15e21f1643e519d (rollback target). Re-checked head 7f16de52: QA pass, risk auto_merge, hard_stops [], Visual pass, Privacy no findings, CI gate success, up to date with main, slot free.
 - 2026-12-30 releaser: merged 08:35:15Z, merge commit ad1505a4c116ba3b7b593e4e4484c089c82f1c41; release-watcher next
+- 2026-12-30 release-watcher: Status: released. Merge ad1505a4c116ba3b7b593e4e4484c089c82f1c41; Heroku v334 (08:39:01Z), previous v333 (2df9dcdd). `CI gate` on main for this sha: success (08:37:32Z, before the release).
+- 2026-12-30 release-watcher: post-deploy gate https://github.com/scottmascio2115/spot2fish_v7/actions/runs/52713651381 success (post-deploy-check HEALTHY, 26 checks, revision ad1505a4; Playwright 81 passed).
+- 2026-12-30 release-watcher: Sentry watch, --since 08:39:01Z, all healthy: window 1 9 min, 6 checks (08:49:33Z); window 2 8 min, 5 checks (08:58:14Z); window 3 8 min, 5 checks (09:06:27Z); window 4 5 min, 4 checks (09:12:32Z). Weak evidence: no error events received since 2026-12-17 (I-163). monitor.yml's latest run is before the release (2026-12-29, green).
+- 2026-12-30 release-watcher: not checked live: signed out /logbook/2026 going to sign-in. This session's network policy rejects the production host, and the gate does not open that page. Nothing undone; `season_review` not touched.
