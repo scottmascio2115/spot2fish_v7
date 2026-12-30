@@ -585,6 +585,9 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     end
   end
 
+  # The A to F grades of every blog post, newest first (BlogGrade; no queries).
+  def blog_grades = BlogGrade.for_all_posts
+
   # [page key, label, can show publicly] for each counted page.
   def blog_view_pages
     [[BlogPageView::AGENTIC_FLOW, 'Agentic workflow page (/agentic-flow)', true],

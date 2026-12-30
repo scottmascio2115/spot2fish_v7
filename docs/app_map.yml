@@ -1443,6 +1443,9 @@ features:
       - app/models/career_change_story.rb
       - app/models/concerns/blog_post_checks.rb
       - app/models/blog_page_view.rb
+      - app/services/blog_grade.rb
+      - app/services/blog_grade_measures.rb
+      - lib/tasks/blog.rake
       - app/javascript/controllers/blog_view_controller.js
       - app/javascript/controllers/blog_list_controller.js
       - db/migrate/20261221010000_create_blog_page_views.rb
@@ -1457,6 +1460,9 @@ features:
       - spec/models/blog_page_spec.rb
       - spec/models/blog_path_spec.rb
       - spec/models/blog_page_view_spec.rb
+      - spec/services/blog_grade_spec.rb
+      - spec/services/blog_grade_measures_spec.rb
+      - spec/tasks/blog_rake_spec.rb
       - spec/requests/blog_addresses_spec.rb
       - spec/requests/blog_spec.rb
       - spec/models/career_change_entry_spec.rb
@@ -1512,6 +1518,16 @@ features:
       dashed boxes (career_change/_gap) are parts only Scott can write: a spec stays red while one is left.
       The posts that follow the story (CareerChangePost, content/blog/career-change/*.md) go live one at a time
       with `published: true` and a `date`; until then they show in development only, and one with a "[Scott: ...]" can't be published.
+      Grades (Scott 2026-12-29): every post, drafts too, gets A to F in eight
+      categories on /admin only (admin/dashboard/_blog_grades, BlogGrade). The
+      questions are in content/blog/rubric.yml; BlogGradeMeasures answers the
+      measured ones, and content/blog/grades.yml holds the others with a quote
+      from the post for each point. Editing a post's title, summary or text makes
+      its grade out of date (digest) until it is answered again: rake
+      "blog:questions[slug]" prints the questions, rake blog:grades the result.
+      rake "blog:ready[slug]" fails below an A: the blog-post skill holds a draft
+      back from Scott until it passes.
+      The goal is a B in every category and an A overall. It never fails CI.
 
   - id: starter_feed
     name: Starter feed (house personas and seeded content)
