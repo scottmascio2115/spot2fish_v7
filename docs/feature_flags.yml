@@ -252,3 +252,16 @@ flags:
       - app/views/spots/show.html.erb
       - app/javascript/controllers/light_times_controller.js
     metric: none yet; /admin Light and moon panel (S2F-221) is required before spot_light_times goes past admins, and a comparison of one spot's first and last light with a published civil twilight table is required before 25%
+  season_review:
+    added: "2026-12-30"
+    summary: '"Your 2026 on the water", a private page at /logbook/:year that sums up the angler''s own season from their logbook, and the logbook''s link to it (S2F-240).'
+    class: ui
+    code:
+      - app/controllers/season_reviews_controller.rb
+      - app/services/season_review.rb
+      - app/services/bait_tally.rb
+      - app/services/personal_bests.rb
+      - app/views/season_reviews/**
+      - app/helpers/catches_helper.rb
+      - app/views/catches/index.html.erb
+    metric: "/admin Season review panel (S2F-241): anglers who opened the page, catches logged from its link; required before season_review goes past admins"

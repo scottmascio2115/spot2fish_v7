@@ -17,6 +17,14 @@ module CatchesHelper
 
   def share_photo_pending?(record) = @share_photo_pending_ids&.include?(record.id) || false
 
+  # The year the logbook's season link opens (S2F-240), or nil for no link: the
+  # flag off, no catch on the page, or a paged frame, which keeps only itself.
+  def season_link_year(catches)
+    return if turbo_frame_request? || catches.none? || !FeatureFlag.enabled?(:season_review, current_user)
+
+    SeasonReview.linked_year(current_user)
+  end
+
   # The cards a create/update/destroy stream replaces because their PB status
   # changed, other than the one the stream already renders.
   def personal_best_replacements

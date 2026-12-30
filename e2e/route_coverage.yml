@@ -100,6 +100,10 @@ bite_mode#show:
   public: false
   ci: [e2e/journeys.spec.ts]
   other: Behind the bite_mode flag (off in production) and the journey writes catches, so no production smoke opens it.
+season_reviews#show:
+  public: false
+  ci: [e2e/journeys.spec.ts, e2e/gates/accessibility.spec.ts]
+  other: Behind the season_review flag (off in production, where the page is a 404), so no production smoke opens it.
 trophies#index:
   public: false
   smoke: [e2e/smoke.spec.ts, e2e/features.spec.ts]

@@ -38,6 +38,11 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
       [catch_share_photo_path(CatchShare.token_for(public_catch))]
     },
     'catches#new' => -> { [new_catch_path] },
+    # The viewer's own season; the owner's full page is searched below.
+    'season_reviews#show' => lambda {
+      create_list(:catch, 3, user: viewer, fish: species)
+      [season_review_path(Date.current.year), season_review_path(Date.current.year - 1)]
+    },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
     'bite_mode#show' => lambda {
       [bite_catches_path(spot_id: private_spot.id), bite_catches_path(spot_id: honey_hole.id),
@@ -247,6 +252,16 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
 
       get spot_path(private_spot)
       expect(leaks_in(response.body)).to include('27.123', '82.654', 'Privatehole')
+    end
+
+    it "shows no coordinate, place or spot text on the owner's own full season page" do
+      create_list(:catch, 3, user: owner, fish: species, spot: private_spot, caught_at: private_catch.caught_at)
+      sign_in owner
+
+      get season_review_path(private_catch.caught_at.year)
+      expect(response.parsed_body.at_css('#season_top_spot').text).to include('Privatehole')
+      expect(leaks_in(response.body)).to eq(['Privatehole'])
+      expect(response.body).not_to include('27.12', '82.65', 'Tampa')
     end
 
     it 'shows the angler a spot was shared with its exact coordinates' do
