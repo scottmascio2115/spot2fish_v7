@@ -5,7 +5,7 @@ description: Scott's blog workflow, from an idea (his or the agents') to a revie
 
 # Scott's blog workflow
 
-Scott (2026-12-26) set the steps: get an idea or take his, confirm it's worth a post, write it, have the adversarial agent review it, grade it until it averages an A, then give him the drafts of the blog post and the LinkedIn post. It runs on **Mondays and Thursdays**, for posting on **Tuesday** and **Friday**. **No blog post and no LinkedIn post goes out without his review.**
+Scott (2026-12-26) set the steps: get an idea or take his, confirm it's worth a post, write it, have the adversarial agent review it, grade it until it averages an A, have the adversarial agent read it through one last time, then give him the drafts of the blog post and the LinkedIn post. It runs on **Mondays and Thursdays**, for posting on **Tuesday** and **Friday**. **No blog post and no LinkedIn post goes out without his review.**
 
 Each story is told twice: in full on the engineering blog (`content/blog/`, www.spot2fish.com/blog), and briefly on his personal LinkedIn profile with a link to it. The posts are one series, so each picks up where the last one ended (`work/announcements/series.md`). They read as his own writing, and they never say who or what wrote them.
 
@@ -70,16 +70,25 @@ Scott (2026-12-29): judging is part of writing the post, and he doesn't get a dr
    ```
 4. Run `bin/linkedin-post check <draft>` and `bin/untrusted-scan <draft>`, then spawn the `blog-critic` with the paths of both drafts, so it can check that the short one claims nothing the long one doesn't.
 
-## 7. Give Scott both drafts
+## 7. One last read-through
 
-Only once `bin/rails "blog:ready[<slug>]"` passes on the text he will read.
+Scott (2026-12-29): the final step in creating every post is one last adversarial read, to make sure everything flows. Fixes made one at a time can each be right and still leave a post that jumps, repeats itself or changes its voice halfway. So this comes after every other edit.
+
+1. Spawn a fresh `blog-critic` with only the path of the finished post. Tell it that this is the last read before Scott, that it reads from the title to the last line without stopping, and that it judges only whether the post flows: each paragraph follows from the one before it, one story runs all the way through, nothing is said twice, no seam shows where a sentence was added or cut, and it sounds like one person from start to finish. It skips the claims and the examples, which were checked in step 4. It quotes every place where it stumbled.
+2. On `pass`, go to step 8. Nothing in the post changes after this read.
+3. On `send back`, have the `announcer` fix what holds up. The text has changed, so run the checks in step 3 and the grade in step 5 again, and then this read again, with a fresh `blog-critic`.
+4. After three reads without a pass, stop. Don't send the draft. Tell Scott in two lines where it still doesn't flow, and ask him how he'd say it.
+
+## 8. Give Scott both drafts
+
+Only once the last read-through passed and `bin/rails "blog:ready[<slug>]"` passes, both on the text he will read.
 
 1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it is the next step of a learning path, one at most), and its slug in `spec/requests/blog_addresses_spec.rb`, which keeps a live address from breaking later, on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
 2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, one on which learning path it joins and why (or why none), its overall grade and any category below a B, any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
 
-When he answers with changes, make them in both drafts where they apply, rerun the checks and send both again. Grade the new text too. His own wording stays even when it costs a grade: tell him what it averages now. If the voice check refuses wording he chose himself, his wording wins: tell him, and widen the check in a PR.
+When he answers with changes, make them in both drafts where they apply, rerun the checks, the grade and the last read-through, and send both again. His own wording stays even when it costs a grade: tell him what it averages now, and where the read-through stumbled. If the voice check refuses wording he chose himself, his wording wins: tell him, and widen the check in a PR.
 
-## 8. Publish, only on his yes
+## 9. Publish, only on his yes
 
 Never publish either one without Scott's yes. They're two separate yeses, about these exact drafts, in his own words and not a relay's summary. Silence is not a yes: with no answer by the evening of the posting day, leave both drafts where they are.
 
