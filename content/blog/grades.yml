@@ -838,3 +838,67 @@ tdd-everything-azure-load-testing:
     gaps:
       points: 2
       quote: "What I still haven't done is run any of this against a real dyno."
+adversarial-agents:
+  digest: 6bcf4bec1e9accb2
+  graded_on: 2026-12-31
+  checks:
+    # Teaching: Can a reader name something they can now do in their own app?
+    takeaway: {points: 2, quote: "Pick the one mistake you'd hate most, and write it as one question.", fix: ""}
+    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
+    concept: {points: 2, quote: "That's an agent whose job is to find the reason not to ship a change.", fix: ""}
+    # Teaching: Is every word a newer developer may not know explained the first time?
+    terms: {points: 1, quote: "tools: Read, Grep, Glob, Bash", fix: "Say in the line above the block that Read, Grep and Glob let the agent open and search files and Bash is the command line. Grep and Glob are never explained, and Bash is explained only after the block and the steps."}
+    # Teaching: Does it say when the advice doesn't apply, or what it costs?
+    limits: {points: 2, quote: "An adversarial agent costs time and tokens on every run, so I'd skip it for a typo fix.", fix: ""}
+    # Storytelling: Does the first paragraph start inside something that happened?
+    opening: {points: 2, quote: "While Save is still trying, you change the weight for your next fish.", fix: ""}
+    # Storytelling: Is it clear what would be lost if the problem stayed?
+    stakes: {points: 1, quote: "once your crew has seen one, you can't take that back", fix: "Say what it would cost at the top, where the bug is introduced: the second fish would go to your crew without you choosing it. The post doesn't say why a checked box matters until the product lesson, near the end."}
+    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
+    turn: {points: 2, quote: "Telling them to argue made less difference than you might think.", fix: ""}
+    # Storytelling: Does one story run from the first paragraph to the last?
+    thread: {points: 2, quote: "The leftover share box didn't exist until something else got fixed.", fix: ""}
+    # Storytelling: Does the end close the story or open the next one?
+    ending: {points: 2, quote: "The next change to that share box gets the same question.", fix: ""}
+    # Writing: Does every sentence make sense on the first read?
+    clear: {points: 1, quote: "But no test left the share box alone and changed something else, so nothing failed.", fix: "Takes a second read to match to the opening."}
+    # Writing: Does each paragraph follow from the one before it?
+    flow: {points: 2, quote: "Was it the narrow job that made the difference, or did it get lucky?", fix: ""}
+    # Writing: Would the post lose something if any paragraph were cut?
+    no_filler: {points: 2, quote: "The question had a cost, though.", fix: ""}
+    # Professionalism: Is it free of boasting, hype and blame?
+    tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it.", fix: ""}
+    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
+    standalone: {points: 2, quote: "My app has a form for logging a catch.", fix: ""}
+    # Professionalism: Does it treat users, their data and other people's products with care?
+    fair: {points: 2, quote: "Catches in Spot2Fish are private unless you share them", fix: ""}
+    # Professionalism: Is it laid out so a reader can find their place?
+    organised: {points: 2, quote: "### Give it a bar, and let it say yes", fix: ""}
+    # Hireability: Does it show a choice, what was given up and why?
+    judgment: {points: 2, quote: "I'm leaning toward the second one.", fix: ""}
+    # Hireability: Is there a result with a before and an after?
+    result: {points: 2, quote: "now the box clears itself for the next fish", fix: ""}
+    # Hireability: Does he own what went wrong or isn't done?
+    ownership: {points: 2, quote: "I want that settled before the feature goes to anyone but the app's admins.", fix: ""}
+    # Hireability: Is it clear what he decided and what the agents did?
+    role: {points: 2, quote: "The agent that runs the others sent the change back anyway, because it broke the rule on the task.", fix: ""}
+    # Hireability: Does it tie the work to users or money?
+    impact: {points: 2, quote: "No angler's catch was shared by it.", fix: ""}
+    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
+    surprise: {points: 2, quote: "The three I'd told to argue found nothing the plain ones hadn't.", fix: ""}
+    # Impress: Does it get to the real cause, under the symptom?
+    depth: {points: 2, quote: "But no test left the share box alone and changed something else, so nothing failed.", fix: ""}
+    # Impress: Is there a number or an outcome big enough to remember?
+    weight: {points: 2, quote: "With the question, all six did.", fix: ""}
+    # Impress: Does it say something most posts on the topic don't?
+    fresh: {points: 2, quote: "Only two of those six also put the double log among their main findings, and without the question all six had.", fix: ""}
+    # Impress: Is there a line worth repeating to a colleague?
+    repeatable: {points: 2, quote: "an agent mostly finds what you ask it about", fix: ""}
+    # Proof: Does it say how its results were measured?
+    method: {points: 2, quote: "I split them into four groups of three.", fix: ""}
+    # Proof: Do outside tools and facts link to where they come from?
+    sources: {points: 2, quote: "[self-attribution bias](https://arxiv.org/abs/2603.04582)", fix: ""}
+    # Proof: Can a reader open the code or the change it talks about?
+    checkable: {points: 2, quote: "[the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)", fix: ""}
+    # Proof: Does it say what its results don't show?
+    gaps: {points: 2, quote: "I also knew about the share box when I wrote the question, so it pointed them toward sharing.", fix: ""}
