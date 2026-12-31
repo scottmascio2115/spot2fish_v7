@@ -38,7 +38,7 @@ RSpec.describe 'Season review', type: :request do
     end
   end
 
-  def log_links = page.css("a[href='#{new_catch_path}']")
+  def log_links = page.css("a[href='#{new_catch_path(from: 'season_review')}']")
 
   def logbook_link(**)
     sign_in user
@@ -184,6 +184,27 @@ RSpec.describe 'Season review', type: :request do
       expect(response.body).not_to match(/27\.12|82\.65/)
       expect(page.css('[data-controller~="map"], iframe, img, script')).to be_empty
     end
+
+    it 'never names a spot that is only shared with the angler' do
+      owner = create(:user)
+      shared = create(:spot, users: [owner], name: 'Sharedbay', visibility: :shared)
+      SpotShare.create!(spot: shared, user: user)
+      3.times { log(spot: shared) }
+      open_season
+
+      expect(section('season_totals')).to start_with('3 catches')
+      expect(page.at_css('#season_top_spot')).to be_nil
+      expect(response.body).not_to include('Sharedbay')
+    end
+
+    it 'shows spot and bait names as text, never as markup' do
+      spot.update_columns(name: '<i>cove</i>')
+      3.times { log(spot: spot, bait_used: '<b>jig</b>') }
+      open_season
+
+      expect(page.css('i, b')).to be_empty
+      expect(section('season_baits')).to include('<b>jig</b> · 3 catches')
+    end
   end
 
   describe 'a thin year' do
@@ -227,6 +248,64 @@ RSpec.describe 'Season review', type: :request do
       expect(section('season_totals')).to start_with('3 catches')
       expect(page.text).not_to include('Missing a fish?')
       expect(log_links).to be_empty
+    end
+  end
+
+  # S2F-241: users.season_review_seen_at, for the admin Season review panel.
+  describe 'the opening, for the admin count' do
+    let(:now) { Time.utc(2026, 11, 15, 12) }
+
+    def seen_at = user.reload.season_review_seen_at
+
+    it 'records the angler as having opened it' do
+      3.times { log }
+      user.update_columns(updated_at: 1.day.ago)
+      expect(seen_at).to be_nil
+
+      expect { open_season }.not_to(change { user.reload.updated_at })
+      expect(response).to have_http_status(:ok)
+      expect(section('season_totals')).to start_with('3 catches')
+      expect(seen_at).to eq(now)
+    end
+
+    it 'records a thin year too' do
+      open_season(2025)
+
+      expect(page.text).to include('No catches logged in 2025.')
+      expect(seen_at).to eq(now)
+    end
+
+    it 'does not record again within the hour' do
+      open_season
+      travel_to(now + 59.minutes)
+      open_season
+      expect(seen_at).to eq(now)
+
+      travel_to(now + 1.hour)
+      open_season(2025)
+      expect(seen_at).to eq(now + 1.hour)
+    end
+
+    it 'records nothing on a 404 or with season_review off' do
+      open_season(2024)
+      expect(response).to have_http_status(:not_found)
+      expect(seen_at).to be_nil
+
+      flag_off!
+      open_season
+      expect(response).to have_http_status(:not_found)
+      expect(seen_at).to be_nil
+    end
+
+    it 'records only the angler who opened it, and nobody from the logbook' do
+      other = create(:user)
+      log
+      logbook_link
+      expect(seen_at).to be_nil
+
+      open_season
+      expect(User.where.not(season_review_seen_at: nil)).to eq([user])
+      expect(other.reload.season_review_seen_at).to be_nil
     end
   end
 
@@ -311,6 +390,21 @@ RSpec.describe 'Season review', type: :request do
         expect(response).to have_http_status(:not_found)
         expect(page).to be_nil
       end
+    end
+
+    # The first rollout stage, read from the environment as production does.
+    it 'opens for an admin only while the flag is at admins' do
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('FEATURE_SEASON_REVIEW', anything).and_return('admins')
+      log
+      expect(logbook_link).to be_nil
+      open_season
+      expect(response).to have_http_status(:not_found)
+
+      user.update_columns(admin: true)
+      expect(logbook_link).to be_present
+      open_season
+      expect(response).to have_http_status(:ok)
     end
 
     it 'signed out goes to sign-in' do

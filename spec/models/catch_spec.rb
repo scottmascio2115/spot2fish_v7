@@ -39,7 +39,7 @@ RSpec.describe Catch, type: :model do
     end
 
     it 'accepts bite_mode, spot_patterns, smart_form_kept, smart_form_changed and nil, and rejects any other value' do
-      expect(Catch::LOGGED_VIA).to eq(%w[bite_mode spot_patterns smart_form_kept smart_form_changed])
+      expect(Catch::LOGGED_VIA).to eq(%w[bite_mode spot_patterns season_review smart_form_kept smart_form_changed])
       expect(build(:catch, logged_via: 'bite_mode')).to be_valid
       expect(build(:catch, logged_via: 'spot_patterns')).to be_valid
       expect(build(:catch, logged_via: 'smart_form_kept')).to be_valid
@@ -49,6 +49,11 @@ RSpec.describe Catch, type: :model do
       expect(build(:catch, logged_via: nil)).to be_valid
       expect(build(:catch, logged_via: 'skipper')).not_to be_valid
       expect(build(:catch, logged_via: '')).not_to be_valid
+    end
+
+    it 'accepts season_review as logged_via' do
+      expect(build(:catch, logged_via: 'season_review')).to be_valid
+      expect(build(:catch, logged_via: 'season')).not_to be_valid
     end
   end
 

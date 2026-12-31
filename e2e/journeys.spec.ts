@@ -1621,6 +1621,10 @@ test.describe('angler journeys', () => {
     await expect(personalBests.getByRole('heading', { name: 'Personal bests', exact: true })).toBeVisible();
     await expect(personalBests).toContainText('Share with a size');
     await expect(personalBests.getByRole('heading', { name: 'By week', exact: true })).toBeVisible();
+    // S2F-241: the season review panel (counts only) shows whatever the season_review flag stage.
+    const seasonReview = admin.locator('#season-review');
+    await expect(seasonReview.getByRole('heading', { name: 'Season review', exact: true })).toBeVisible();
+    await expect(seasonReview).toContainText('Openers who logged');
     // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
     const biteReports = admin.locator('#bite-reports');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
@@ -5064,7 +5068,9 @@ test.describe('season review (S2F-240)', () => {
     await expect(season(angler)).not.toContainText('Catches by month');
     await expectReadable(angler);
     await season(angler).getByRole('link', { name: /log a catch/i }).click();
-    await expect(angler).toHaveURL(/\/catches\/new$/);
+    // S2F-241: the button's marker reaches the form, for the admin count.
+    await expect(angler).toHaveURL(/\/catches\/new\?from=season_review$/);
+    await expect(angler.locator('form[action="/catches"] input[type="hidden"][name="from"]')).toHaveValue('season_review');
     await saveCatch(angler, { species: 'Walleye', day: caught.iso });
 
     await angler.goto(`/logbook/${caught.year}`);
