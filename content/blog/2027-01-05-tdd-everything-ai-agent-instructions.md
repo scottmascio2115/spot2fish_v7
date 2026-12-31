@@ -2,7 +2,7 @@
 slug: tdd-everything-ai-agent-instructions
 title: "TDD Everything Part 3: How Do You Test an AI Agent's Instructions?"
 date: 2027-01-05
-summary: For 11 days, the AI agent that checks my database changes was working from out-of-date instructions, and nothing told me. I use test-driven development (TDD) for my code, but the instructions I write for my AI agents had no tests at all. Now 276 small tests read those instructions, and they fail when a rule goes missing or two files disagree. They run in under a second without calling an AI, and you can copy two short ones to test your own instructions.
+summary: For 11 days, the AI agent that checks my database changes was working from out-of-date instructions, and nothing told me. I got lucky, because the old advice could have left part of my app slow without an error. I use test-driven development (TDD) for my code, but my agents' instructions had no tests at all. So I had an agent write some. There are 276 small tests now, and they catch a missing rule, or two files that should match but don't. They never call an AI, and you can copy two short ones to test your own instructions.
 cover: /blog/tdd-everything-ai-agent-instructions/01-two-files.jpg
 cover_alt: Two instruction files that agreed in the morning, until one changed that evening and the other kept the old advice for 15 days
 position: 8
@@ -129,7 +129,7 @@ The `gsub` turns line breaks into spaces, so a rule is still found when it wraps
 
 ## Product lesson learned
 
-Running the real agents is the part that costs something, about 35,000 to 70,000 tokens a test (tokens are how an AI is billed). The agent that built my seven recommended running them every week. I decided to run them only when an agent's instructions change, and only for that agent.
+Running the real agents is the part that costs something, about 35,000 to 70,000 tokens a test (tokens are how an AI is billed). The agent that built those seven tests recommended running them every week. I decided to run them only when an agent's instructions change, and only for that agent.
 
 There's a catch, and I knew it when I picked. If the AI model behind an agent changes, the instructions are still the same, so nothing runs. For now I'm fine with that, and I can ask for a run when I switch models.
 

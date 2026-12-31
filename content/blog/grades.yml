@@ -666,7 +666,7 @@ tdd-everything-heroku-load-testing:
     gaps: {points: 2, quote: "the load test doesn't open those yet"}
 
 tdd-everything-ai-agent-instructions:
-  digest: "1b9756d3d17d7939"
+  digest: "b4379dda2342acec"
   graded_on: 2026-12-31
   checks:
     takeaway:
@@ -680,34 +680,34 @@ tdd-everything-ai-agent-instructions:
       quote: "indexes, which are what a database uses to find rows quickly"
     limits:
       points: 2
-      quote: "A test won't tell you if the English is any good, but it can check that the page still agrees with everything around it."
+      quote: "It only knows about names that start with `build_`, though, so it would miss any other change to the guide."
     opening:
       points: 2
       quote: "One of my AI agents was writing tests, and it turned up bad advice in the instructions I'd given another one."
     stakes:
       points: 2
-      quote: "Whatever it was supposed to speed up stays slow, and nobody gets an error."
+      quote: "With the old advice, a deploy cut off at the wrong moment could have left that slow for good, with no error."
     turn:
       points: 2
-      quote: "That same evening a hole turned up in that advice."
+      quote: "Nobody updated the guard."
     thread:
       points: 2
-      quote: "The guard doesn't have one yet. Its page is fixed, but I still have to find out if it listens."
+      quote: "You could have deleted every rule the guard has, and no test would have run."
     ending:
       points: 2
       quote: "Part 4 is about what happens to everybody else in the app while Skipper waits."
     clear:
       points: 2
-      quote: "If you rename a method and miss a place that calls it, something breaks and you hear about it."
+      quote: "The next try sees that an index is already there and skips it."
     flow:
       points: 2
       quote: "All of this only proves that a rule is written down. To find out if the agent follows it, you have to run the real agent and give it something to get wrong."
     no_filler:
       points: 2
-      quote: "Both examples check that the list isn't empty, because a typo in the pattern would find nothing, and a test with nothing to check passes."
+      quote: "The real cause was that I'd written the same advice down twice. If you can keep it in one place, do that first."
     tone:
       points: 2
-      quote: "I got lucky, because both used that helper or one like it"
+      quote: "I got lucky, because both used that helper or one like it."
     standalone:
       points: 2
       quote: "That other agent checks every database change before it ships in Spot2Fish, my fishing app."
@@ -725,31 +725,33 @@ tdd-everything-ai-agent-instructions:
       quote: "They caught 36. The two that got through led to stricter tests, and now all 38 are caught."
     ownership:
       points: 2
-      quote: "The real cause was that I'd written the same advice down twice."
+      quote: "The guard doesn't have one yet. Its page is fixed, but I still have to find out if it listens."
     role:
       points: 2
-      quote: "The agent that built my seven recommended running them every week. I decided to run them only when an agent's instructions change"
+      quote: "The agent that built those seven tests recommended running them every week. I decided to run them only when an agent's instructions change"
     impact:
       points: 2
-      quote: "One of those indexes is for looking up an angler's latest catches. With the old advice, a deploy cut off at the wrong moment could have left that slow for good, with no error."
+      quote: "One of those indexes is for looking up an angler's latest catches."
     surprise:
-      points: 2
-      quote: "You could have deleted every rule the guard has, and no test would have run."
+      points: 1
+      quote: "My test suite skipped any pull request that only changed text."
+      fix: "Two copies drifting apart is something an experienced engineer expects, and so is a skipped check once it's pointed out. Say what the two breaks that got through were and why the tests missed them, if that was unexpected."
     depth:
       points: 2
-      quote: "The real cause was that I'd written the same advice down twice. If you can keep it in one place, do that first."
+      quote: "The real cause was that I'd written the same advice down twice."
     weight:
-      points: 2
-      quote: "They run in under a second and never call an AI."
+      points: 1
+      quote: "It took 11 days to notice and four more before the fix was merged."
+      fix: "Nothing went wrong in those days, so the numbers are a near miss and a count of tests. Add a measured outcome, such as how slow the catches lookup gets without its index, or how many real mistakes the tests have stopped since."
     fresh:
       points: 2
-      quote: "It broke things on purpose, 38 times, in the prompts and in the scripts they talk about, and checked if the tests noticed."
+      quote: "They run in under a second and never call an AI."
     repeatable:
       points: 2
       quote: "When two pages of English disagree, both still read fine."
     method:
       points: 2
-      quote: "A script grades them by checking what the agent wrote and which files it touched."
+      quote: "It broke things on purpose, 38 times, in the prompts and in the scripts they talk about, and checked if the tests noticed."
     sources:
       points: 2
       quote: "[leaves a broken one behind](https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY)"
@@ -761,28 +763,27 @@ tdd-everything-ai-agent-instructions:
       quote: "Each was graded on one run and passed, so I know the agents can do it, but not how often they'd slip."
 
 tdd-everything-azure-load-testing:
-  digest: "7f112149e4f7f952"
+  digest: "128ba1a84ba88062"
   graded_on: 2026-12-31
   checks:
     takeaway:
       points: 2
-      quote: "Divide the people who might ask at once by your web threads, round up, and multiply by the timeout."
+      quote: "Save the slow service above as `slow.rb`, run `ruby slow.rb 4000 25`, and point a copy of your app at `http://localhost:4000` instead of the real one."
     concept:
       points: 2
       quote: "Three threads work like a store with three registers open. Each one helps one person at a time, and everybody else stands in line."
     terms:
-      points: 1
-      quote: "The line under `ensure` gives the slot back whether the call worked or not."
-      fix: "The word slot and the Thread::Queue behind it are never explained. Before the code, add: \"A slot is permission to call Azure. There are two in a queue, you take one before the call and put it back after, and if the queue is empty you're turned away.\" Also say that RSpec is Ruby's test tool."
+      points: 2
+      quote: "A web worker here is a thread, the part of the app that builds your page and sends it to you."
     limits:
       points: 2
-      quote: "The fix has a cost, and it's the anglers asking Skipper who pay it."
+      quote: "The fix has a cost, and it's the anglers asking Skipper who pay it. Four of the six were turned away."
     opening:
       points: 2
-      quote: "Somebody else only wanted to open the feed, and waited 39 seconds for it."
+      quote: "Six anglers asked Skipper a question. Somebody else only wanted to open the feed, and waited 39 seconds for it."
     stakes:
       points: 2
-      quote: "Three of the saves failed, because my script gives up on a save after 30 seconds without an answer."
+      quote: "That's 40 seconds when nobody could open anything else."
     turn:
       points: 2
       quote: "So the timeout did its job six times, and the app was still stuck."
@@ -794,14 +795,14 @@ tdd-everything-azure-load-testing:
       quote: "If you only try one thing, look up one timeout and do the math in step 3."
     clear:
       points: 1
-      quote: "In a quick test with a one second timeout, one that came in five pieces held on for 3.5."
-      fix: "This needs a second read: \"one\" means two different things and 3.5 has no unit. Write: \"I tried it with a timeout of one second. An answer that arrived in five pieces held its thread for 3.5 seconds.\""
+      quote: "My photos are on Azure too, and nobody ever set a timeout for those"
+      fix: "\"My photos\" reads as Scott's own pictures, and it isn't clear when a page would wait on them. Write \"The app's photos are stored on Azure too, and nobody ever set a timeout for loading or saving them\" (whichever of the two is true)."
     flow:
       points: 2
-      quote: "So the timeout did its job six times, and the app was still stuck. A timeout limits how long each person waits."
+      quote: "So I built a fake one, or really, I had one of my AI agents build it."
     no_filler:
       points: 2
-      quote: "Then two failed questions would use up both slots, and Skipper would be busy until somebody restarted the app."
+      quote: "The limit also covers a gap in the timeout."
     tone:
       points: 2
       quote: "(That page is from Microsoft, so Azure's own guide had the answer.)"
@@ -819,38 +820,39 @@ tdd-everything-azure-load-testing:
       quote: "I'd rather have a few people try again than stop the app for everybody."
     result:
       points: 2
-      quote: "95 of 100 pages went from 39 seconds to 0.13"
+      quote: "95 out of 100 pages came back within 0.13 seconds, and none failed."
     ownership:
       points: 2
-      quote: "My photos are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a minute or more."
+      quote: "That isn't part of the limit yet."
     role:
       points: 2
-      quote: "so the agent wrote failing tests first"
+      quote: "I had one of my AI agents build it"
     impact:
       points: 2
-      quote: "Four of the six were turned away. Even on a good day, the third person to ask at the same moment hears that Skipper is busy."
+      quote: "For everybody else, 95 out of 100 pages should still come back within half a second, and none should fail."
     surprise:
       points: 1
       quote: "The 20 seconds start over every time a piece of the answer arrives, so an answer that trickles in could hold a thread a lot longer."
-      fix: "An experienced engineer already knows that timeouts don't limit how many wait, and that a read timeout restarts. Add a measured result they'd likely guess wrong, such as how long the line took to clear after Azure recovered, or the same evening with a 5 second timeout and no limit."
+      fix: "An experienced engineer already knows that slow calls use up threads and that a bulkhead fixes it. The timeout that starts over is the least expected finding, but it gets one paragraph and a side test. Run it in the same load test, with an answer that trickles in past 20 seconds, and give the before and after."
     depth:
       points: 2
-      quote: "It doesn't limit how many can be waiting at once."
+      quote: "A timeout limits how long each person waits. It doesn't limit how many can be waiting at once."
     weight:
       points: 2
-      quote: "95 out of 100 pages came back within 0.13 seconds, and none failed."
+      quote: "95 out of 100 pages took up to 39 seconds, not half a second."
     fresh:
       points: 2
-      quote: "Down turned out to be the easy one, because you get an error quickly and can handle it."
+      quote: "Divide the people who might ask at once by your web threads, round up, and multiply by the timeout."
     repeatable:
       points: 2
-      quote: "A timeout limits how long each person waits. It doesn't limit how many can be waiting at once."
+      quote: "Down turned out to be the easy one, because you get an error quickly and can handle it."
     method:
-      points: 2
+      points: 1
       quote: "The app has to serve 10 pages a second for 40 seconds, and about one in 20 of those is somebody saving a catch."
+      fix: "The numbers look like they disagree: 276 of 400 pages took over 30 seconds, and about 20 pages were saves given up on after 30, but only three saves failed. Say that a page's time counts from when it was due, including any wait in the script before it was sent, while the 30 seconds on a save start when it's sent."
     sources:
       points: 2
-      quote: "[waits 60 seconds to connect and another 60 for an answer](https://docs.ruby-lang.org/en/3.4/Net/HTTP.html)"
+      quote: "[gives up on a page after 30 seconds](https://devcenter.heroku.com/articles/request-timeout)"
     checkable:
       points: 2
       quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/skipper_slots.rb)"

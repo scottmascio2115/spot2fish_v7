@@ -2,7 +2,7 @@
 slug: tdd-everything-azure-load-testing
 title: "TDD Everything Part 4: I Built a Fake Azure to See What Breaks When It's Slow"
 date: 2027-01-12
-summary: In a test, six questions to my fishing app's AI kept everybody else from opening a page for 40 seconds. The AI runs on Azure, Microsoft's cloud, and I'd swapped in a fake one that's slow on purpose. The app already gave up on a slow answer after 20 seconds, and it got stuck anyway. A timeout limits how long each question waits, but not how many can wait at once. The fix was built with test-driven development (TDD). Only two can wait at a time now, and the other pages load right away. You can copy a small fake service from the post, to see if a slow one would lock up your app too.
+summary: In a test, six questions to my fishing app's AI kept everybody else from opening a page for 40 seconds. The AI runs on Azure, Microsoft's cloud, and I'd swapped in a fake one that's slow on purpose. The app already had a 20 second timeout, but a timeout only limits how long each question waits, not how many can wait at once. The fix, built with test-driven development (TDD), lets two questions wait and tells the rest to try again, so the other pages load right away. You can copy a small fake service from the post, to see if a slow one would lock up your app too.
 cover: /blog/tdd-everything-azure-load-testing/01-before.jpg
 cover_alt: Timeline of three web threads, all taken by questions to Azure for 40 seconds while every other page waits
 position: 9
@@ -28,7 +28,7 @@ So I built a fake one, or really, I had one of my AI agents build it. It's [a ti
 
 Like in Part 2, I wrote down what should be true before running anything. The app has to serve 10 pages a second for 40 seconds, and about one in 20 of those is somebody saving a catch. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer. For everybody else, 95 out of 100 pages should still come back within half a second, and none should fail.
 
-Then I ran it. Those 95 pages took up to 39 seconds instead of half a second. Three of the saves failed, because my script gives up on a save after 30 seconds without an answer.
+Then I ran it. 95 out of 100 pages took up to 39 seconds, not half a second. Three of the saves failed, because my script gives up on a save after 30 seconds without an answer.
 
 ### How 20 seconds turned into 39
 
@@ -121,11 +121,11 @@ I ran the same evening again, with Azure as slow as before. 95 out of 100 pages 
 
 ![After: two questions wait on Azure, four are told to try again, and the third thread keeps sending pages. 95 of 100 pages went from 39 seconds to 0.13](/blog/tdd-everything-azure-load-testing/02-after.jpg)
 
-The limit also covers a gap in the timeout. The 20 seconds start over every time a piece of the answer arrives, so an answer that trickles in could hold a thread a lot longer. In a quick test with a one second timeout, one that came in five pieces held on for 3.5. Now that can only happen to two threads.
+The limit also covers a gap in the timeout. The 20 seconds start over every time a piece of the answer arrives, so an answer that trickles in could hold a thread a lot longer. In a quick test with a one second timeout, an answer that came in five pieces took 3.5 seconds. Now that can only happen to two threads.
 
 ### Try it on your own app
 
-Here's a slow service in Ruby, for step 4:
+Here's a slow service in Ruby, for step 4 below:
 
 ```ruby
 require 'socket'

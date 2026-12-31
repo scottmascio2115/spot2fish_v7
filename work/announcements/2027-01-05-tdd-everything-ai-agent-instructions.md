@@ -13,13 +13,13 @@ images:
 
 On testing an AI agent's instructions
 
-For 11 days, the AI agent that checks my database changes worked from out-of-date instructions. Nothing failed, because no test checked them. Now 276 do.
+For 11 days, the AI agent that checks my database changes worked from out-of-date instructions. No test failed, because none checked them. Now 276 tests do.
 
-The agent's instructions had matched my own guide until the guide changed one evening. Nobody updated the agent. If you rename a method and miss a place that calls it, something breaks. When two pages of English disagree, both still read fine.
+The agent's instructions had matched my guide for database changes until the guide changed one evening. Nobody updated the agent. If you rename a method and miss a place that calls it, something breaks. When two pages of English disagree, both still read fine. I got lucky, because the old advice could have left part of my app slow without an error.
 
 So the tests make sure that the rules are still there, that the files they mention exist, and that two files don't disagree. They run in under a second and never call an AI. Then an agent broke the instructions and scripts on purpose, 38 times, to see if the tests would notice. They caught 36 the first time, and all 38 now.
 
-The post has two short tests you can copy, and one of them checks your own CLAUDE.md.
+The blog post has two short tests you can copy, and one of them checks your own CLAUDE.md.
 
 TDD Everything Part 3: How Do You Test an AI Agent's Instructions?
 https://www.spot2fish.com/blog/tdd-everything-ai-agent-instructions
