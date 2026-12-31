@@ -4,7 +4,7 @@ status: draft
 blog: content/blog/2027-01-01-adversarial-agents.md
 images:
   - path: work/announcements/images/2027-01-01-adversarial-agents/01-four-prompts.jpg
-    alt: Four prompts, same code. I asked six of the agents whether the code could show, send or delete something the user didn't choose, and all six found a sharing problem. The six I didn't ask found none
+    alt: Four prompts, same code. I asked six of the agents whether the code could show, send or delete something the user didn't choose, and all six found a sharing problem. The six I didn't ask found none, even the three told to argue
 ---
 
 # What Is an Adversarial Agent, and How Do I Use One?
@@ -15,11 +15,11 @@ On the use of adversarial agents
 
 I had 12 AI agents review my fishing app's code. I asked six if it could send something a user didn't choose. All six found it could share a private catch. The rest missed it.
 
-It was a change that the agent that reviews my code had already approved. Then another agent caught that the box for sharing a fish stayed checked for your next one. It hadn't shipped yet, and nobody's catch got out. I wanted to know why one agent caught it and the other didn't.
+Before that, the agent that reviews my code had approved that same code. A second agent, which only looks for ways private data could get out, read it at the same time and caught a different problem from the one in my test. If you shared a fish, the share box could stay checked, and your next fish would go out to your crew too. The code hadn't shipped yet, and nobody's catch got out. I wanted to know if having one narrow job is what made the difference.
 
-So I gave the 12 agents the same code. Half were told to find the reason not to ship it, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" With the question, all six found that a catch could go out shared even if you'd changed your mind and unchecked the box. Without it, none of the six mentioned sharing. None of the 12 found the leftover box, though. It was only one change, and I already knew about that bug when I wrote the question.
+So all 12 new agents got the same code. Half were adversarial, meaning I told them to find the reason not to ship it. Half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" The six with the question all found the same thing. If you uncheck the share box while the app is still saving, the catch can go out shared anyway. The six without it never mentioned sharing, even the three adversarial ones. None of the 12 noticed the box staying checked for the next fish, though. This was one test on one piece of code, and I wrote the question knowing about that box, so I wouldn't read too much into it.
 
-The post has the prompt, so you can copy it and swap in the question that matters for your app.
+The post has a prompt with both parts, the arguing and the question. You can copy it and swap in the question that matters for your app.
 
 What Is an Adversarial Agent, and How Do I Use One?
 https://www.spot2fish.com/blog/adversarial-agents
