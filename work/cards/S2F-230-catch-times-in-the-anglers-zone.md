@@ -1,7 +1,7 @@
 ---
 id: S2F-230
 title: The catch form opens in the angler's own time, and catch dates show their own day
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-230-catch-times-in-the-anglers-zone
 depends_on: []          # Judge 2026-12-28: no longer waits for S2F-074 (PR 488, parked at needs_scott); see "Order with S2F-074"
@@ -672,3 +672,38 @@ Head `a3c321f2295bfb0806538dca430f7627ea498822` on main `c0485d97`. History: rou
 The mutation check change is tested in S2F-233's section for this head.
 
 Risk, 2026-12-30: PR 499 head `a3c321f2295bfb0806538dca430f7627ea498822` (ships this card): hard_stop/high (gate_integrity, mutation runner only; Scott merges), changed Ruby lines 100% (52/52), 0 gaps, `CI gate` still running at 14:54Z. Details: S2F-233 card.
+
+Review, 2026-12-31: PR 499 head `939ff40f78f27f6471d3e2ec68bab913a35840d6` (ships this card; catch-up with main `61b2d645`): approve, 0 findings. This card's catch times admin tests are byte-identical after the conflict in `spec/requests/admin_spec.rb`; `CI gate` still running at 20:56Z. Details: S2F-233 card, round 7.
+
+## QA (round 6, 2026-12-31, PR 499's head `939ff40f`)
+Verdict: pass (all six criteria).
+
+Head `939ff40f78f27f6471d3e2ec68bab913a35840d6` on main `61b2d645`. History: rounds 1 to 5 (`a81bf04e`, `23d9b0ab`, `ee54cc44`, `15e9ecf4`, `a3c321f2`) pass. Since `a3c321f2` only PR 509 came in from main: the Total row in `_blog_views.html.erb`, its request example and an app map line. No tests added, nothing pushed.
+
+| # | Result | Run again on this head | Carried over from `15e9ecf4` and `a3c321f2` |
+| --- | --- | --- | --- |
+| 1 | pass | "an evening catch keeps its own day", New York and Los Angeles; request and Vitest examples | nothing |
+| 2 | pass | all "catch form offline" journeys; `catch_time_spec.rb`, Vitest | nothing |
+| 3 | pass | "a refused save keeps the time", "editing from another time zone changes nothing", "Back keeps what the angler left in the form"; request examples | nothing |
+| 4 | pass | request, model and service specs | the flag-off form, and catches with and without a zone, in a browser |
+| 5 | pass | the three season review journeys; request and service specs | the season page's wider browser checks (Auckland, Kiritimati, edits across years) |
+| 6 | pass | admin journey; request, Sentry, filter and admin specs; the panel check below | nothing |
+
+**`/admin` in a browser** (throwaway script, 1280 px and Pixel 7, 2 of 2 passed): Catch times, blog views and blog grades show together.
+- Catch times: 4 catches from the form, 3 with a zone, 75%. A bite mode catch and one sent late were left out. No zone name in the panel.
+- Blog views: Total 1,376 all time and 1,340 for 7 days, equal to the sum of the 9 rows and to the views put in (plus the estimated 20). A view 6 days old counts in the 7 days; one 7 days old does not. The cells line up with the header.
+- Blog grades: 8 posts, all graded; the details open.
+- No script errors, axe finds nothing in the three panels, and the phone page does not scroll sideways at 360, 390 or 412 px.
+
+**Dates:** no test found that depends on today's date.
+- The real run was on Dec 31, about 21:00 UTC.
+- This PR's changed Ruby specs (all but `mutation_spec.rb`): 727 examples, 0 failures, at each of `year-end`, Jan 1 2027 08:30 UTC and `leap-day`.
+- With app, browser and test clocks moved to Jan 1 2027 00:20 and 09:00 UTC (scratch copy, desktop only), the admin, season review, catch time and simple offline catch journeys passed, 10 of 10 each time.
+
+**Run here:** journeys 42 of 42, desktop and phone (2 workers, no retries). `bin/verify --fast` passed (4,898 examples, 0 failures, 64 pending; 459 Vitest).
+**Known limit** from round 4, not blocking, and live tonight: on New Year's morning ahead of UTC, the season link opens the old year until midnight UTC.
+**Not covered:** Safari and the real iOS app; the full suite and system specs were left to CI.
+**Screenshots:** `/mnt/project-files/feature-loop-2026-12-28/S2F-230/qa-939ff40f/`
+**CI:** `CI gate` green on this head (21:11Z), XCUITest and Playwright included.
+
+Risk, 2026-12-31: PR 499 head `939ff40f78f27f6471d3e2ec68bab913a35840d6` (ships this card): hard_stop/high, only for `gate_integrity` on the mutation runner; changed Ruby lines 100% (52/52), 0 gaps, `CI gate` success; migration and `db/schema.rb` byte-identical to the audited `30331125`. Details: S2F-233 card, Risk for that head.
