@@ -23,8 +23,8 @@
       <tfoot>
         <tr>
           <th scope="row">Total</th>
-          <td><%= number_with_delimiter(rows.sum { |row| row[:total] }) %></td>
-          <td><%= number_with_delimiter(rows.sum { |row| row[:last_7d] }) %></td>
+          <td><strong><%= number_with_delimiter(rows.sum { |row| row[:total] }) %></strong></td>
+          <td><strong><%= number_with_delimiter(rows.sum { |row| row[:last_7d] }) %></strong></td>
           <td></td>
         </tr>
       </tfoot>
