@@ -30,7 +30,7 @@ Most viewed Spot2Fish Engineering Blog posts
 2. Part 2: A deep dive into running a team of AI agents without a supercomputer
 3. Running a team of AI agents without a supercomputer
 
-#tdd #aiagents #claudecode
+#AIAgents #SoftwareEngineering #BuildInPublic
 
 ## Notes for Scott
 
