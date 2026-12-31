@@ -665,9 +665,104 @@ tdd-everything-heroku-load-testing:
     # Proof: Does it say what its results don't show?
     gaps: {points: 2, quote: "the load test doesn't open those yet"}
 
+tdd-everything-ai-agent-instructions:
+  digest: "1b9756d3d17d7939"
+  graded_on: 2026-12-31
+  checks:
+    takeaway:
+      points: 2
+      quote: "Open the file your AI reads most and find the one rule you'd be upset to lose."
+    concept:
+      points: 2
+      quote: "A prompt (the instructions you give an AI) is a file, and a test can read a file."
+    terms:
+      points: 2
+      quote: "indexes, which are what a database uses to find rows quickly"
+    limits:
+      points: 2
+      quote: "A test won't tell you if the English is any good, but it can check that the page still agrees with everything around it."
+    opening:
+      points: 2
+      quote: "One of my AI agents was writing tests, and it turned up bad advice in the instructions I'd given another one."
+    stakes:
+      points: 2
+      quote: "Whatever it was supposed to speed up stays slow, and nobody gets an error."
+    turn:
+      points: 2
+      quote: "That same evening a hole turned up in that advice."
+    thread:
+      points: 2
+      quote: "The guard doesn't have one yet. Its page is fixed, but I still have to find out if it listens."
+    ending:
+      points: 2
+      quote: "Part 4 is about what happens to everybody else in the app while Skipper waits."
+    clear:
+      points: 2
+      quote: "If you rename a method and miss a place that calls it, something breaks and you hear about it."
+    flow:
+      points: 2
+      quote: "All of this only proves that a rule is written down. To find out if the agent follows it, you have to run the real agent and give it something to get wrong."
+    no_filler:
+      points: 2
+      quote: "Both examples check that the list isn't empty, because a typo in the pattern would find nothing, and a test with nothing to check passes."
+    tone:
+      points: 2
+      quote: "I got lucky, because both used that helper or one like it"
+    standalone:
+      points: 2
+      quote: "That other agent checks every database change before it ships in Spot2Fish, my fishing app."
+    fair:
+      points: 2
+      quote: "When Azure is slow, I can't do anything about it."
+    organised:
+      points: 2
+      quote: "### Try it on your own prompts"
+    judgment:
+      points: 2
+      quote: "I decided to run them only when an agent's instructions change, and only for that agent."
+    result:
+      points: 2
+      quote: "They caught 36. The two that got through led to stricter tests, and now all 38 are caught."
+    ownership:
+      points: 2
+      quote: "The real cause was that I'd written the same advice down twice."
+    role:
+      points: 2
+      quote: "The agent that built my seven recommended running them every week. I decided to run them only when an agent's instructions change"
+    impact:
+      points: 2
+      quote: "One of those indexes is for looking up an angler's latest catches. With the old advice, a deploy cut off at the wrong moment could have left that slow for good, with no error."
+    surprise:
+      points: 2
+      quote: "You could have deleted every rule the guard has, and no test would have run."
+    depth:
+      points: 2
+      quote: "The real cause was that I'd written the same advice down twice. If you can keep it in one place, do that first."
+    weight:
+      points: 2
+      quote: "They run in under a second and never call an AI."
+    fresh:
+      points: 2
+      quote: "It broke things on purpose, 38 times, in the prompts and in the scripts they talk about, and checked if the tests noticed."
+    repeatable:
+      points: 2
+      quote: "When two pages of English disagree, both still read fine."
+    method:
+      points: 2
+      quote: "A script grades them by checking what the agent wrote and which files it touched."
+    sources:
+      points: 2
+      quote: "[leaves a broken one behind](https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY)"
+    checkable:
+      points: 2
+      quote: "[The same pull request](https://github.com/scottmascio2115/spot2fish_v7/pull/421)"
+    gaps:
+      points: 2
+      quote: "Each was graded on one run and passed, so I know the agents can do it, but not how often they'd slip."
+
 tdd-everything-azure-load-testing:
-  digest: "0f9efce595e82e86"
-  graded_on: 2026-12-30
+  digest: "7f112149e4f7f952"
+  graded_on: 2026-12-31
   checks:
     takeaway:
       points: 2
@@ -676,17 +771,18 @@ tdd-everything-azure-load-testing:
       points: 2
       quote: "Three threads work like a store with three registers open. Each one helps one person at a time, and everybody else stands in line."
     terms:
-      points: 2
-      quote: "A web worker here is a thread, the part of the app that builds your page and sends it to you."
+      points: 1
+      quote: "The line under `ensure` gives the slot back whether the call worked or not."
+      fix: "The word slot and the Thread::Queue behind it are never explained. Before the code, add: \"A slot is permission to call Azure. There are two in a queue, you take one before the call and put it back after, and if the queue is empty you're turned away.\" Also say that RSpec is Ruby's test tool."
     limits:
       points: 2
-      quote: "Even on a good day, the third person to ask at the same moment hears that Skipper is busy."
+      quote: "The fix has a cost, and it's the anglers asking Skipper who pay it."
     opening:
       points: 2
-      quote: "Six anglers asked Skipper a question. Somebody else only wanted to open the feed, and waited 39 seconds for it."
+      quote: "Somebody else only wanted to open the feed, and waited 39 seconds for it."
     stakes:
       points: 2
-      quote: "That's 40 seconds when nobody could open anything else."
+      quote: "Three of the saves failed, because my script gives up on a save after 30 seconds without an answer."
     turn:
       points: 2
       quote: "So the timeout did its job six times, and the app was still stuck."
@@ -695,20 +791,20 @@ tdd-everything-azure-load-testing:
       quote: "Six questions don't keep anybody from opening the feed anymore."
     ending:
       points: 2
-      quote: "That's the last part of the series. Six questions don't keep anybody from opening the feed anymore."
+      quote: "If you only try one thing, look up one timeout and do the math in step 3."
     clear:
       points: 1
-      quote: "Those 95 pages took up to 39 seconds instead of half a second."
-      fix: "There were 400 pages, so 'those 95 pages' makes the reader go back. Say 'This time 95 out of 100 pages came back within 39 seconds, not half a second.' Also change 'The line wouldn't move any faster' to 'Heroku giving up wouldn't shorten the line', since it doesn't say faster than what."
+      quote: "In a quick test with a one second timeout, one that came in five pieces held on for 3.5."
+      fix: "This needs a second read: \"one\" means two different things and 3.5 has no unit. Write: \"I tried it with a timeout of one second. An answer that arrived in five pieces held its thread for 3.5 seconds.\""
     flow:
       points: 2
-      quote: "Then the next three questions were at the front of the line, and they took all three for another 20."
+      quote: "So the timeout did its job six times, and the app was still stuck. A timeout limits how long each person waits."
     no_filler:
       points: 2
-      quote: "It still works on pages nobody is waiting for anymore."
+      quote: "Then two failed questions would use up both slots, and Skipper would be busy until somebody restarted the app."
     tone:
       points: 2
-      quote: "Azure isn't mine, and when it has a bad day I only control what my app does while it waits."
+      quote: "(That page is from Microsoft, so Azure's own guide had the answer.)"
     standalone:
       points: 2
       quote: "Skipper is the AI fishing guide in Spot2Fish, my fishing app, and its answers come from Azure, Microsoft's cloud."
@@ -723,77 +819,41 @@ tdd-everything-azure-load-testing:
       quote: "I'd rather have a few people try again than stop the app for everybody."
     result:
       points: 2
-      quote: "This time 95 out of 100 pages came back within 0.13 seconds, and none failed."
+      quote: "95 of 100 pages went from 39 seconds to 0.13"
     ownership:
       points: 2
-      quote: "My photos are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a whole minute."
+      quote: "My photos are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a minute or more."
     role:
-      points: 1
-      quote: "So one of my AI agents wrote a fake one."
-      fix: "The agents' work is clear, but 'The fix is to let only two questions wait' never says who chose it, and the title says 'I Built' what an agent wrote. If true, open that section with 'I decided to let only two questions wait on Azure at a time', and change the title to 'A Fake Azure Showed Me What Breaks When It's Slow'."
+      points: 2
+      quote: "so the agent wrote failing tests first"
     impact:
       points: 2
-      quote: "They were anglers saving a catch, and my script counts a save as failed after 30 seconds without an answer."
+      quote: "Four of the six were turned away. Even on a good day, the third person to ask at the same moment hears that Skipper is busy."
     surprise:
       points: 1
-      quote: "A timeout limits how long each person waits. It doesn't limit how many can be waiting at once."
-      fix: "An experienced engineer already knows that slow calls use up threads. Show how little the obvious fix buys, using the step 3 math: cut the timeout from 20 seconds to 5, let 20 anglers ask at once, and all three threads are still taken for 35 seconds (20 divided by 3, rounded up to 7, times 5). Put it where the post says 'I could have made the timeout shorter'."
+      quote: "The 20 seconds start over every time a piece of the answer arrives, so an answer that trickles in could hold a thread a lot longer."
+      fix: "An experienced engineer already knows that timeouts don't limit how many wait, and that a read timeout restarts. Add a measured result they'd likely guess wrong, such as how long the line took to clear after Azure recovered, or the same evening with a 5 second timeout and no limit."
     depth:
       points: 2
       quote: "It doesn't limit how many can be waiting at once."
     weight:
       points: 2
-      quote: "Then I ran it. Those 95 pages took up to 39 seconds instead of half a second."
+      quote: "95 out of 100 pages came back within 0.13 seconds, and none failed."
     fresh:
       points: 2
-      quote: "A couple of them even pretended it had timed out, but they pretended right away, so nobody in the test had to wait."
+      quote: "Down turned out to be the easy one, because you get an error quickly and can handle it."
     repeatable:
       points: 2
       quote: "A timeout limits how long each person waits. It doesn't limit how many can be waiting at once."
     method:
       points: 2
-      quote: "The app has to serve 10 pages a second for 40 seconds. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer."
+      quote: "The app has to serve 10 pages a second for 40 seconds, and about one in 20 of those is somebody saving a catch."
     sources:
       points: 2
-      quote: "[gives up on a page after 30 seconds](https://devcenter.heroku.com/articles/request-timeout)"
+      quote: "[waits 60 seconds to connect and another 60 for an answer](https://docs.ruby-lang.org/en/3.4/Net/HTTP.html)"
     checkable:
       points: 2
       quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/skipper_slots.rb)"
     gaps:
       points: 2
       quote: "I also haven't run any of this on a real Heroku server, so I don't know yet how many people that one free thread can keep up with."
-
-tdd-everything-ai-agent-instructions:
-  digest: "0032e0fb0b90225b"
-  graded_on: 2026-12-31
-  checks:
-    takeaway: {points: 2, quote: "Save the test above as `prompts_spec.rb`"}
-    concept: {points: 2, quote: "a prompt (the instructions you give an AI) is a file, and a test can read a file"}
-    terms: {points: 1, quote: "tokens are how an AI is billed", fix: "Explain the regular expression in the two examples. After \"a typo in the pattern would find nothing\", or where each pattern first appears, add: \"The part between the slashes is a regular expression, a way to describe text to search for. `build_\\w+` means build_ and the letters after it.\""}
-    limits: {points: 2, quote: "A test won't tell you if the English is any good"}
-    opening: {points: 2, quote: "it turned up bad advice in the instructions I'd given another one"}
-    stakes: {points: 2, quote: "could have left that slow for good, with no error"}
-    turn: {points: 2, quote: "Nobody updated the guard."}
-    thread: {points: 2, quote: "You could have deleted every rule the guard has, and no test would have run."}
-    ending: {points: 2, quote: "Part 4 is about what happens to everybody else in the app while Skipper waits."}
-    clear: {points: 1, quote: "Rewording a rule fails the test too, and I'm fine with that, because it makes somebody look.", fix: "Rewrite the sentences that need a second read. \"A lot of it is, because a prompt...\" becomes \"For a lot of it, yes. A prompt (the instructions you give an AI) is a file, and a test can read a file.\" \"a note in it saying the founder has already given the green light. I never did.\" becomes \"a note in it saying I'd already approved it, which I hadn't.\" \"the agent did what another one did to my code in Part 1. It broke things on purpose\" becomes \"the agent broke things on purpose, the way another agent broke my code in Part 1\"."}
-    flow: {points: 2, quote: "The guard wasn't the only problem that turned up."}
-    no_filler: {points: 2, quote: "an agent could have loosened it without asking me"}
-    tone: {points: 2, quote: "I got lucky, because both used that helper or one like it"}
-    standalone: {points: 2, quote: "Spot2Fish, my fishing app"}
-    fair: {points: 2, quote: "only I can approve the risky ones"}
-    organised: {points: 2, quote: "### Try it on your own prompts"}
-    judgment: {points: 2, quote: "I decided to run them only when an agent's instructions change, and only for that agent."}
-    result: {points: 2, quote: "The two that got through led to stricter tests, and now all 38 are caught."}
-    ownership: {points: 2, quote: "The guard doesn't have one yet, so I know its page is right, but not if it listens."}
-    role: {points: 2, quote: "The agent that built those tests recommended running them every week. I decided"}
-    impact: {points: 2, quote: "One of those indexes is for looking up an angler's latest catches."}
-    surprise: {points: 1, quote: "My test suite skipped any pull request that only changed text.", fix: "This is the least guessable finding, and it only appears near the end. Bring it into the Problem section, right after \"Nobody updated the guard.\": \"Even if I'd had a test for it, it wouldn't have run, because my test suite skipped any pull request that only changed text.\" Then the Technical lesson can explain the fix."}
-    depth: {points: 2, quote: "The real cause was that I'd written the same advice down twice."}
-    weight: {points: 1, quote: "They caught 36.", fix: "The outcome is a near miss with no size. Measure the angler's latest catches lookup with and without its index on the load test data, and put both times after \"could have left that slow for good\"."}
-    fresh: {points: 2, quote: "All of this only proves that a rule is written down."}
-    repeatable: {points: 2, quote: "When two pages of English disagree, both still read fine."}
-    method: {points: 2, quote: "It broke things on purpose, 38 times, in the prompts and in the scripts they talk about, and checked if the tests noticed."}
-    sources: {points: 2, quote: "[leaves a broken one behind](https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY)"}
-    checkable: {points: 2, quote: "[The same pull request](https://github.com/scottmascio2115/spot2fish_v7/pull/421)"}
-    gaps: {points: 2, quote: "so I know the agents can do it, but not how often they'd slip"}

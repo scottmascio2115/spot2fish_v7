@@ -2,7 +2,7 @@
 slug: tdd-everything-azure-load-testing
 title: "TDD Everything Part 4: I Built a Fake Azure to See What Breaks When It's Slow"
 date: 2027-01-12
-summary: My fishing app stops waiting for its AI after 20 seconds, and that was supposed to keep a slow answer from holding up everybody else. Then I tested it against a fake version of Azure, the cloud its AI runs on, and made it slow on purpose. Six questions were enough to lock up the whole app for 40 seconds. Here's why the timeout wasn't enough, how I fixed it, and a small fake service you can use to check your own app.
+summary: In a test, six questions to my fishing app's AI kept everybody else from opening a page for 40 seconds. The AI runs on Azure, Microsoft's cloud, and I'd swapped in a fake one that's slow on purpose. The app already gave up on a slow answer after 20 seconds, and it got stuck anyway. A timeout limits how long each question waits, but not how many can wait at once. The fix was built with test-driven development (TDD). Only two can wait at a time now, and the other pages load right away. You can copy a small fake service from the post, to see if a slow one would lock up your app too.
 cover: /blog/tdd-everything-azure-load-testing/01-before.jpg
 cover_alt: Timeline of three web threads, all taken by questions to Azure for 40 seconds while every other page waits
 position: 9
@@ -14,7 +14,7 @@ Six anglers asked Skipper a question. Somebody else only wanted to open the feed
 
 None of them were real. Skipper is the AI fishing guide in Spot2Fish, my fishing app, and its answers come from Azure, Microsoft's cloud. In [Part 2](/blog/tdd-everything-heroku-load-testing) I gave a copy of the app a busy evening's traffic, and nobody asked Skipper anything. This time six made-up anglers did, on an evening when Azure was slow.
 
-The code already had a timeout to prevent this. The app stops waiting for Azure after 20 seconds, and [the comment above that number](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/azure_service.rb) says it's there "so a slow Azure response can't pin a web worker." A web worker here is a thread, the part of the app that builds your page and sends it to you. The app has three of them, and all three were pinned.
+The code already had a timeout to prevent this. The app stops waiting for Azure after 20 seconds, and [the comment above that number](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/azure_service.rb) says it's there "so a slow Azure response can't pin a web worker." A web worker here is a thread, the part of the app that builds your page and sends it to you. The app has three of them, and all three were pinned, stuck waiting on Azure.
 
 ## Problem
 
@@ -24,40 +24,11 @@ I had tests for Azure being down. A couple of them even pretended it had timed o
 
 ## Solution
 
-So one of my AI agents wrote a fake one. It's [a tiny server](https://github.com/scottmascio2115/spot2fish_v7/blob/main/script/load_test/azure_stand_in.rb) that answers the way Azure does, except I decide how long it takes. The app can't tell the difference.
+So I built a fake one, or really, I had one of my AI agents build it. It's [a tiny server](https://github.com/scottmascio2115/spot2fish_v7/blob/main/script/load_test/azure_stand_in.rb) that answers the way Azure does, except I decide how long it takes. The app can't tell the difference.
 
-Here's a slow service in plain Ruby, and I'll get to how to use it at the end:
+Like in Part 2, I wrote down what should be true before running anything. The app has to serve 10 pages a second for 40 seconds, and about one in 20 of those is somebody saving a catch. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer. For everybody else, 95 out of 100 pages should still come back within half a second, and none should fail.
 
-```ruby
-require 'socket'
-
-port = ARGV.fetch(0, '4000').to_i
-seconds = ARGV.fetch(1, '25').to_i
-
-REPLY = [
-  'HTTP/1.1 200 OK',
-  'Content-Length: 2',
-  'Connection: close',
-  '',
-  '{}'
-].join("\r\n")
-
-host = '127.0.0.1'
-server = TCPServer.new(host, port)
-loop do
-  client = server.accept
-  Thread.new(client) do |socket|
-    socket.readpartial(100_000)
-    sleep seconds
-    socket.write REPLY
-    socket.close
-  end
-end
-```
-
-Like in Part 2, I wrote down what should be true before running anything. The app has to serve 10 pages a second for 40 seconds. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer. For everybody else, 95 out of 100 pages should still come back within half a second, and none should fail.
-
-Then I ran it. Those 95 pages took up to 39 seconds instead of half a second. Three failed. They were anglers saving a catch, and my script counts a save as failed after 30 seconds without an answer.
+Then I ran it. Those 95 pages took up to 39 seconds instead of half a second. Three of the saves failed, because my script gives up on a save after 30 seconds without an answer.
 
 ### How 20 seconds turned into 39
 
@@ -75,7 +46,9 @@ On Heroku, where the real app runs, it would look a little different. Heroku [gi
 
 The fix is to let only two questions wait on Azure at a time, so Skipper can never take the last thread. The third person to ask hears right away that Skipper is busy, and to try again in a moment. Being turned away doesn't use up one of their questions for the day.
 
-This is called [a bulkhead](https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead), after the walls inside a ship that keep one leak from filling the whole thing. (That page is from Microsoft, so Azure's own guide had the answer.) The agent did it the TDD (test-driven development) way, with failing tests first and then [the fix](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/skipper_slots.rb). Here's a smaller version, with its tests:
+This is called [a bulkhead](https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead), after the walls inside a ship that keep one leak from filling the whole thing. (That page is from Microsoft, so Azure's own guide had the answer.)
+
+This is still TDD (test-driven development), so the agent wrote failing tests first, and then [the fix](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/skipper_slots.rb). Here's a smaller version:
 
 ```ruby
 class Slots
@@ -127,9 +100,9 @@ RSpec.describe Slots do
 end
 ```
 
-The line under `ensure` gives the slot back whether the call worked or not. It's easy to give it back only after a good answer. Then two failed questions would use up both slots, and Skipper would be busy until somebody restarted the app. Delete the line and you'll see the second test catch it.
+The line under `ensure` gives the slot back whether the call worked or not. It's easy to give it back only after a good answer. Then two failed questions would use up both slots, and Skipper would be busy until somebody restarted the app. Delete the line and the second test catches it.
 
-This is how you use it, with your own call in place of `ask_azure`:
+To use it, put your own call in place of `ask_azure`:
 
 ```
 AZURE = Slots.new(2)
@@ -144,20 +117,51 @@ rescue Slots::Busy
 end
 ```
 
-I ran the same evening again, with Azure as slow as before. This time 95 out of 100 pages came back within 0.13 seconds, and none failed. Two of the questions still waited 20 seconds for nothing, but nobody else had to wait with them.
+I ran the same evening again, with Azure as slow as before. 95 out of 100 pages came back within 0.13 seconds, and none failed. Two of the questions still waited 20 seconds for nothing, but nobody else had to wait with them.
 
 ![After: two questions wait on Azure, four are told to try again, and the third thread keeps sending pages. 95 of 100 pages went from 39 seconds to 0.13](/blog/tdd-everything-azure-load-testing/02-after.jpg)
 
+The limit also covers a gap in the timeout. The 20 seconds start over every time a piece of the answer arrives, so an answer that trickles in could hold a thread a lot longer. In a quick test with a one second timeout, one that came in five pieces held on for 3.5. Now that can only happen to two threads.
+
 ### Try it on your own app
+
+Here's a slow service in Ruby, for step 4:
+
+```ruby
+require 'socket'
+
+port = ARGV.fetch(0, '4000').to_i
+seconds = ARGV.fetch(1, '25').to_i
+
+REPLY = [
+  'HTTP/1.1 200 OK',
+  'Content-Length: 2',
+  'Connection: close',
+  '',
+  '{}'
+].join("\r\n")
+
+host = '127.0.0.1'
+server = TCPServer.new(host, port)
+loop do
+  client = server.accept
+  Thread.new(client) do |socket|
+    socket.readpartial(100_000)
+    sleep seconds
+    socket.write REPLY
+    socket.close
+  end
+end
+```
 
 1. List the services your app calls while somebody is waiting for a page, like payments, email, maps or an AI.
 2. Find the timeout for each one. If you never set it, look it up. Ruby's `Net::HTTP` [waits 60 seconds to connect and another 60 for an answer](https://docs.ruby-lang.org/en/3.4/Net/HTTP.html).
 3. Work out your worst case. Divide the people who might ask at once by your web threads, round up, and multiply by the timeout. Mine was 6 divided by 3, times 20 seconds, so 40.
 4. Save the slow service above as `slow.rb`, run `ruby slow.rb 4000 25`, and point a copy of your app at `http://localhost:4000` instead of the real one. If your app reads the answer, put a real one in place of `{}` and change `Content-Length` to its size in bytes.
-5. Copy [the `load.rb` script from Part 2](/blog/tdd-everything-heroku-load-testing), which opens a page 10 times a second. Run `ruby load.rb http://localhost:3000/your-page` with a page that calls the service and doesn't need a login. While it runs, open a page that has nothing to do with the service. If that one hangs too, you have my problem.
-6. Write the tests, add the limit and run step 5 again. The limit should be one less than the threads in one process (one running copy of the app), because each process keeps its own count.
+5. Copy [the `load.rb` script from Part 2](/blog/tdd-everything-heroku-load-testing#try-it-on-your-own-app), which opens a page 10 times a second. Run `ruby load.rb http://localhost:3000/your-page` with a page that calls the service and doesn't need a login. While it runs, open a page that has nothing to do with the service. If that one hangs too, you have my problem.
+6. Write the tests and add the limit. Restart your app before you run step 5 again, because it's still working through the pages from last time. The limit should be one less than the threads in one process (one running copy of the app), because each process keeps its own count.
 
-If you call two slow services, give each its own limit, so a slow AI can't use up the turns your payments need. Together the limits still have to leave one thread free.
+If you call two slow services, give each its own limit, so a slow AI can't use up the slots your payments need. Together the limits still have to leave one thread free.
 
 ## Product lesson learned
 
@@ -169,8 +173,8 @@ I could have made the timeout shorter, but enough people asking at once would st
 
 I'd tested Azure being down. Down turned out to be the easy one, because you get an error quickly and can handle it. When a service is slow, the error comes 20 seconds later, and by then there's a line out the door.
 
-Listing the services my own app calls turned up another one that could do this. My photos are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a whole minute. That isn't part of the limit yet.
+My own app has another service that could do this. My photos are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a minute or more. That isn't part of the limit yet.
 
 I also haven't run any of this on a real Heroku server, so I don't know yet how many people that one free thread can keep up with.
 
-That's the last part of the series. Six questions don't keep anybody from opening the feed anymore. If you only try one thing from this one, I'd look up one timeout and do the math in step 3. All it takes is a pencil, and it tells you if the rest is worth your time.
+That's the last part of the series. Six questions don't keep anybody from opening the feed anymore. If you only try one thing, look up one timeout and do the math in step 3. All it takes is a pencil, and it tells you if the rest is worth your time.

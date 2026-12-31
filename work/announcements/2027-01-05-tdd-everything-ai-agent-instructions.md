@@ -13,11 +13,11 @@ images:
 
 On testing an AI agent's instructions
 
-One of my AI agents checks every database change before it ships. It took me 11 days to find out its instructions recommended something my own guide says not to do.
+For 11 days, the AI agent that checks my database changes worked from out-of-date instructions. Nothing failed, because no test checked them. Now 276 do.
 
-Nothing failed, because the instructions are a text file and nothing was testing them. The guide had changed one evening and nobody updated the agent. If you rename a method and miss a place that calls it, something breaks. When two pages of English disagree, both still read fine.
+The agent's instructions had matched my own guide until the guide changed one evening. Nobody updated the agent. If you rename a method and miss a place that calls it, something breaks. When two pages of English disagree, both still read fine.
 
-So now I test what I tell my agents. 276 small tests check that the rules are still there, that the files they mention exist, and that two files don't disagree. They run in under a second and never call an AI. Then an agent broke things on purpose, 38 times, to see if the tests would notice. They caught 36 the first time, and all 38 now.
+So the tests make sure that the rules are still there, that the files they mention exist, and that two files don't disagree. They run in under a second and never call an AI. Then an agent broke the instructions and scripts on purpose, 38 times, to see if the tests would notice. They caught 36 the first time, and all 38 now.
 
 The post has two short tests you can copy, and one of them checks your own CLAUDE.md.
 

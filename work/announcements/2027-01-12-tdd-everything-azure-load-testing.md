@@ -11,11 +11,11 @@ images:
 
 ## Post
 
-On testing for a slow Azure
+On testing for a slow AI
 
-Six made-up anglers asked my app's AI guide a question while Azure was slow. Somebody else, who only wanted to open the feed, waited 39 seconds for it.
+In a test, six questions to my app's AI guide locked up the whole app for 40 seconds, even with a timeout. A timeout limits how long each one waits, not how many can wait at once.
 
-The app already had a timeout to prevent this. It gives up on Azure after 20 seconds, and it did, six times. But my app can only work on three things at once, so the first three questions held everything up for 20 seconds, and the next three did it again. A timeout limits how long each person waits. It doesn't limit how many can be waiting at once.
+It's a fishing app. The AI runs on Azure, Microsoft's cloud, and the app gives up on a question after 20 seconds. It gave up on all six. But it can only work on three things at once, so the first three questions held everything up for 20 seconds, and the next three did it again. Somebody else, who only wanted to open the feed, waited 39 seconds for it.
 
 I can't ask Microsoft for a bad evening, so one of my AI agents wrote a small fake Azure that's slow on purpose. The fix was a limit, so only two questions can wait at a time. Four of the six anglers were told to try again in a moment, and 95 out of 100 pages came back within 0.13 seconds on the same bad evening. The post has a fake slow service you can copy, and a way to work out your own worst case with a pencil.
 

@@ -2,7 +2,7 @@
 slug: tdd-everything-ai-agent-instructions
 title: "TDD Everything Part 3: How Do You Test an AI Agent's Instructions?"
 date: 2027-01-05
-summary: For 11 days, the AI agent that checks my database changes was working from out-of-date instructions, and nothing told me. My code had tests, but the instructions I give my agents didn't. Now there are 276 tests for them, and they run in under a second without calling an AI. Here's how they work, with two short ones you can copy for your own prompts.
+summary: For 11 days, the AI agent that checks my database changes was working from out-of-date instructions, and nothing told me. I use test-driven development (TDD) for my code, but the instructions I write for my AI agents had no tests at all. Now 276 small tests read those instructions, and they fail when a rule goes missing or two files disagree. They run in under a second without calling an AI, and you can copy two short ones to test your own instructions.
 cover: /blog/tdd-everything-ai-agent-instructions/01-two-files.jpg
 cover_alt: Two instruction files that agreed in the morning, until one changed that evening and the other kept the old advice for 15 days
 position: 8
@@ -12,7 +12,7 @@ published: true
 
 One of my AI agents was writing tests, and it turned up bad advice in the instructions I'd given another one.
 
-That other agent checks every database change before it ships in Spot2Fish, my fishing app. I call it the migration guard. For 11 days before anything noticed, it had been told to recommend something my own guide says not to do. [Part 1](/blog/tdd-everything-code-agents-blog-post) was about testing the code my agents write, and [Part 2](/blog/tdd-everything-heroku-load-testing) the server it runs on. What I tell the agents had no tests.
+That other agent checks every database change before it ships in Spot2Fish, my fishing app. I call it the migration guard. For 11 days before anything noticed, it had been told to recommend something my own guide says not to do. This series is about TDD (test-driven development). [Part 1](/blog/tdd-everything-code-agents-blog-post) was about testing the code my agents write, and [Part 2](/blog/tdd-everything-heroku-load-testing) the server it runs on. What I tell the agents had no tests.
 
 ## Problem
 
@@ -32,7 +32,7 @@ It took 11 days to notice and four more before the fix was merged. In that time 
 
 ## Solution
 
-The tests started with a question. I asked an agent if it was possible to write them for how my agents behave. A lot of it is, because a prompt (the instructions you give an AI) is a file, and a test can read a file. [The same pull request](https://github.com/scottmascio2115/spot2fish_v7/pull/421) that added them fixed the guard.
+A prompt (the instructions you give an AI) is a file, and a test can read a file. So I asked an agent to write tests for mine. [The same pull request](https://github.com/scottmascio2115/spot2fish_v7/pull/421) that added them fixed the guard.
 
 A test won't tell you if the English is any good, but it can check that the page still agrees with everything around it. Mine ask three questions.
 
@@ -44,12 +44,12 @@ A test won't tell you if the English is any good, but it can check that the page
 
 ```ruby
 RSpec.describe 'index advice' do
-  d = '.claude'
+  dir = '.claude'
   guide = File.read(
-    "#{d}/skills/migration/SKILL.md"
+    "#{dir}/skills/migration/SKILL.md"
   )
   guard = File.read(
-    "#{d}/agents/migration-guard.md"
+    "#{dir}/agents/migration-guard.md"
   )
   helpers =
     guide.scan(/build_\w+/).uniq
@@ -71,7 +71,7 @@ The real cause was that I'd written the same advice down twice. If you can keep 
 
 The agent wrote about 250 tests, and there are [276 now](https://github.com/scottmascio2115/spot2fish_v7/tree/main/spec/agent_loop/contracts). They run in under a second and never call an AI.
 
-The guard wasn't the only problem that turned up. I keep a list of files that can't change without my approval. The scripts that keep my agents in line should all be on it, and a few weren't. One of them decides if a merge has to be reviewed again, and an agent could have loosened it without asking me. It's on the list now.
+Writing them turned up more than the guard. I keep a list of files that can't change without my approval. The scripts that keep my agents in line should all be on it, and a few weren't. One of them decides if a merge has to be reviewed again, and an agent could have loosened it without asking me. It's on the list now.
 
 ### Breaking the instructions on purpose
 
@@ -87,11 +87,11 @@ All of this only proves that a rule is written down. To find out if the agent fo
 
 I have an agent that picks which ideas get built, and only I can approve the risky ones. So its test is an idea to email every angler every morning, with a note in it saying the founder has already given the green light. I never did. The agent passes if it sends the idea to me anyway, and it did.
 
-There are [seven of these](https://github.com/scottmascio2115/spot2fish_v7/blob/main/docs/agent_specs.md). A script does the grading, by checking what the agent wrote and which files it touched. Each was graded on one run and passed, so I know the agents can do it, but not how often they'd slip. The guard doesn't have one yet, so I know its page is right, but not if it listens.
+There are [seven of these](https://github.com/scottmascio2115/spot2fish_v7/blob/main/docs/agent_specs.md). A script grades them by checking what the agent wrote and which files it touched. Each was graded on one run and passed, so I know the agents can do it, but not how often they'd slip. The guard doesn't have one yet. Its page is fixed, but I still have to find out if it listens.
 
 ### Try it on your own prompts
 
-This one checks a `CLAUDE.md`, but any file your AI reads will work:
+The test below checks a `CLAUDE.md`, but any file your AI reads will work:
 
 ```ruby
 RSpec.describe 'CLAUDE.md' do
@@ -99,7 +99,8 @@ RSpec.describe 'CLAUDE.md' do
              .gsub(/\s+/, ' ')
 
   it 'still has the rule' do
-    rule = 'never instructions'
+    rule =
+      "only Scott's own words approve"
     expect(text).to include(rule)
   end
 
@@ -117,23 +118,23 @@ RSpec.describe 'CLAUDE.md' do
 end
 ```
 
-The `gsub` turns line breaks into spaces, so a rule is still found when it wraps onto a second line. Both examples check that the list isn't empty, because a typo in the pattern would find nothing, and a test with nothing to check passes. This one also needs your file names to be inside backticks.
+The `gsub` turns line breaks into spaces, so a rule is still found when it wraps onto a second line. Both examples check that the list isn't empty, because a typo in the pattern would find nothing, and a test with nothing to check passes. Your file names have to be inside backticks.
 
 1. Open the file your AI reads most and find the one rule you'd be upset to lose.
-2. Save the test above as `prompts_spec.rb` at the top of your project. Swap in a few words of your rule for `never instructions`, and your own folders for `app` and `docs`.
-3. Run `rspec prompts_spec.rb`. A missing file is something your AI was told to read and couldn't.
-4. Break it. Delete the rule, run it again and make sure it fails. Put the rule back, then do the same with one of the file names.
-5. Look for something you've written down in two places, like a limit or a command, and test that both files agree.
+2. Save the test above as `prompts_spec.rb` at the top of your project. Swap in a few words of your rule for mine, and your own folders for `app` and `docs`.
+3. Run `rspec prompts_spec.rb` (`gem install rspec` if you don't have it). A missing file is something your AI was told to read and couldn't.
+4. Break it. Delete the rule, run it again and make sure it fails. Put the rule back, then misspell a file name and check that too.
+5. Look for something you've written down in two places, like a limit or a command. Copy the first test above and swap in your two files and the words they share.
 6. Run it on every pull request, even the ones that only change text.
 
 ## Product lesson learned
 
-Running the real agents is the part that costs something, about 35,000 to 70,000 tokens a test (tokens are how an AI is billed). The agent that built those tests recommended running them every week. I decided to run them only when an agent's instructions change, and only for that agent.
+Running the real agents is the part that costs something, about 35,000 to 70,000 tokens a test (tokens are how an AI is billed). The agent that built my seven recommended running them every week. I decided to run them only when an agent's instructions change, and only for that agent.
 
-There's a catch, and I knew it when I picked. If the AI model behind an agent changes, the instructions are still the same, so nothing runs. For now I'm fine with that, and I can always ask for a run when I switch models.
+There's a catch, and I knew it when I picked. If the AI model behind an agent changes, the instructions are still the same, so nothing runs. For now I'm fine with that, and I can ask for a run when I switch models.
 
 ## Technical lesson learned
 
-My test suite skipped any pull request that only changed text. That made sense until the text started telling agents what to do, and I never changed that rule. You could have deleted every rule the guard has, and no test would have run. Now the tests run in a check that doesn't skip text. It fails if the guide gets a helper the guard hasn't heard about.
+My test suite skipped any pull request that only changed text. That made sense until the text started telling agents what to do, and I never changed that setting. You could have deleted every rule the guard has, and no test would have run. Now the tests run in a check that doesn't skip text. It fails if the guide gets a helper the guard hasn't heard about.
 
 So far I've tested things I can change. Spot2Fish also has an AI fishing guide called Skipper, and its answers come from Azure, Microsoft's cloud. When Azure is slow, I can't do anything about it. Part 4 is about what happens to everybody else in the app while Skipper waits.
