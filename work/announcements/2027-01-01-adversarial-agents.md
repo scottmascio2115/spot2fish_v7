@@ -22,9 +22,9 @@ https://www.spot2fish.com/blog/adversarial-agents
 
 Most viewed Spot2Fish Engineering Blog posts
 
-1. TDD Everything Part 2: Load Testing My Heroku App for 5,000 Users I Don't Have Yet
-2. Keeping a team of AI agents out of each other's way
-3. Part 2: A deep dive into running a team of AI agents without a supercomputer
+1. Keeping a team of AI agents out of each other's way
+2. Part 2: A deep dive into running a team of AI agents without a supercomputer
+3. Running a team of AI agents without a supercomputer
 
 #aiagents #testing #codereview
 
@@ -32,5 +32,5 @@ Most viewed Spot2Fish Engineering Blog posts
 
 - Planned for Friday, January 1, 8:00 AM ET, only after your "post it" and once the blog post is live.
 - The posts of December 28 and December 30 are this week's two, so this is a third within seven days and needs your OK to go over the limit.
-- Most viewed list: the site's own order, read December 31. Reread before posting.
+- Most viewed list: checked against your /admin table and the blog's "All posts" list sorted by views, December 31. Reread before posting, below the "All posts" heading only (the "Latest" link above it isn't part of the order).
 - Every fact is from the blog post. No user data, locations or internals. The image is the post's diagram.
