@@ -11,6 +11,8 @@ images:
 
 ## Post
 
+On the use of adversarial agents
+
 On Christmas night an AI agent approved a change to my fishing app. A second one found it could share a fish you didn't choose to share. It hadn't shipped yet, and nobody's catch got out.
 
 The second one's job was to find the reason not to ship, and I wanted to know if that's what made the difference. So on New Year's Eve I gave that night's code to 12 new agents. Half were told to argue against the change, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" Telling them to argue changed little, but the question changed what they found. Without it, none of the six agents mentioned sharing. With it, all six did, though what they found was a different sharing problem. None of the 12 found the original bug, where the share box stayed checked for your next fish. It was only one change, and I already knew about that bug when I wrote the question.
