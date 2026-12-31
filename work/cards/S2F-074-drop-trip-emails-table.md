@@ -1,7 +1,7 @@
 ---
 id: S2F-074
 title: The email addresses once typed into the trip form are deleted for good (trip_emails table dropped)
-status: needs_scott        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-074-drop-trip-emails-table
 depends_on: [S2F-072, S2F-073, S2F-062]   # S2F-072 RELEASED (production runs code that never touches trip_emails) and clean for a day; S2F-073 merged (CI accepts this one drop); S2F-062 released (one migration in flight; its migration must already be in the rollback baseline)

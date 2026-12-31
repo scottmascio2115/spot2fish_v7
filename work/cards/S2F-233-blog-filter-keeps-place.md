@@ -1,7 +1,7 @@
 ---
 id: S2F-233
 title: A quick Back returns the reader to their place in the blog list
-status: ready_to_release
+status: deploying
 idea: I-261
 branch: card/S2F-233-blog-filter-keeps-place
 depends_on: []
