@@ -1515,7 +1515,7 @@ features:
       an hour stale behind cache_public. The most-views order uses every post's
       true total, so it shows the ranking, not the number, of posts below the
       threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
-      (AdminMetrics#blog_view_stats). BlogPageView.totals adds BEFORE_COUNTING, an
+      (AdminMetrics#blog_view_stats), with a totals row that sums every page listed. BlogPageView.totals adds BEFORE_COUNTING, an
       estimate of 20 for /agentic-flow before counting started (Scott 2026-12-27).
       Grades (Scott 2026-12-29): every post, drafts too, gets A to F in eight
       categories on /admin only (admin/dashboard/_blog_grades, BlogGrade). The
