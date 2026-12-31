@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [migration, admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 512
 ---
 
 ## Why
@@ -76,3 +76,38 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2026-12-30 orchestrator: QA of S2F-240 left three extra request examples (shared spot never named, names shown as text, admins stage); add them here: /mnt/project-files/season-review/S2F-240-extra-specs.patch
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/512, head `f25d8c954707866f33674b7043f0d68821fff8fa` (branched from `bd096826`).
+
+**Checks, 2026-12-31, all on the head commit**
+- `bin/verify --fast`: passed (4115 examples, 0 failures, 64 pending because Azurite is not running here; Vitest 310 passed; RuboCop and app map ok)
+- `bin/lint` (with migration guard), `bin/tests-accompany-code --base origin/main`, `bundle exec brakeman`: passed
+- `bin/changed-lines-coverage --only ruby`: 22 of 22 lines, 6 of 6 branch arms
+- `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed
+- The seven Rails spec files touched, with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`: 482 examples, 0 failures each
+- `bin/e2e e2e/journeys.spec.ts -g "season review|admin: dashboard, analytics|What works here|spot patterns"`: 12 passed (desktop and mobile); `bin/e2e e2e/pages.spec.ts -g "admin pages are refused"`: passed
+- Not run here: system specs (cloud session), `bin/ci-upgrade-path` (stops at its first step: this clone is shallow, so the deployed commit can't be shown to be an ancestor) and Rollback safety. CI runs all three.
+- `CI gate`: still running at hand-off. Already green on this head: Upgrade path, Rollback safety, Runtime smoke, Lint, PR gates, Storage, Queue in Puma, Heroku build, Secret scan. Waiting on CI and Mutation testing.
+
+**Red first** (commit `test(S2F-241): failing specs for criteria 1..5`, before any app code)
+`bin/rspec` on the files below: 513 examples, 51 failures; the migration spec was run by itself.
+- `spec/migrations/add_season_review_seen_at_to_users_spec.rb` (3 examples): `LoadError: cannot load such file -- .../20261231100000_add_season_review_seen_at_to_users.rb`
+- `spec/services/season_review_spec.rb` "mark_shown! leaves updated_at alone and runs one UPDATE": `undefined method 'mark_shown!' for class SeasonReview`
+- same file, "writes again from one hour on, not a second before": `can't write unknown attribute 'season_review_seen_at'`
+- `spec/requests/season_reviews_spec.rb` "records the angler as having opened it", "records a thin year too", "does not record again within the hour", "records nothing on a 404 or with season_review off", "records only the angler who opened it, and nobody from the logbook": `undefined method 'season_review_seen_at' for an instance of User`
+- same file, the three existing examples that find the log button (full page, thin year, year without catches), now expecting the new link: `no item found` / `expected: 1 got: 0`
+- `spec/models/catch_spec.rb` "accepts season_review as logged_via": `expected #<Catch ...> to be valid`; the `LOGGED_VIA` list example: `expected [... "season_review" ...]`
+- `spec/requests/catches_spec.rb`, from the season page: "marks a catch logged from the season page" and "keeps the marker through a failed save" failed at `expect(from_field.pluck('value')).to eq(['season_review'])`; "each link goes by its own flag" and "wins over the prefill marker" on `logged_via`; "editing never changes the marker" because the marker was not a valid value
+- `spec/services/admin_metrics_spec.rb` `#season_review_stats` (5 examples): `undefined method 'season_review_stats'` or `can't write unknown attribute 'season_review_seen_at'`
+- `spec/requests/admin_spec.rb`, season review section ("dashboard shows", "shows zeros", "shows counts only", "counts a member who opened the page"): missing column, missing `from` field or missing panel; the personal bests example on panel order at `ids.index('season-review')`
+- `spec/upgrade_path/verify_data_spec.rb`: `users: unexpected new column(s) season_review_seen_at; add them to NEW_COLUMNS`
+- `bin/e2e e2e/journeys.spec.ts -g "a thin year asks|admin: dashboard, analytics"`: 4 failed: `Expected pattern: /\/catches\/new\?from=season_review$/ Received: ".../catches/new"`, and the "Season review" heading not visible
+- Never red on missing behaviour, because they guard what must stay so: "ignores an unknown from", "refuses the dashboard, season review included, to a member", and the three examples from the S2F-240 patch.
+- "ignores from=season_review with season_review off" was red both before and just after the code, for a fault in the test: it read `user.catches`, which still holds the form's unsaved build. Three more examples needed test fixes after the code: "marks a catch logged from the season page" (same cause), "records the angler as having opened it" (the sign-in itself bumps `updated_at`, so it now signs in first) and "uses at most 2 queries" (missing `QueryCounter` include). No assertion was loosened.
+
+**Files:** migration, `db/schema.rb`, `script/upgrade_path/verify_data.rb`, `season_reviews_controller.rb`, `season_review.rb`, `season_reviews/show.html.erb`, `catches_controller.rb`, `catch.rb`, `admin_metrics.rb`, `admin/dashboard/_season_review.html.erb` and `index.html.erb`, `docs/app_map.yml`, and the specs above. The S2F-240 patch applied unchanged.
+
+**For the reviewer**
+- `CatchesController#from_link` picks from `FROM_LINKS`, so the raw param never reaches `@from` or `logged_via`. `spot_patterns` behaves as before; its existing examples are unchanged.
+- The card does not name the panel's tile labels. I chose "Anglers who opened it", "Catches from its link", "Anglers who logged from it" and "Openers who logged".
