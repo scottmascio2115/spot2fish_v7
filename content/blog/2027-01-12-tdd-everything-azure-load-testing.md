@@ -2,7 +2,7 @@
 slug: tdd-everything-azure-load-testing
 title: "TDD Everything Part 4: I Built a Fake Azure to See What Breaks When It's Slow"
 date: 2027-01-12
-summary: Six made-up anglers asked my app's AI guide a question while Azure was slow, and people who only wanted to open a page waited up to 39 seconds. The app already had a timeout that was supposed to prevent that. Here's why it didn't, with a small fake service you can use to find out if your app has the same problem.
+summary: My fishing app stops waiting for its AI after 20 seconds, and that was supposed to keep a slow answer from holding up everybody else. Then I tested it against a fake version of Azure, the cloud its AI runs on, and made it slow on purpose. Six questions were enough to lock up the whole app for 40 seconds. Here's why the timeout wasn't enough, how I fixed it, and a small fake service you can use to check your own app.
 cover: /blog/tdd-everything-azure-load-testing/01-before.jpg
 cover_alt: Timeline of three web threads, all taken by questions to Azure for 40 seconds while every other page waits
 position: 9

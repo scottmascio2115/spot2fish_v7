@@ -2,7 +2,7 @@
 slug: tdd-everything-ai-agent-instructions
 title: "TDD Everything Part 3: How Do You Test an AI Agent's Instructions?"
 date: 2027-01-05
-summary: One of my AI agents checks every database change before it ships, and its instructions recommended something my own guide says not to do. It took 11 days to notice, because nothing was testing them. Now 276 small tests read what my agents are told, without calling an AI, and you can start with two of them.
+summary: For 11 days, the AI agent that checks my database changes was working from out-of-date instructions, and nothing told me. My code had tests, but the instructions I give my agents didn't. Now there are 276 tests for them, and they run in under a second without calling an AI. Here's how they work, with two short ones you can copy for your own prompts.
 cover: /blog/tdd-everything-ai-agent-instructions/01-two-files.jpg
 cover_alt: Two instruction files that agreed in the morning, until one changed that evening and the other kept the old advice for 15 days
 position: 8

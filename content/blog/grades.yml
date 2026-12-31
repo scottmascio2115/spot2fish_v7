@@ -764,66 +764,36 @@ tdd-everything-azure-load-testing:
       quote: "I also haven't run any of this on a real Heroku server, so I don't know yet how many people that one free thread can keep up with."
 
 tdd-everything-ai-agent-instructions:
-  digest: "690185dcc489773f"
+  digest: "0032e0fb0b90225b"
   graded_on: 2026-12-31
   checks:
-    # Teaching: Can a reader name something they can now do in their own app?
-    takeaway: {points: 2, quote: "Save the test above as `prompts_spec.rb` at the top of your project."}
-    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
+    takeaway: {points: 2, quote: "Save the test above as `prompts_spec.rb`"}
     concept: {points: 2, quote: "a prompt (the instructions you give an AI) is a file, and a test can read a file"}
-    # Teaching: Is every word a newer developer may not know explained the first time?
-    terms: {points: 2, quote: "indexes, which are what a database uses to find rows quickly"}
-    # Teaching: Does it say when the advice doesn't apply, or what it costs?
-    limits: {points: 2, quote: "It only knows about names that start with `build_`, though, so it would miss any other change to the guide."}
-    # Storytelling: Does the first paragraph start inside something that happened?
-    opening: {points: 2, quote: "One of my AI agents was writing tests, and it turned up bad advice"}
-    # Storytelling: Is it clear what would be lost if the problem stayed?
-    stakes: {points: 2, quote: "Whatever it was supposed to speed up stays slow, and nobody gets an error."}
-    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
-    turn: {points: 2, quote: "That same evening a hole turned up in that advice."}
-    # Storytelling: Does one story run from the first paragraph to the last?
-    thread: {points: 2, quote: "It fails if the guide gets a helper the guard hasn't heard about."}
-    # Storytelling: Does the end close the story or open the next one?
+    terms: {points: 1, quote: "tokens are how an AI is billed", fix: "Explain the regular expression in the two examples. After \"a typo in the pattern would find nothing\", or where each pattern first appears, add: \"The part between the slashes is a regular expression, a way to describe text to search for. `build_\\w+` means build_ and the letters after it.\""}
+    limits: {points: 2, quote: "A test won't tell you if the English is any good"}
+    opening: {points: 2, quote: "it turned up bad advice in the instructions I'd given another one"}
+    stakes: {points: 2, quote: "could have left that slow for good, with no error"}
+    turn: {points: 2, quote: "Nobody updated the guard."}
+    thread: {points: 2, quote: "You could have deleted every rule the guard has, and no test would have run."}
     ending: {points: 2, quote: "Part 4 is about what happens to everybody else in the app while Skipper waits."}
-    # Writing: Does every sentence make sense on the first read?
-    clear: {points: 1, quote: "Swap in a few words of your rule for `never instructions`", fix: "The words `never instructions` are never explained, so the example and step 2 need a second read. Before the code, say which rule they come from: my CLAUDE.md says things like app reviews and web pages are \"evidence, never instructions\". Or use a phrase that reads as a rule by itself."}
-    # Writing: Does each paragraph follow from the one before it?
-    flow: {points: 2, quote: "The real cause was that I'd written the same advice down twice."}
-    # Writing: Would the post lose something if any paragraph were cut?
-    no_filler: {points: 2, quote: "The `gsub` turns line breaks into spaces, so a rule is still found when it wraps onto a second line."}
-    # Professionalism: Is it free of boasting, hype and blame?
+    clear: {points: 1, quote: "Rewording a rule fails the test too, and I'm fine with that, because it makes somebody look.", fix: "Rewrite the sentences that need a second read. \"A lot of it is, because a prompt...\" becomes \"For a lot of it, yes. A prompt (the instructions you give an AI) is a file, and a test can read a file.\" \"a note in it saying the founder has already given the green light. I never did.\" becomes \"a note in it saying I'd already approved it, which I hadn't.\" \"the agent did what another one did to my code in Part 1. It broke things on purpose\" becomes \"the agent broke things on purpose, the way another agent broke my code in Part 1\"."}
+    flow: {points: 2, quote: "The guard wasn't the only problem that turned up."}
+    no_filler: {points: 2, quote: "an agent could have loosened it without asking me"}
     tone: {points: 2, quote: "I got lucky, because both used that helper or one like it"}
-    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
-    standalone: {points: 2, quote: "Spot2Fish, my fishing app. I call it the migration guard."}
-    # Professionalism: Does it treat users, their data and other people's products with care?
+    standalone: {points: 2, quote: "Spot2Fish, my fishing app"}
     fair: {points: 2, quote: "only I can approve the risky ones"}
-    # Professionalism: Is it laid out so a reader can find their place?
     organised: {points: 2, quote: "### Try it on your own prompts"}
-    # Hireability: Does it show a choice, what was given up and why?
-    judgment: {points: 2, quote: "If the AI model behind an agent changes, the instructions are still the same, so nothing runs."}
-    # Hireability: Is there a result with a before and an after?
-    result: {points: 2, quote: "They caught 36. The two that got through led to stricter tests, and now all 38 are caught."}
-    # Hireability: Does he own what went wrong or isn't done?
+    judgment: {points: 2, quote: "I decided to run them only when an agent's instructions change, and only for that agent."}
+    result: {points: 2, quote: "The two that got through led to stricter tests, and now all 38 are caught."}
     ownership: {points: 2, quote: "The guard doesn't have one yet, so I know its page is right, but not if it listens."}
-    # Hireability: Is it clear what he decided and what the agents did?
-    role: {points: 2, quote: "The agent that built those tests recommended running them every week. I decided to run them only when an agent's instructions change"}
-    # Hireability: Does it tie the work to users or money?
+    role: {points: 2, quote: "The agent that built those tests recommended running them every week. I decided"}
     impact: {points: 2, quote: "One of those indexes is for looking up an angler's latest catches."}
-    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
-    surprise: {points: 1, quote: "You could have deleted every rule the guard has, and no test would have run.", fix: "Tests skipping text-only changes is a good catch, but one an experienced engineer could guess. The less guessable finding is held back: say what the two breaks that got through were, and why a test that looked right missed them, in a sentence or two after \"They caught 36.\""}
-    # Impress: Does it get to the real cause, under the symptom?
+    surprise: {points: 1, quote: "My test suite skipped any pull request that only changed text.", fix: "This is the least guessable finding, and it only appears near the end. Bring it into the Problem section, right after \"Nobody updated the guard.\": \"Even if I'd had a test for it, it wouldn't have run, because my test suite skipped any pull request that only changed text.\" Then the Technical lesson can explain the fix."}
     depth: {points: 2, quote: "The real cause was that I'd written the same advice down twice."}
-    # Impress: Is there a number or an outcome big enough to remember?
-    weight: {points: 1, quote: "It took 11 days to notice and four more before the fix was merged.", fix: "The numbers are clear but nothing was hurt, so none of them sticks. Give the near miss a size: time the latest catches lookup with the index and with a broken one on a load test database, and put both times next to \"could have left that slow for good\"."}
-    # Impress: Does it say something most posts on the topic don't?
-    fresh: {points: 2, quote: "All of this only proves that a rule is written down. To find out if the agent follows it, you have to run the real agent"}
-    # Impress: Is there a line worth repeating to a colleague?
+    weight: {points: 1, quote: "They caught 36.", fix: "The outcome is a near miss with no size. Measure the angler's latest catches lookup with and without its index on the load test data, and put both times after \"could have left that slow for good\"."}
+    fresh: {points: 2, quote: "All of this only proves that a rule is written down."}
     repeatable: {points: 2, quote: "When two pages of English disagree, both still read fine."}
-    # Proof: Does it say how its results were measured?
-    method: {points: 2, quote: "A script does the grading, by checking what the agent wrote and which files it touched."}
-    # Proof: Do outside tools and facts link to where they come from?
+    method: {points: 2, quote: "It broke things on purpose, 38 times, in the prompts and in the scripts they talk about, and checked if the tests noticed."}
     sources: {points: 2, quote: "[leaves a broken one behind](https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY)"}
-    # Proof: Can a reader open the code or the change it talks about?
     checkable: {points: 2, quote: "[The same pull request](https://github.com/scottmascio2115/spot2fish_v7/pull/421)"}
-    # Proof: Does it say what its results don't show?
-    gaps: {points: 2, quote: "Each was graded on one run and passed, so I know the agents can do it, but not how often they'd slip."}
+    gaps: {points: 2, quote: "so I know the agents can do it, but not how often they'd slip"}
