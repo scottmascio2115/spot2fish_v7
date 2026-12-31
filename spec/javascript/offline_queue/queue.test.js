@@ -4,7 +4,7 @@ import { Sender } from "../../../app/javascript/offline_queue/sender.js"
 import { ANGLER, KEY, fakeServer, formCatch, noSignal, online, signedIn } from "./support.js"
 
 const START = new Date("2026-06-01T06:00:00.000Z")
-const tap = (fishId, name = `Fish ${fishId}`) => newItem({ fishId, fishName: name, spotId: "3", bait: "Worm" })
+const tap = (fishId, name = `Fish ${fishId}`, zone) => newItem({ fishId, fishName: name, spotId: "3", bait: "Worm", zone })
 
 describe("offline queue", () => {
   let queue
@@ -31,15 +31,44 @@ describe("offline queue", () => {
   })
 
   it("stores exactly the agreed fields, one entry per fish", () => {
-    const item = tap("11", "Bluegill")
+    const item = tap("11", "Bluegill", "America/Los_Angeles")
     expect(queue.add(item)).toBe(true)
     queue.add(tap("12"))
 
     expect(localStorage.length).toBe(2)
     expect(JSON.parse(localStorage.getItem(KEY + item.uuid))).toEqual({
       uuid: item.uuid, fish_id: "11", fish_name: "Bluegill", spot_id: "3", bait: "Worm", size: null,
-      caught_at: "2026-06-01T06:00:00.000Z", share: null, attempted: false, undone: false, error: null,
+      caught_at: "2026-06-01T06:00:00.000Z", zone: "America/Los_Angeles", share: null, attempted: false, undone: false, error: null,
     })
+  })
+
+  it.each([["", "a blank field"], [undefined, "no field"]])("keeps no zone for %j (%s)", (zone) => {
+    const item = tap("1", "Bluegill", zone)
+    queue.add(item)
+    expect(JSON.parse(localStorage.getItem(KEY + item.uuid))).not.toHaveProperty("zone")
+  })
+
+  // S2F-231: as phones hold them from before.
+  it("an entry without a zone is still listed, sorted and sent", async () => {
+    const server = fakeServer()
+    const old = (uuid, changes) => {
+      const entry = { uuid, fish_id: "1", fish_name: "Bluegill", spot_id: "3", bait: "Worm", size: null, caught_at: "2026-06-01T05:58:00.000Z",
+        share: null, attempted: true, undone: false, error: null, ...changes }
+      localStorage.setItem(KEY + uuid, JSON.stringify(entry))
+      return entry
+    }
+    const typed = old("b", { caught_at: "2026-06-01T05:59", size: { length: "18", weight: "" }, share: false })
+    const tapped = old("a", {})
+    const zoned = tap("2", "Walleye", "America/Los_Angeles")
+    queue.add(zoned)
+    expect(queue.waiting()).toEqual([tapped, typed, zoned])
+
+    await new Sender().wake()
+    expect(server.calls.map(({ body }) => body.client_uuid)).toEqual(["a", "b", zoned.uuid])
+    expect(server.calls[0].body).not.toHaveProperty("caught_at_zone")
+    expect(server.calls[1].body.catch).toMatchObject({ caught_at: "2026-06-01T05:59" })
+    expect(server.calls[1].body.catch).not.toHaveProperty("caught_at_zone")
+    expect(queue.list()).toEqual([])
   })
 
   it("names each fish with its own lower-case version 4 UUID", () => {

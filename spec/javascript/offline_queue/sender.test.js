@@ -395,6 +395,26 @@ describe("offline queue sender", () => {
       expect(server.calls[0].url).toBe("/catches")
     })
 
+    // S2F-231: the server shows the catch on the day it was there. In the body
+    // only, where CatchesController and BiteModeController look for it.
+    it("sends the zone with a form catch and with a tap", async () => {
+      const zone = "America/Los_Angeles"
+      keepForm({ caught_at: "2026-06-01T05:59:00.000Z", zone })
+      const tap = keep({ zone })
+      await sender.wake()
+
+      const [form, bite] = server.calls
+      expect(form.body.catch.caught_at_zone).toBe(zone)
+      expect(form.body).not.toHaveProperty("caught_at_zone")
+      expect(bite.body).toMatchObject({ client_uuid: tap.uuid, caught_at: tap.caught_at, caught_at_zone: zone })
+
+      queue.add({ ...tap, attempted: true, undone: true })
+      await sender.wake()
+      expect(server.calls[2].method).toBe("DELETE")
+      expect(server.calls[2].body).not.toHaveProperty("caught_at_zone")
+      expect(server.calls.map(({ url }) => url).join()).not.toContain("America")
+    })
+
     it("asks three times and then waits when the server cannot take it", async () => {
       const item = keepForm()
       server.answer = () => reply(500, "")

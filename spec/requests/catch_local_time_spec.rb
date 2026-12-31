@@ -345,6 +345,221 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
     end
   end
 
+  # S2F-231: the same for a tap in bite mode, and for a catch the phone kept.
+  describe 'bite mode and catches sent late' do
+    let(:spot) { create(:spot, users: [user], name: 'Dawn Cove') }
+    let(:json) { { 'Accept' => 'application/json' } }
+    let(:uuid) { '0b1e6c1e-7a52-4c55-9d0c-3f6f0a5f2a11' }
+
+    # Read again each time: several of these log more than one catch, in turn.
+    def saved = Catch.where(user:).sole
+
+    # So that the same UUID can be sent again.
+    def forget_saved
+      saved.destroy!
+      DeletedCatchUuid.delete_all
+    end
+
+    # What a species button sends.
+    def tap(zone = nil, headers: turbo, **fields)
+      post bite_catches_path, headers:, params: { spot_id: spot.id, since: now.to_i - 60, bait: 'Worm', fish_id: bass.id,
+                                                  caught_at_zone: zone, **fields }.compact
+    end
+
+    # What the phone sends for a fish it kept (offline_queue/sender.js).
+    def tap_from_phone(caught_at, zone = nil, **)
+      tap(zone, headers: json, client_uuid: uuid, angler_id: user.id, caught_at:, **)
+    end
+
+    def form_catch_from_phone(caught_at, zone = nil)
+      fields = { fish_id: bass.id, spot_id: spot.id, bait_used: 'Worm', length: '18', caught_at:, caught_at_zone: zone, public: false }
+      post catches_path, as: :json, params: { client_uuid: uuid, angler_id: user.id, late: 1, catch: fields.compact }
+    end
+
+    def time_on_edit_form
+      get edit_catch_path(saved)
+      when_shown
+    end
+
+    def bite_page
+      get bite_catches_path(spot_id: spot.id)
+      page.at_css('.m3-bite-mode')
+    end
+
+    def forms_with_zone(html) = html.css('form').select { |form| form.at_css('[name*=zone]') }
+
+    it 'each form that logs a fish, and no other, has a blank zone field for the phone to fill in' do
+      logged(now - 1.hour, spot:)
+      bite = bite_page
+      logging = bite.css('form').reject { |form| form['method'] == 'get' || form.at_css('[name=_method]') }
+
+      expect(logging.size).to be > 1
+      expect(forms_with_zone(bite)).to eq(logging)
+      logging.each do |form|
+        expect(form.at_css('[name=caught_at_zone]').to_h).to include('type' => 'hidden', 'value' => '', 'autocomplete' => 'off')
+      end
+      expect(bite['data-controller'].split).to eq(%w[offline-bite catch-zone])
+    end
+
+    it 'the zone field does not need the offline queue' do
+      allow(FeatureFlag).to receive(:enabled?).and_call_original
+      allow(FeatureFlag).to receive(:enabled?).with(:offline_catch_queue, anything).and_return(false)
+
+      expect(bite_page['data-controller']).to eq('catch-zone')
+      expect(forms_with_zone(bite_page)).not_to be_empty
+    end
+
+    it 'bite mode stores the zone (page form, JSON)' do
+      tap(los_angeles)
+      expect(saved).to have_attributes(caught_at: now, caught_at_zone: los_angeles, logged_via: 'bite_mode')
+
+      forget_saved
+      tap_from_phone('2026-12-27T04:40:10.000Z', 'America/Indianapolis')
+      expect(response.parsed_body['result']).to eq('saved')
+      expect(saved).to have_attributes(caught_at: Time.utc(2026, 12, 27, 4, 40, 10), sent_late: false,
+                                       caught_at_zone: 'America/Indiana/Indianapolis')
+    end
+
+    it 'the iOS app and a plain form store it too' do
+      [{ 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }, {}].each do |headers|
+        tap(new_york, headers:)
+        expect(response).to have_http_status(:see_other)
+        expect(saved.caught_at_zone).to eq(new_york)
+        forget_saved
+      end
+    end
+
+    { 'America/New_York' => '2026-12-26T23:44', 'America/Los_Angeles' => '2026-12-26T20:44' }.each do |zone, local|
+      it "an evening tap shows its own day (#{zone})" do
+        tap(zone)
+
+        expect(card_text).to include('Dec 26, 2026')
+        expect(card_text).not_to include('Dec 27')
+        expect(time_on_edit_form).to eq(local)
+      end
+    end
+
+    # Late on December 25 in Los Angeles, and both nights the clocks change in New York.
+    describe 'a late catch keeps its zone (form, bite mode)' do
+      [['America/Los_Angeles', Time.utc(2026, 12, 27, 4, 44), '2026-12-26T06:30:15.000Z', '2026-12-25T22:30', 'Dec 25, 2026'],
+       ['America/New_York', Time.utc(2026, 11, 1, 16), '2026-11-01T05:30:00.000Z', '2026-11-01T01:30', 'Nov 1, 2026'],
+       ['America/New_York', Time.utc(2026, 11, 1, 16), '2026-11-01T06:30:00.000Z', '2026-11-01T01:30', 'Nov 1, 2026'],
+       ['America/New_York', Time.utc(2026, 11, 2, 16), '2026-11-02T04:30:00.000Z', '2026-11-01T23:30', 'Nov 1, 2026'],
+       ['America/New_York', Time.utc(2026, 3, 8, 16), '2026-03-08T07:30:00.000Z', '2026-03-08T03:30', 'Mar 8, 2026'],
+       ['America/New_York', Time.utc(2026, 3, 9, 16), '2026-03-09T03:30:00.000Z', '2026-03-08T23:30', 'Mar 8, 2026']]
+        .each do |zone, sent_at, moment, local, day|
+        it "#{moment} is #{local} in #{zone}" do
+          travel_to(sent_at)
+          [-> { form_catch_from_phone(moment, zone) }, -> { tap_from_phone(moment, zone, late: 1) }].each do |send_it|
+            send_it.call
+
+            expect(saved).to have_attributes(caught_at: Time.iso8601(moment), caught_at_zone: zone, sent_late: true)
+            expect(card_text).to include(day)
+            expect(time_on_edit_form).to eq(local)
+            forget_saved
+          end
+        end
+      end
+    end
+
+    it 'a late catch without a zone is read as UTC' do
+      form_catch_from_phone('2026-12-26T20:30')
+      expect(saved).to have_attributes(caught_at: Time.utc(2026, 12, 26, 20, 30), caught_at_zone: nil, sent_late: true)
+
+      forget_saved
+      tap_from_phone('2026-12-27T01:30:00.000Z', late: 1)
+      expect(saved).to have_attributes(caught_at: Time.utc(2026, 12, 27, 1, 30), caught_at_zone: nil, sent_late: true)
+      expect(card_text).to include('Dec 27, 2026')
+    end
+
+    it 'a late time without Z is UTC, also when a zone comes with it' do
+      form_catch_from_phone('2026-12-26T20:30', los_angeles)
+      expect(saved).to have_attributes(caught_at: Time.utc(2026, 12, 26, 20, 30), caught_at_zone: los_angeles)
+    end
+
+    it 'a waiting catch with an unknown zone is saved' do
+      ['Mars/Olympus', 'Eastern Time (US & Canada)', 'x' * 5_000, { a: new_york }, [new_york]].each do |zone|
+        [-> { form_catch_from_phone('2026-12-26T20:30:00.000Z', zone) }, -> { tap_from_phone('2026-12-26T20:30:00.000Z', zone) },
+         -> { tap(zone) }].each do |send_it|
+          send_it.call
+
+          expect(response).to have_http_status(:ok)
+          expect(saved.caught_at_zone).to be_nil
+          forget_saved
+        end
+      end
+    end
+
+    it 'flag off: bite mode carries no zone field' do
+      flag_off!
+      bite = bite_page
+
+      expect(forms_with_zone(bite)).to be_empty
+      expect(bite['data-controller']).to eq('offline-bite')
+      tap
+      expect(saved).to have_attributes(caught_at: now, caught_at_zone: nil)
+    end
+
+    it 'flag off: a waiting catch keeps its zone' do
+      flag_off!
+      [-> { form_catch_from_phone('2026-12-27T04:30:00.000Z', los_angeles) },
+       -> { tap_from_phone('2026-12-27T04:30:00.000Z', los_angeles, late: 1) }].each do |send_it|
+        send_it.call
+
+        expect(saved.caught_at_zone).to eq(los_angeles)
+        expect(card_text).to include('Dec 26, 2026')
+        forget_saved
+      end
+    end
+
+    it 'no JavaScript: a tap with the blank field is logged without a zone' do
+      tap('')
+      expect(saved).to have_attributes(caught_at: now, caught_at_zone: nil)
+    end
+
+    it 'bite mode answers and redirects never carry the zone' do
+      zone = 'America/Boise'
+      seen = []
+      see = -> { seen << response.body << response.headers.to_h.to_s }
+
+      tap_from_phone('2026-12-27T04:30:00.000Z', zone)
+      see.call
+      tap_from_phone('2026-12-27T04:30:00.000Z', zone) # already saved
+      see.call
+      delete bite_last_catches_path, headers: json, params: { client_uuid: uuid, angler_id: user.id, spot_id: spot.id }
+      see.call
+      tap(zone)
+      expect(response.body).to include('1 Largemouth Bass this session')
+      see.call
+      tap(zone, headers: {}, fish_id: create(:fish, name: 'Bluegill').id)
+      expect(response).to have_http_status(:see_other)
+      see.call
+      get response.location
+      see.call
+      delete bite_last_catches_path, headers: turbo, params: { spot_id: spot.id, since: now.to_i - 60 }
+      see.call
+
+      expect(seen.join).not_to match(/Boise/)
+      # Its name is only on the blank fields of the bite page.
+      expect(seen.reject { |text| text.include?('m3-bite-mode__species') }.join).not_to include('caught_at_zone')
+    end
+
+    it 'the zone is filtered from the logs' do
+      tap(los_angeles)
+      expect(request.filtered_parameters['caught_at_zone']).to eq('[FILTERED]')
+    end
+
+    # New Year's Eve, 8:30 PM in Los Angeles: January 1 in UTC.
+    it 'the season page counts a tap and a late catch on their own day' do
+      travel_to(Time.utc(2027, 1, 1, 4, 30))
+      2.times { |i| tap(los_angeles, fish_id: create(:fish, name: "Panfish #{i}").id) }
+      form_catch_from_phone('2027-01-01T04:20:00.000Z', los_angeles)
+      get season_review_path(2026)
+
+      expect(page.css('#season_months tbody tr').map { |row| row.at_css('td:last-child').text.to_i }).to eq(([0] * 11) + [3])
+    end
+  end
+
   describe 'the zone stays private' do
     it 'the zone is on no page others see and in no JSON answer' do
       spot = create(:spot, :public, users: [user], name: 'Harbor Pier', city: 'Duluth', state: 'Minnesota')
