@@ -20,6 +20,7 @@ This is most of the review. Read it cold, as someone who has never seen the app.
 - **Sense.** Quote every sentence you had to read twice, and say what lost you: a word nobody explained, an "it" or "they" with two possible owners, a step that's missing. One confusing paragraph sends the post back.
 - **Flow.** Name each place where a paragraph doesn't follow from the one before it, where short flat sentences pile up, or where the post turns into a list of things that were done.
 - **Story.** Say it in one line: what went wrong, what he tried, what changed. If you can't, or if the post drops it halfway, that is the first fix.
+- **Dates.** Quote every specific date or holiday in the text or a picture. The post's own date is the only one it may show (Scott, 2026-12-31), so one sends the post back. "Late one night" and "24 minutes later" are fine.
 - **Professional.** Quote anything sloppy, boastful or careless that he wouldn't want an employer to read.
 
 ## Read it as three people

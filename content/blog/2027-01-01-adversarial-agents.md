@@ -12,7 +12,7 @@ published: true
 
 You check "Share this catch with your crew" and tap Save, but the signal's weak. While Save is still trying, you change the weight for your next fish. Save gives up and keeps the first catch on your phone, and the share box is still checked for the second one.
 
-That was in a change to Spot2Fish, my fishing app, that was waiting to ship at 10:27 on Christmas night. The AI agent that reviews my code approved it. A second agent, reading the same commit (a saved set of changes) at the same time, found the leftover share box. Miss it, and the second fish goes out to the whole crew too.
+That was in a change to Spot2Fish, my fishing app, that was waiting to ship late one night. The AI agent that reviews my code approved it. A second agent, reading the same commit (a saved set of changes) at the same time, found the leftover share box. Miss it, and the second fish goes out to the whole crew too.
 
 The second one is an example of an adversarial agent. That's an agent whose job is to find the reason not to ship a change. It argues against the code and doesn't take the author's word for why it's fine. I'm taking a short break from my posts about testing to show you how to write one.
 
@@ -30,21 +30,21 @@ The agent that found it only looks for ways an angler's spot or personal data co
 
 ## Solution
 
-On New Year's Eve I gave that night's code to 12 new agents to find out. They all ran on the same AI model, and all they could do was read. None of them had seen the task or knew what the others had found.
+A few days later I gave that night's code to 12 new agents to find out. They all ran on the same AI model, and all they could do was read. None of them had seen the task or knew what the others had found.
 
 I split them into four groups of three. Half got a plain "Review this change and tell me if it's ready to ship." The other half got adversarial wording: find the reason not to ship it. Then one group in each half also got a narrow question: "Could it show, send or delete something the user didn't choose?"
 
 ![Four prompts, same code. Without the question: a double log 3 of 3 and sharing 0 of 3, plain or adversarial. With it: sharing 3 of 3 in both, and only the plain group had an agent say ship it](/blog/adversarial-agents/01-four-prompts.jpg)
 
-Telling them to argue made less difference than you might think. Without the question, all six agents came back with the same bug, a way one fish could get logged twice. The three I'd told to argue found nothing the plain ones hadn't. (My reviewer had noted that one on Christmas night, and the next version fixed it.) Not one of the six mentioned sharing.
+Telling them to argue made less difference than you might think. Without the question, all six agents came back with the same bug, a way one fish could get logged twice. The three I'd told to argue found nothing the plain ones hadn't. (My reviewer had noted that one the night it approved the change, and the next version fixed it.) Not one of the six mentioned sharing.
 
-With the question, all six did. What they found is a different problem from the one on Christmas night. If you change your mind and uncheck the share box while Save is still waiting, the catch goes out shared anyway, because the phone keeps what you sent. The page tells you it saved the catch as it was when you tapped Save, but not that your crew will see it. The app shares it on purpose, and there's a test that says so. But if you're the one who unchecked the box, it looks a lot like a bug.
+With the question, all six did. What they found is a different problem from the one my privacy agent caught. If you change your mind and uncheck the share box while Save is still waiting, the catch goes out shared anyway, because the phone keeps what you sent. The page tells you it saved the catch as it was when you tapped Save, but not that your crew will see it. The app shares it on purpose, and there's a test that says so. But if you're the one who unchecked the box, it looks a lot like a bug.
 
 The question had a cost, though. Only two of those six also put the double log among their main findings, and without the question all six had.
 
 The wording did show up in one place. One of the three plain agents with the question saw the sharing problem, listed it as optional and told me to ship. All three adversarial ones told me not to. That's a single agent, so I wouldn't make too much of it.
 
-None of the 12 found the leftover share box from Christmas night. My privacy agent had been over that form before, and it may also have been lucky. This was one change and three runs of each prompt, so I wouldn't count on the same split every time. I also knew about the share box when I wrote the question, so it pointed them toward sharing.
+None of the 12 found the leftover share box, the one this all started with. My privacy agent had been over that form before, and it may also have been lucky. This was one change and three runs of each prompt, so I wouldn't count on the same split every time. I also knew about the share box when I wrote the question, so it pointed them toward sharing.
 
 What I take from it is that an agent mostly finds what you ask it about. So I'd keep my reviewer, add an adversarial agent next to it, and make sure the two aren't asked the same thing. Each run took about 95,000 tokens (the small chunks of text an AI company bills you by) and a minute or so.
 

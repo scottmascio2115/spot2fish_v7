@@ -44,7 +44,7 @@ module AgentLoop
       Measure.new(name: :second_person, per: :words, low: nil, high: 2.3,
                   too_high: 'talks at the reader ("you", "your"); he shows it beside his own story, no lecturing'),
       Measure.new(name: :numbers, per: :words, low: 0.5, high: nil,
-                  too_low: 'few real numbers; he names the count, the time or the date'),
+                  too_low: 'few real numbers; he names the count or how long it took'),
       Measure.new(name: :long_words, per: :words, low: nil, high: 1.5,
                   too_high: 'too many different long words; he uses plain ones'),
       Measure.new(name: :adverbs, per: :words, low: nil, high: 1.6,
@@ -76,6 +76,27 @@ module AgentLoop
           .gsub(/^```.*?^```/m, '').gsub(/!\[[^\]]*\]\([^)]*\)/, '').gsub(/\[([^\]]*)\]\([^)]*\)/, '\1')
           .gsub(/^#+ .*$/, '').gsub(/^(?:#\w+\s*)+$/, '').gsub(/`[^`\n]*`/, 'code').gsub(%r{https?://\S+}, '')
           .tr("\u2019", "'").strip
+    end
+
+    # Scott, 2026-12-31: the only date on a post is its own. Posts from before
+    # then keep theirs. "May" and "March" need a day, since both are plain words.
+    NO_DATES_FROM = '2027-01-01'
+    MONTHS = 'January|February|April|June|July|August|September|October|November|December'
+    SHORT_MONTHS = 'Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec'
+    DATE = /\b(?:\d{4}-\d{2}-\d{2}
+              |(?:#{MONTHS}|May|March|(?:#{SHORT_MONTHS})\.?)\s\d{1,2}(?:st|nd|rd|th)?\b
+              |(?:#{MONTHS})\b
+              |Christmas(?:\s(?:Eve|Day))?|New\sYear(?:'s(?:\s(?:Eve|Day))?)?|Thanksgiving|Halloween|Easter
+              |Labor\sDay|Memorial\sDay|Independence\sDay|Fourth\sof\sJuly|Valentine's\sDay)/x
+
+    # Every date or holiday in what a reader sees: the prose, headings, title,
+    # summary and picture descriptions. Code, addresses and notes don't count.
+    def self.dates(markdown)
+      front, body = markdown.match(/\A---\s*\n(.*?)\n---\s*\n(.*)\z/m)&.captures || ['', markdown]
+      shown = front.lines.grep(/\A(?:title|summary|cover_alt|\s+alt):/).join
+      text = shown + (body[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1] || body)
+      text.gsub(/^```.*?^```/m, '').gsub(/`[^`\n]*`/, '').gsub(/\]\([^)]*\)/, ']').gsub(%r{https?://\S+}, '')
+          .tr("\u2019", "'").scan(DATE).uniq
     end
 
     # { values: { measure => number }, words:, sentences: } for some prose.
@@ -180,6 +201,8 @@ module AgentLoop
       text = read(path)
       prose = self.class.prose(text)
       found = problems(text) + AiTells.found(prose, titles: AiTells.blog_titles(root))
+      dates = File.basename(path)[/\A\d{4}-\d\d-\d\d/].to_s >= NO_DATES_FROM ? self.class.dates(text) : []
+      found << "names a date in the wording: #{dates.join(', ')}" if dates.any?
       out.puts "#{found.empty? ? 'ok  ' : 'FAIL'} #{path}"
       found.each { |problem| out.puts "  - #{problem}" }
       out.puts "  #{summary(prose)}" if numbers

@@ -8,6 +8,7 @@ The stories are often about AI agents doing work, and that's fine to say plainly
 
 - First person, plain words, contractions ("I didn't", "it's"). Write the way he'd explain it over coffee to another engineer.
 - Specific beats general. Name the actual thing (the sign-up test, the admin chart, two hours) instead of a category ("a critical workflow").
+- No dates in the wording (Scott, 2026-12-31): the only date on a post is the one it was published on. No "December 25", no "Christmas night", no "New Year's Eve", in the text, a picture, a title or the LinkedIn post. Write "late one night" or "a few days later", and keep how long things took ("24 minutes later"). `bin/voice-check` and `bin/linkedin-post check` refuse them. Posts from before 2027 keep theirs, so don't copy that from the samples.
 - Uneven rhythm. Some sentences are short. Some run on a bit because that's how the thought came out. Don't make every paragraph the same length.
 - Say what he did, what went wrong and what he'd do differently, without making it sound wise. A lesson is stated once, in his words, and then the post moves on.
 - Credit the agents matter-of-factly ("my release-watcher agent rolled it back"), without hype and without hiding it.
