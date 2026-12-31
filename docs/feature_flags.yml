@@ -252,6 +252,32 @@ flags:
       - app/views/spots/show.html.erb
       - app/javascript/controllers/light_times_controller.js
     metric: none yet; /admin Light and moon panel (S2F-221) is required before spot_light_times goes past admins, and a comparison of one spot's first and last light with a published civil twilight table is required before 25%
+  catch_local_time:
+    added: "2026-12-28"
+    summary: Catch times follow the angler's own time zone, on the catch form (S2F-230) and in bite mode and catches sent later (S2F-231). Off gives the old UTC form; catches that already have a zone keep it.
+    class: ui
+    code:
+      - app/services/catch_time.rb
+      - app/models/catch.rb
+      - app/controllers/catches_controller.rb
+      - app/controllers/concerns/catch_form_from_phone.rb
+      - app/controllers/bite_mode_controller.rb
+      - app/javascript/controllers/catch_zone_controller.js
+      - app/javascript/controllers/offline_*_controller.js
+      - app/javascript/offline_queue/**
+      - app/views/catches/**
+      - app/views/bite_mode/**
+      - app/views/spots/_patterns.html.erb
+      - app/views/spots/_form.html.erb
+      - app/views/winback_mailer/**
+      - app/services/spot_patterns.rb
+      - app/services/season_review.rb
+      - app/services/personal_bests.rb
+      - app/services/personal_bests/**
+      - app/services/catch_share.rb
+      - app/services/admin_metrics.rb
+      - app/views/admin/dashboard/_catch_times.html.erb
+    metric: /admin Catch times panel, the share of catches with a time zone (the form from S2F-230, bite mode and sent late from S2F-231). Stay at admins until S2F-231 is released.
   season_review:
     added: "2026-12-30"
     summary: '"Your 2026 on the water", a private page at /logbook/:year that sums up the angler''s own season from their logbook, and the logbook''s link to it (S2F-240).'

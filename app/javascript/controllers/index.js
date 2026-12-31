@@ -31,6 +31,9 @@ application.register("bridge--session", Bridge__SessionController)
 import CatchPrefillController from "./catch_prefill_controller"
 application.register("catch-prefill", CatchPrefillController)
 
+import CatchZoneController from "./catch_zone_controller"
+application.register("catch-zone", CatchZoneController)
+
 import ComboboxController from "./combobox_controller"
 application.register("combobox", ComboboxController)
 

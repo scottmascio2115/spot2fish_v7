@@ -116,6 +116,40 @@ RSpec.describe SpotPatterns do
     expect(patterns.best_months).to eq([2, 6])
   end
 
+  # S2F-230: 8:30 PM on the last day of a month is the next month in UTC.
+  describe "in the catch's own zone" do
+    let(:evening) { Time.utc(2026, 6, 1, 3, 30) } # May 31, 8:30 PM in Los Angeles
+
+    it 'best_months and the personal best count the evening of a month end in its month' do
+      log(at: evening, length: 20, caught_at_zone: 'America/Los_Angeles')
+
+      expect(patterns.best_months).to eq([5])
+      expect(patterns.personal_best.local_caught_at.to_date).to eq(Date.new(2026, 5, 31))
+    end
+
+    it 'reads a catch without a zone in UTC, next to one with a zone' do
+      2.times { log(at: evening) }
+      log(at: evening, caught_at_zone: 'America/Los_Angeles')
+
+      expect(patterns.best_months).to eq([6, 5])
+    end
+
+    it 'last_caught_today? means today where the last catch was' do
+      travel_to(Time.utc(2026, 6, 16, 3, 45)) # June 15, 8:45 PM in Los Angeles
+      expect(patterns.last_caught_today?).to be(false)
+
+      log(at: Time.utc(2026, 6, 15, 14), caught_at_zone: 'America/Los_Angeles') # that morning
+      expect(patterns.last_caught_today?).to be(true)
+
+      log(at: Time.utc(2026, 6, 15, 15)) # in UTC that was yesterday
+      expect(patterns.last_caught_today?).to be(false)
+
+      travel_to(Time.utc(2026, 6, 16, 7, 1)) # past midnight in Los Angeles
+      log(at: Time.utc(2026, 6, 16, 6, 59), caught_at_zone: 'America/Los_Angeles')
+      expect(patterns.last_caught_today?).to be(false)
+    end
+  end
+
   describe 'personal best prefers length, then weight, then leaves it out' do
     # S2F-154: the weight-only 12 lb catch this example also had would now put
     # the spot on weight (mixed-measures rule), so it is length-bearing here.

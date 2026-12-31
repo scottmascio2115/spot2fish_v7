@@ -18,6 +18,12 @@ RSpec.describe WinbackRecap do
 
   around { |example| travel_to(now) { example.run } }
 
+  it "gives the best catch in the catch's own zone" do
+    create(:catch, :spotless, user: user, caught_at: Time.utc(2026, 6, 1, 0, 30), caught_at_zone: 'America/New_York')
+
+    expect(recap.best_catch.local_caught_at.to_date).to eq(Date.new(2026, 5, 31))
+  end
+
   it 'reads the logbook in a handful of queries, however often the email asks' do
     spot = create(:spot, users: [user])
     create(:catch, user: user, spot: spot, length: 20.0)

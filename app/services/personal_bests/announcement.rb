@@ -29,7 +29,7 @@ class PersonalBests
       return "Ties your personal best #{species}: #{measurement(@record, @main)}." unless named
 
       "New personal best #{species}: #{measurements(@record, named)} " \
-        "(was #{measurements(@previous, named)}, #{@previous.caught_at.strftime('%B %Y')})."
+        "(was #{measurements(@previous, named)}, #{@previous.local_caught_at.strftime('%B %Y')})."
     end
 
     private
