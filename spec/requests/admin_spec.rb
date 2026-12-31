@@ -1307,6 +1307,21 @@ RSpec.describe 'Admin', type: :request do
       end
     end
 
+    it 'ends the blog views table with a row totalling every page' do
+      today = Time.zone.today
+      rows = [[BlogPageView::INDEX, today, 'a'], [BlogPageView::INDEX, today, 'b'],
+              [BlogPost.published.first.slug, today - 10, 'c'], [BlogPageView::AGENTIC_FLOW, today, 'd']]
+      BlogPageView.insert_all(rows.map do |page, on, digest|
+        { page:, viewed_on: on, visitor_digest: digest * 64, created_at: Time.current }
+      end)
+
+      get admin_root_path
+
+      # 4 counted views, plus the 20 estimated for /agentic-flow before counting.
+      cells = response.parsed_body.css('#blog-views tfoot tr').children.map { |cell| cell.text.strip }.compact_blank
+      expect(cells).to eq(%w[Total 24 3])
+    end
+
     # Shared catch signups (S2F-164): admin-only, shown whatever the catch_share_link flag stage.
     describe 'the shared catch signups section on the dashboard' do
       include ActiveSupport::Testing::TimeHelpers
