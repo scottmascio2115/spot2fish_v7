@@ -49,9 +49,14 @@ export function biteLine({ waiting: { length: count }, refused, advice }) {
 
 export const catches = (count) => `${count} catch${count === 1 ? "" : "es"}`
 
-// A tap's time in the phone's own time zone. The catch form's "When?" has no
-// zone (S2F-203): shown exactly as typed.
+// A catch's time in its own time zone (S2F-231), or in the phone's when it has
+// none or one this browser doesn't know, which raises an error. A time without
+// Z is shown exactly as typed in the form (S2F-203).
 export function caughtAt(item) {
-  return new Date(timeOf(item))
-    .toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZone: item.caught_at.endsWith("Z") ? undefined : "UTC" })
+  const show = (timeZone) => new Date(timeOf(item)).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZone })
+  try {
+    return show(item.caught_at.endsWith("Z") ? item.zone : "UTC")
+  } catch {
+    return show()
+  }
 }

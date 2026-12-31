@@ -37,7 +37,7 @@ export const BUDGETS = {
   // page's HTML. +100 for S2F-233, which adds 55 B (a quick Back keeps the
   // reader's place) on top of S2F-230 (catch times in the angler's zone), merged
   // first, which alone leaves 3 B under the old limit.
-  "application.js": 167_200,
+  "application.js": 167_300,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,
