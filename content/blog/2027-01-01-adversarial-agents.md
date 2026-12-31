@@ -14,7 +14,7 @@ You check "Share this catch with your crew" and tap Save, but the signal's weak.
 
 That was in a change to Spot2Fish, my fishing app, that was waiting to ship late one night. The AI agent that reviews my code approved it. A second agent, reading the same commit (a saved set of changes) at the same time, found the leftover share box. Miss it, and the second fish goes out to the whole crew too.
 
-The second one is an example of an adversarial agent. That's an agent whose job is to find the reason not to ship a change. It argues against the code and doesn't take the author's word for why it's fine. I'm taking a short break from my posts about testing to show you how to write one.
+That second agent is an example of an adversarial agent. That's an agent whose job is to find the reason not to ship a change. It argues against the code and doesn't take the author's word for why it's fine. I'm taking a short break from my posts about testing to show you how to write one.
 
 ## Problem
 
@@ -24,7 +24,7 @@ The leftover share box came out of a fix. An earlier version of the form could l
 
 ![Before the fix: check share and tap Save, change the weight, Save gives up, the box is still checked. After the fix, it clears](/blog/adversarial-agents/02-share-box.jpg)
 
-What surprised me is that the rule was already written down. The task said "one fish's share choice never carries over to the next," and my code reviewer reads the task. It broke the new code on purpose 13 ways, the tests caught all 13, and it approved. But no test left the share box alone and changed something else, so nothing failed.
+What surprised me is that the rule was already written down. The task said "one fish's share choice never carries over to the next," and my code reviewer reads the task. It broke the new code on purpose 13 ways, the tests caught all 13, and it approved. But no test shared one fish, changed only the weight and then looked at the box, so nothing failed.
 
 The agent that found it only looks for ways an angler's spot or personal data could get out. I call it the privacy agent. It runs on a smaller AI model than the reviewer, so it wasn't the smarter of the two. But both agents read the form again after every fix, and the privacy agent had already found a different problem with the share box the time before. So it knew where to look. Was it the narrow job that made the difference, or did it get lucky?
 
@@ -42,7 +42,7 @@ With the question, all six did. What they found is a different problem from the 
 
 The question had a cost, though. Only two of those six also put the double log among their main findings, and without the question all six had.
 
-The wording did show up in one place. One of the three plain agents with the question saw the sharing problem, listed it as optional and told me to ship. All three adversarial ones told me not to. That's a single agent, so I wouldn't make too much of it.
+Telling them to argue did seem to matter once. One of the three plain agents with the question saw the sharing problem, listed it as optional and told me to ship. All three adversarial ones told me not to. That's a single agent, so I wouldn't make too much of it.
 
 None of the 12 found the leftover share box, the one this all started with. My privacy agent had been over that form before, and it may also have been lucky. This was one change and three runs of each prompt, so I wouldn't count on the same split every time. I also knew about the share box when I wrote the question, so it pointed them toward sharing.
 
@@ -56,7 +56,7 @@ New features in my app start switched off for most people. Before one reaches mo
 
 > Your job is to find the reason NOT to move it. You have not seen the rollout agent's reasoning and you do not want it. If you find no concrete reason to hold, you approve: a vague worry is not a hold ...
 
-My privacy agent is allowed to answer "No findings" too, and on 39 of the 60 tasks it has read so far, it did. One of the other 21 was the job that strips the location out of photos. If that job got cut off partway, the smaller copies of a photo could have kept the location.
+My privacy agent is allowed to answer "No findings" too, and on 39 of the 60 tasks it has read so far, it did. One of the other 21 was a task to strip the location out of photos. If it got cut off partway, the smaller copies of a photo could have kept the location.
 
 ### Write your own
 
@@ -107,7 +107,7 @@ The privacy agent rated the leftover share box a low risk. The agent that runs t
 
 Low or not, I think it was right to send it back. Catches in Spot2Fish are private unless you share them, and once your crew has seen one, you can't take that back. If the app has to guess, I'd rather it guess private, because you can always share the fish later.
 
-When you uncheck the box while Save waits, the app guesses shared. I could leave it that way, or only share the waiting catch if the box is still checked when Save gives up. I'm leaning toward the second one. It won't fix everything. With a weak signal, the catch can reach the server even though the phone never hears back, and by then it's already shared. I want that settled before the feature goes to anyone but the app's admins.
+The other sharing problem, the one the new agents found, is still there. When you uncheck the box while Save waits, the app guesses shared. I could leave it that way, or only share the waiting catch if the box is still checked when Save gives up. I'm leaning toward the second one. It won't fix everything. With a weak signal, the catch can reach the server even though the phone never hears back, and by then it's already shared. I want that settled before the feature goes to anyone but the app's admins.
 
 ## Technical lesson learned
 

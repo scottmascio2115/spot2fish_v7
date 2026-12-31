@@ -13,6 +13,9 @@ RSpec.describe BlogGrade do
     [{ 'key' => 'one', 'name' => 'One', 'checks' => [a, b] },
      { 'key' => 'two', 'name' => 'Two', 'checks' => [c, title] }]
   end
+  let(:summary_rubric) do
+    [{ 'key' => 'one', 'name' => 'One', 'checks' => [{ 'key' => 'summary', 'question' => 'Strong?' }] }]
+  end
   let(:yes) { { 'points' => 2, 'quote' => 'I broke it on purpose' } }
   let(:partly) { { 'points' => 1, 'quote' => 'nobody noticed', 'fix' => 'Say who.' } }
   let(:none) { { 'points' => 0, 'fix' => 'Add one.' } }
@@ -84,6 +87,27 @@ RSpec.describe BlogGrade do
                                         'c: points must be 0, 1 or 2', 'title: not a question to answer')
   end
 
+  it 'takes the words behind the summary answer from the summary, not from the text' do
+    problems = lambda do |quote|
+      answers = { 'digest' => described_class.digest(post), 'checks' => { 'summary' => yes.merge('quote' => quote) } }
+      described_class.new(post, rubric: summary_rubric, answers:).problems
+    end
+
+    expect(problems.call('About it')).to eq([])
+    expect(problems.call('I broke it on purpose')).to eq(['summary: needs a quote from the post'])
+  end
+
+  it 'needs a strong summary before a post is ready, whatever the average is' do
+    partly_strong = partly.merge('quote' => 'About it')
+    grade = lambda do |answer|
+      answers = { 'digest' => described_class.digest(post), 'checks' => { 'summary' => answer } }
+      described_class.new(post, rubric: summary_rubric, answers:)
+    end
+
+    expect(grade.call(yes.merge('quote' => 'About it'))).to be_strong_summary
+    expect(grade.call(partly_strong)).not_to be_strong_summary
+  end
+
   it 'reads the files on every call in development, and once per release in production' do
     allow(described_class).to receive(:answers).and_call_original
     2.times { described_class.for_all_posts }
@@ -108,10 +132,12 @@ RSpec.describe BlogGrade do
       expect(extra.pluck('name')).to eq(['Proof', 'Easy to read'])
     end
 
-    it 'has five questions in each category, with no key used twice and a measure behind each measured one' do
+    it 'has five questions in each category and one more, the summary, in Writing, each with its own key' do
       checks = rubric.flat_map { |category| category['checks'] }
 
-      expect(rubric.map { |category| category['checks'].size }.uniq).to eq([5])
+      expect(rubric.to_h { |category| [category['key'], category['checks'].size] }.reject { |_, size| size == 5 })
+        .to eq('writing' => 6)
+      expect(rubric.find { |category| category['key'] == 'writing' }['checks'].pluck('key')).to include('summary')
       expect(checks.pluck('key').uniq.size).to eq(checks.size)
       expect(checks.select { |check| check['measured'] }.pluck('key').map(&:to_sym))
         .to match_array(BlogGradeMeasures.public_instance_methods(false))

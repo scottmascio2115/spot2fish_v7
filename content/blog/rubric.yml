@@ -9,7 +9,10 @@
 #
 # A check with `measured` is worked out from the text by BlogGradeMeasures. The
 # others are read and answered in grades.yml, where every point needs the words
-# from the post that earned it, and every point lost needs a fix.
+# from the post that earned it, and every point lost needs a fix. The words
+# behind `summary` come from the summary, and a post isn't ready for Scott until
+# it gets both points there, because it's the first thing a reader sees (Scott,
+# 2026-12-31).
 - key: teaching
   name: Teaching
   about: The reader leaves able to do something new in their own app.
@@ -32,6 +35,7 @@
   name: Writing
   about: It makes sense the first time and sounds like Scott.
   checks:
+    - {key: summary, question: "Is the summary clear on the first read to someone who hasn't read the post, and strong enough to make them read on?"}
     - {key: voice, question: "Does it match the posts Scott approved, with no stock AI phrases?", measured: true}
     - {key: plain, question: "Is it plain English (a Flesch reading ease of 60 or more)?", measured: true}
     - {key: clear, question: "Does every sentence make sense on the first read?"}

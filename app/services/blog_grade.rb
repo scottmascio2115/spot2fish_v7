@@ -77,6 +77,10 @@ class BlogGrade
 
   def on_target? = score >= OVERALL_GOAL
 
+  # The summary is the first thing a reader sees, so an A elsewhere can't make
+  # up for a weak one (Scott, 2026-12-31).
+  def strong_summary? = answer('summary')&.first == MOST_POINTS
+
   # What is wrong with the answers themselves: a point nobody can trace to the
   # post, or a lost one that doesn't say how to win it back.
   def problems
@@ -106,10 +110,12 @@ class BlogGrade
   def answer_problem(key, answer)
     points = answer['points']
     return "#{key}: points must be 0, 1 or 2" unless [0, 1, 2].include?(points)
-    return "#{key}: needs a quote from the post" if points.positive? && !quoted?(answer['quote'])
+    return "#{key}: needs a quote from the post" if points.positive? && !quoted?(key, answer['quote'])
 
     "#{key}: needs a fix" if points < MOST_POINTS && answer['fix'].blank?
   end
 
-  def quoted?(quote) = quote.present? && post.body.squish.include?(quote.squish)
+  def quoted?(key, quote)
+    quote.present? && (key == 'summary' ? post.summary : post.body).squish.include?(quote.squish)
+  end
 end

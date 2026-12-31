@@ -8,6 +8,7 @@ roll-back-first-debug-second:
   digest: "0b893b969e7acc8d"
   graded_on: 2026-12-29
   checks:
+    summary: {points: 2, quote: "My agents rolled production back before anyone knew why, and the bug turned out to be in the test itself."}
     takeaway:
       points: 2
       quote: "Pick the one thing people have to be able to do, like signing up, and write a browser test for it."
@@ -106,6 +107,7 @@ how-i-built-my-ai-agent-workflow:
   digest: "d8e8c124b84d0b9b"
   graded_on: 2026-12-29
   checks:
+    summary: {points: 2, quote: "I was still the one reading, testing and deploying everything my AI coding tools wrote."}
     takeaway:
       points: 2
       quote: "I'd start with one that reviews your changes before you merge them."
@@ -204,6 +206,7 @@ less-local-compute-for-ai-agents:
   digest: "2656640a1eefb1cc"
   graded_on: 2026-12-29
   checks:
+    summary: {points: 2, quote: "So I moved the tests to GitHub Actions and the agents to Claude Code in the cloud, and now my laptop mostly just has a browser tab open."}
     takeaway:
       points: 2
       quote: "Have the agents run only the tests for what they changed, and move the full run to GitHub Actions."
@@ -304,6 +307,7 @@ agents-out-of-each-others-way:
   digest: "eee750f8b30256e9"
   graded_on: 2026-12-29
   checks:
+    summary: {points: 1, quote: "they started tripping over the things there's only one of, like the test database and the main branch", fix: "Open with what went wrong instead of a line that leans on the earlier post about compute. Suggested first sentence: 'Two of my AI agents ran their tests at the same time, and both got failures that looked like real bugs, but the code was fine and they were just sharing one test database.' Then say what the rest is: 'Now each agent gets its own database, and only one change at a time can go to production.'"}
     takeaway:
       points: 2
       quote: "Give each worktree its own copy of whatever you can name after the folder."
@@ -400,6 +404,7 @@ agents-write-github-checks:
   digest: "018ba472ae61ae9e"
   graded_on: 2026-12-29
   checks:
+    summary: {points: 2, quote: "Claude Code writes the code, GitHub Actions checks it for free, and Claude only looks at the results when something fails."}
     takeaway:
       points: 2
       quote: "Start by moving your full test suite into GitHub Actions."
@@ -498,6 +503,7 @@ tdd-everything-code-agents-blog-post:
   digest: "e77fded466d07d11"
   graded_on: 2026-12-29
   checks:
+    summary: {points: 1, quote: "11 of 40 breaks got past them, and eight of those were real gaps", fix: "A first-time reader can't tell what a break is, or how one that got past the tests isn't a real gap. Suggested last sentence: 'On its first run it made 40 small changes to my code, and the tests missed 11 of them. Three were harmless, but the other eight were mistakes my tests should have caught.'"}
     # Teaching
     takeaway:
       points: 2
@@ -604,6 +610,7 @@ tdd-everything-heroku-load-testing:
   digest: cc8b35cf166d28a3
   graded_on: 2026-12-30
   checks:
+    summary: {points: 2, quote: "I found a page that loaded 5,000 spots just to show 20"}
     # Teaching: Can a reader name something they can now do in their own app?
     takeaway:
       points: 2
@@ -732,6 +739,7 @@ tdd-everything-azure-load-testing:
   digest: "2a8b915df5199a3e"
   graded_on: 2026-12-29
   checks:
+    summary: {points: 1, quote: "six anglers asking the AI guide a question while Azure was slow left other people waiting 39 seconds for a page", fix: "That sentence packs in too much and assumes the reader knows the app, the guide and what Azure has to do with it. Suggested opening: 'My fishing app has an AI guide that gets its answers from Azure. I built a fake Azure that takes 25 seconds to answer, and when six people asked the guide a question, some people on other pages waited 39 seconds or more. Here is the small fix that keeps a slow service from holding up everyone else.'"}
     # Teaching
     takeaway:
       points: 2
@@ -839,66 +847,67 @@ tdd-everything-azure-load-testing:
       points: 2
       quote: "What I still haven't done is run any of this against a real dyno."
 adversarial-agents:
-  digest: 3a40e21f44b3c479
+  digest: b423b9ab33900289
   graded_on: 2026-12-31
   checks:
+    summary: {points: 1, quote: "Telling them to argue made little difference", fix: "Open with what happened: one agent approved the change and a second one caught that it could share a fish you hadn't chosen to share. Then the result, then the prompt."}
     # Teaching: Can a reader name something they can now do in their own app?
-    takeaway: {points: 2, quote: "Pick the one mistake you'd hate most, and write it as one question.", fix: ""}
+    takeaway: {points: 2, quote: "Pick the one mistake you'd hate most, and write it as one question."}
     # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
-    concept: {points: 2, quote: "That's an agent whose job is to find the reason not to ship a change.", fix: ""}
+    concept: {points: 2, quote: "That's an agent whose job is to find the reason not to ship a change."}
     # Teaching: Is every word a newer developer may not know explained the first time?
-    terms: {points: 1, quote: "tools: Read, Grep, Glob, Bash", fix: "Say in the line above the block that Read, Grep and Glob let the agent open and search files and Bash is the command line. Grep and Glob are never explained, and Bash is explained only after the block and the steps."}
+    terms: {points: 2, quote: "a subagent is a helper with its own instructions that starts without your conversation"}
     # Teaching: Does it say when the advice doesn't apply, or what it costs?
-    limits: {points: 2, quote: "An adversarial agent costs time and tokens on every run, so I'd skip it for a typo fix.", fix: ""}
+    limits: {points: 2, quote: "An adversarial agent costs time and tokens on every run, so I'd skip it for a typo fix."}
     # Storytelling: Does the first paragraph start inside something that happened?
-    opening: {points: 2, quote: "While Save is still trying, you change the weight for your next fish.", fix: ""}
+    opening: {points: 2, quote: "While Save is still trying, you change the weight for your next fish."}
     # Storytelling: Is it clear what would be lost if the problem stayed?
-    stakes: {points: 1, quote: "once your crew has seen one, you can't take that back", fix: "Say what it would cost at the top, where the bug is introduced: the second fish would go to your crew without you choosing it. The post doesn't say why a checked box matters until the product lesson, near the end."}
+    stakes: {points: 2, quote: "once your crew has seen one, you can't take that back"}
     # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
-    turn: {points: 2, quote: "Telling them to argue made less difference than you might think.", fix: ""}
+    turn: {points: 2, quote: "What surprised me is that the rule was already written down."}
     # Storytelling: Does one story run from the first paragraph to the last?
-    thread: {points: 2, quote: "The leftover share box didn't exist until something else got fixed.", fix: ""}
+    thread: {points: 2, quote: "None of the 12 found the leftover share box, the one this all started with."}
     # Storytelling: Does the end close the story or open the next one?
-    ending: {points: 2, quote: "The next change to that share box gets the same question.", fix: ""}
+    ending: {points: 2, quote: "The next change to that share box gets the same question."}
     # Writing: Does every sentence make sense on the first read?
-    clear: {points: 1, quote: "But no test left the share box alone and changed something else, so nothing failed.", fix: "Takes a second read to match to the opening."}
+    clear: {points: 1, quote: "But no test shared one fish, changed only the weight and then looked at the box, so nothing failed.", fix: "Say what the missing test would have done: \"No test shared one fish, changed the weight and checked whether the box was still checked.\" Also change \"The wording did show up in one place\" to \"Telling them to argue did seem to matter once.\""}
     # Writing: Does each paragraph follow from the one before it?
-    flow: {points: 2, quote: "Was it the narrow job that made the difference, or did it get lucky?", fix: ""}
+    flow: {points: 2, quote: "Was it the narrow job that made the difference, or did it get lucky?"}
     # Writing: Would the post lose something if any paragraph were cut?
-    no_filler: {points: 2, quote: "The question had a cost, though.", fix: ""}
+    no_filler: {points: 2, quote: "If you tell an agent to find problems, it'll try hard to bring you one."}
     # Professionalism: Is it free of boasting, hype and blame?
-    tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it.", fix: ""}
+    tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it."}
     # Professionalism: Can a stranger follow it without knowing the app or the other posts?
-    standalone: {points: 2, quote: "My app has a form for logging a catch.", fix: ""}
+    standalone: {points: 2, quote: "My app has a form for logging a catch."}
     # Professionalism: Does it treat users, their data and other people's products with care?
-    fair: {points: 2, quote: "Catches in Spot2Fish are private unless you share them", fix: ""}
+    fair: {points: 2, quote: "If the app has to guess, I'd rather it guess private, because you can always share the fish later."}
     # Professionalism: Is it laid out so a reader can find their place?
-    organised: {points: 2, quote: "### Give it a bar, and let it say yes", fix: ""}
+    organised: {points: 2, quote: "Here's one you can copy. The top few lines are settings."}
     # Hireability: Does it show a choice, what was given up and why?
-    judgment: {points: 2, quote: "I'm leaning toward the second one.", fix: ""}
+    judgment: {points: 2, quote: "The question had a cost, though."}
     # Hireability: Is there a result with a before and an after?
-    result: {points: 2, quote: "now the box clears itself for the next fish", fix: ""}
+    result: {points: 2, quote: "24 minutes after the version the reviewer had approved, and now the box clears itself for the next fish"}
     # Hireability: Does he own what went wrong or isn't done?
-    ownership: {points: 2, quote: "I want that settled before the feature goes to anyone but the app's admins.", fix: ""}
+    ownership: {points: 2, quote: "I want that settled before the feature goes to anyone but the app's admins."}
     # Hireability: Is it clear what he decided and what the agents did?
-    role: {points: 2, quote: "The agent that runs the others sent the change back anyway, because it broke the rule on the task.", fix: ""}
+    role: {points: 2, quote: "The agent that runs the others sent the change back anyway, because it broke the rule on the task."}
     # Hireability: Does it tie the work to users or money?
-    impact: {points: 2, quote: "No angler's catch was shared by it.", fix: ""}
+    impact: {points: 2, quote: "Catches in Spot2Fish are private unless you share them"}
     # Impress: Is there a finding an experienced engineer wouldn't have guessed?
-    surprise: {points: 2, quote: "The three I'd told to argue found nothing the plain ones hadn't.", fix: ""}
+    surprise: {points: 2, quote: "The three I'd told to argue found nothing the plain ones hadn't."}
     # Impress: Does it get to the real cause, under the symptom?
-    depth: {points: 2, quote: "But no test left the share box alone and changed something else, so nothing failed.", fix: ""}
+    depth: {points: 2, quote: "The leftover share box didn't exist until something else got fixed."}
     # Impress: Is there a number or an outcome big enough to remember?
-    weight: {points: 2, quote: "With the question, all six did.", fix: ""}
+    weight: {points: 1, quote: "This was one change and three runs of each prompt, so I wouldn't count on the same split every time.", fix: "The 0 of 6 against 6 of 6 split rests on 12 runs and a question written by someone who knew the bug, and the bug itself was low risk and reached nobody. Run each prompt at least 10 times on two or three changes, with a question written before anyone knows the bug, and report that split."}
     # Impress: Does it say something most posts on the topic don't?
-    fresh: {points: 2, quote: "Only two of those six also put the double log among their main findings, and without the question all six had.", fix: ""}
+    fresh: {points: 2, quote: "Telling them to argue made less difference than you might think."}
     # Impress: Is there a line worth repeating to a colleague?
-    repeatable: {points: 2, quote: "an agent mostly finds what you ask it about", fix: ""}
+    repeatable: {points: 2, quote: "an agent mostly finds what you ask it about"}
     # Proof: Does it say how its results were measured?
-    method: {points: 2, quote: "I split them into four groups of three.", fix: ""}
+    method: {points: 2, quote: "I split them into four groups of three."}
     # Proof: Do outside tools and facts link to where they come from?
-    sources: {points: 2, quote: "[self-attribution bias](https://arxiv.org/abs/2603.04582)", fix: ""}
+    sources: {points: 2, quote: "In one test in a paper on [self-attribution bias](https://arxiv.org/abs/2603.04582)"}
     # Proof: Can a reader open the code or the change it talks about?
-    checkable: {points: 2, quote: "[the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)", fix: ""}
+    checkable: {points: 2, quote: "[the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)"}
     # Proof: Does it say what its results don't show?
-    gaps: {points: 2, quote: "I also knew about the share box when I wrote the question, so it pointed them toward sharing.", fix: ""}
+    gaps: {points: 2, quote: "I also knew about the share box when I wrote the question, so it pointed them toward sharing."}

@@ -124,6 +124,15 @@ RSpec.describe 'The blog workflow' do
     expect(last_read).to include('the grade in step 5 again, and then this read again', "Don't send the draft")
   end
 
+  # Scott, 2026-12-31: a summary rewritten after its review reached him unread.
+  it 'judges the summary in the last read, and reviews the page again when the summary changes' do
+    last_read = skill[/^## 7\. .*?(?=^## 8\. )/m]
+    expect(last_read).to include('the title and summary first')
+    expect(skill).to include('**When the summary changes** after any review',
+                             '`blog-ux-reviewer` looks at the page again')
+    expect(announcer).to include('The summary is the first thing a reader sees')
+  end
+
   it 'never lets a post earn its grade by moving the bar' do
     expect(skill).to include('Never raise a point without a change to the post', "a result that isn't true",
                              'never change the rubric to pass a post', 'never the earlier grades')

@@ -40,5 +40,6 @@ namespace :blog do
       puts "  #{category.name} #{category.letter}", *category.to_improve.map { |check| "    - #{check.fix}" }
     end
     abort 'Not ready for Scott: it has to average an A' unless grade.on_target?
+    abort 'Not ready for Scott: the summary has to be clear and strong' unless grade.strong_summary?
   end
 end

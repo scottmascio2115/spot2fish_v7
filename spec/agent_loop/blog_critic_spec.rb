@@ -22,6 +22,15 @@ RSpec.describe 'The blog critic' do
     expect(text[/^Pass only if.*$/]).to include('flows and makes sense')
   end
 
+  # Scott, 2026-12-31, after a tangled summary got through every review: "The
+  # summary needs to be very strong since its the first thing the user reads".
+  it 'reads the title and summary first, on their own, and sends back a weak summary' do
+    expect(text).to include('## First, the title and summary', 'SUMMARY:', 'sits directly under the title')
+    expect(text.index('## First, the title and summary')).to be < text.index('## Does the writing work?')
+    expect(text[/^## First.*?(?=^## )/m]).to include('sends the post back', 'read twice', 'read on')
+    expect(text[/^Pass only if.*$/]).to include('the summary is clear and strong')
+  end
+
   it 'takes numbers that are directionally correct, and does not measure them again' do
     expect(text).to include('directionally correct', "Don't rerun test suites", 'within 10 minutes')
     expect(skill).to include('directionally correct', 'after 15 minutes')
