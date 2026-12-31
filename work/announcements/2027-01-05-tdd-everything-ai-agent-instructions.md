@@ -11,6 +11,8 @@ images:
 
 ## Post
 
+On testing an AI agent's instructions
+
 One of my AI agents checks every database change before it ships. It took me 11 days to find out its instructions recommended something my own guide says not to do.
 
 Nothing failed, because the instructions are a text file and nothing was testing them. The guide had changed one evening and nobody updated the agent. If you rename a method and miss a place that calls it, something breaks. When two pages of English disagree, both still read fine.

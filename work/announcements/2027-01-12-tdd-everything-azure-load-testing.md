@@ -11,6 +11,8 @@ images:
 
 ## Post
 
+On testing for a slow Azure
+
 Six made-up anglers asked my app's AI guide a question while Azure was slow. Somebody else, who only wanted to open the feed, waited 39 seconds for it.
 
 The app already had a timeout to prevent this. It gives up on Azure after 20 seconds, and it did, six times. But my app can only work on three things at once, so the first three questions held everything up for 20 seconds, and the next three did it again. A timeout limits how long each person waits. It doesn't limit how many can be waiting at once.
