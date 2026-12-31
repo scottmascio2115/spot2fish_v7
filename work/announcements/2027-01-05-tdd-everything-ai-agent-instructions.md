@@ -4,7 +4,7 @@ status: draft
 blog: content/blog/2027-01-05-tdd-everything-ai-agent-instructions.md
 images:
   - path: work/announcements/images/2027-01-05-tdd-everything-ai-agent-instructions/01-two-files.jpg
-    alt: Two instruction files that agreed on December 11, until one changed that evening and the other kept the old advice until December 26
+    alt: Two instruction files that agreed in the morning, until one changed that evening and the other kept the old advice for 15 days
 ---
 
 # TDD Everything Part 3: How Do You Test an AI Agent's Instructions?
