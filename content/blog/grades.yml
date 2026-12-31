@@ -839,7 +839,7 @@ tdd-everything-azure-load-testing:
       points: 2
       quote: "What I still haven't done is run any of this against a real dyno."
 adversarial-agents:
-  digest: 1499092fbfc9757e
+  digest: 3a40e21f44b3c479
   graded_on: 2026-12-31
   checks:
     # Teaching: Can a reader name something they can now do in their own app?

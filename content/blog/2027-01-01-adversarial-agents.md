@@ -2,7 +2,7 @@
 slug: adversarial-agents
 title: "What Is an Adversarial Agent, and How Do I Use One?"
 date: 2027-01-01
-summary: It's a second agent whose job is to find the reason your change shouldn't ship. I gave the same code to 12 new agents to see what makes one work, and telling them to argue wasn't what changed the bugs they found. Here's what did, with a prompt you can copy.
+summary: An adversarial agent is a second agent whose job is to find the reason your change shouldn't ship. I tested the idea by giving the same code to 12 new agents. Telling them to argue made little difference, but asking one specific question changed what they found. The prompt is here for you to copy.
 cover: /blog/adversarial-agents/01-four-prompts.jpg
 cover_alt: Four prompts, same code. Without the narrow question, 0 of 6 agents raised sharing. With it, 6 of 6 did, whether or not they were told to argue
 position: 10
