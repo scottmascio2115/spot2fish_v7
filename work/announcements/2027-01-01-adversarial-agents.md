@@ -1,6 +1,7 @@
 ---
 source: blog:adversarial-agents
-status: draft
+status: approved
+approved_by: scott
 blog: content/blog/2027-01-01-adversarial-agents.md
 images:
   - path: work/announcements/images/2027-01-01-adversarial-agents/01-four-prompts.jpg
