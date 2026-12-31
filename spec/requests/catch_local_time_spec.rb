@@ -362,8 +362,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
 
     # What a species button sends.
     def tap(zone = nil, headers: turbo, **fields)
-      post bite_catches_path, headers:, params: { spot_id: spot.id, since: now.to_i - 60, bait: 'Worm', fish_id: bass.id,
-                                                  caught_at_zone: zone, **fields }.compact
+      params = { spot_id: spot.id, since: now.to_i - 60, bait: 'Worm', fish_id: bass.id, caught_at_zone: zone }
+      post bite_catches_path, headers:, params: params.merge(fields).compact
     end
 
     # What the phone sends for a fish it kept (offline_queue/sender.js).
@@ -372,7 +372,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
     end
 
     def form_catch_from_phone(caught_at, zone = nil)
-      fields = { fish_id: bass.id, spot_id: spot.id, bait_used: 'Worm', length: '18', caught_at:, caught_at_zone: zone, public: false }
+      fields = { fish_id: bass.id, spot_id: spot.id, bait_used: 'Worm', length: '18', caught_at:,
+                 caught_at_zone: zone, public: false }
       post catches_path, as: :json, params: { client_uuid: uuid, angler_id: user.id, late: 1, catch: fields.compact }
     end
 
@@ -396,7 +397,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
       expect(logging.size).to be > 1
       expect(forms_with_zone(bite)).to eq(logging)
       logging.each do |form|
-        expect(form.at_css('[name=caught_at_zone]').to_h).to include('type' => 'hidden', 'value' => '', 'autocomplete' => 'off')
+        expect(form.at_css('[name=caught_at_zone]').to_h)
+          .to include('type' => 'hidden', 'value' => '', 'autocomplete' => 'off')
       end
       expect(bite['data-controller'].split).to eq(%w[offline-bite catch-zone])
     end
@@ -441,7 +443,7 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
 
     # Late on December 25 in Los Angeles, and both nights the clocks change in New York.
     describe 'a late catch keeps its zone (form, bite mode)' do
-      [['America/Los_Angeles', Time.utc(2026, 12, 27, 4, 44), '2026-12-26T06:30:15.000Z', '2026-12-25T22:30', 'Dec 25, 2026'],
+      [['America/Los_Angeles', Time.utc(2026, 12, 27), '2026-12-26T06:30:15.000Z', '2026-12-25T22:30', 'Dec 25, 2026'],
        ['America/New_York', Time.utc(2026, 11, 1, 16), '2026-11-01T05:30:00.000Z', '2026-11-01T01:30', 'Nov 1, 2026'],
        ['America/New_York', Time.utc(2026, 11, 1, 16), '2026-11-01T06:30:00.000Z', '2026-11-01T01:30', 'Nov 1, 2026'],
        ['America/New_York', Time.utc(2026, 11, 2, 16), '2026-11-02T04:30:00.000Z', '2026-11-01T23:30', 'Nov 1, 2026'],
@@ -479,7 +481,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
 
     it 'a waiting catch with an unknown zone is saved' do
       ['Mars/Olympus', 'Eastern Time (US & Canada)', 'x' * 5_000, { a: new_york }, [new_york]].each do |zone|
-        [-> { form_catch_from_phone('2026-12-26T20:30:00.000Z', zone) }, -> { tap_from_phone('2026-12-26T20:30:00.000Z', zone) },
+        [-> { form_catch_from_phone('2026-12-26T20:30:00.000Z', zone) },
+         -> { tap_from_phone('2026-12-26T20:30:00.000Z', zone) },
          -> { tap(zone) }].each do |send_it|
           send_it.call
 
@@ -539,7 +542,7 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
       delete bite_last_catches_path, headers: turbo, params: { spot_id: spot.id, since: now.to_i - 60 }
       see.call
 
-      expect(seen.join).not_to match(/Boise/)
+      expect(seen.join).not_to include('Boise')
       # Its name is only on the blank fields of the bite page.
       expect(seen.reject { |text| text.include?('m3-bite-mode__species') }.join).not_to include('caught_at_zone')
     end
@@ -556,7 +559,8 @@ RSpec.describe 'Catch times in the angler\'s zone', type: :request do
       form_catch_from_phone('2027-01-01T04:20:00.000Z', los_angeles)
       get season_review_path(2026)
 
-      expect(page.css('#season_months tbody tr').map { |row| row.at_css('td:last-child').text.to_i }).to eq(([0] * 11) + [3])
+      expect(page.css('#season_months tbody tr').map { |row| row.at_css('td:last-child').text.to_i })
+        .to eq(([0] * 11) + [3])
     end
   end
 

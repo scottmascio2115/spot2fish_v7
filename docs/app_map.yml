@@ -1122,7 +1122,8 @@ features:
       renders AdminMetrics#catch_time_stats (one aggregate query, last 7 days,
       AnglerActivity.anglers only: catches from the form, from bite mode and sent
       late, each catch in one group, late first; how many of each have a time
-      zone; form_pct a whole percent, 0 with none) on every dashboard load, whatever the flag stage. Never which zones.
+      zone; form_pct a whole percent, 0 with none) on every dashboard load,
+      whatever the flag stage. Never which zones.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
