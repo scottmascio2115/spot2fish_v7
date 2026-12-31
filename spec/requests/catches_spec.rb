@@ -803,7 +803,8 @@ RSpec.describe 'Catches', type: :request do
           post catches_path, params: valid_params.merge(from: from_field.first['value'])
 
           expect(response).to redirect_to(catches_path)
-          expect(user.catches.sole.logged_via).to eq('season_review')
+          # Not user.catches here and below: the signed-in user object still holds the form's build.
+          expect(Catch.where(user: user).sole.logged_via).to eq('season_review')
         end
 
         it 'keeps the marker through a failed save' do
@@ -814,7 +815,6 @@ RSpec.describe 'Catches', type: :request do
           post catches_path, params: valid_params.merge(from: from_field.first['value'])
 
           expect(response).to redirect_to(catches_path)
-          # Not user.catches: the signed-in user object still holds the failed build.
           expect(Catch.where(user: user).sole.logged_via).to eq('season_review')
         end
 
@@ -824,7 +824,7 @@ RSpec.describe 'Catches', type: :request do
           expect(from_field).to be_empty
 
           post catches_path, params: valid_params.merge(from: 'season_review')
-          expect(user.catches.sole.logged_via).to be_nil
+          expect(Catch.where(user: user).sole.logged_via).to be_nil
         end
 
         it 'each link goes by its own flag' do
@@ -847,7 +847,7 @@ RSpec.describe 'Catches', type: :request do
             post catches_path, params: valid_params.merge(from: from)
           end
 
-          expect(user.catches.pluck(:logged_via)).to eq([nil] * unknown.size)
+          expect(Catch.where(user: user).pluck(:logged_via)).to eq([nil] * unknown.size)
         end
 
         it 'wins over the prefill marker' do

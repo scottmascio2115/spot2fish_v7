@@ -259,10 +259,13 @@ RSpec.describe 'Season review', type: :request do
 
     it 'records the angler as having opened it' do
       3.times { log }
+      # The sign-in itself saves the user, so it comes first.
+      sign_in user
+      get catches_path
       user.update_columns(updated_at: 1.day.ago)
       expect(seen_at).to be_nil
 
-      expect { open_season }.not_to(change { user.reload.updated_at })
+      expect { get '/logbook/2026' }.not_to(change { user.reload.updated_at })
       expect(response).to have_http_status(:ok)
       expect(section('season_totals')).to start_with('3 catches')
       expect(seen_at).to eq(now)

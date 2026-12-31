@@ -761,6 +761,7 @@ RSpec.describe AdminMetrics do
   # Season review (S2F-241): anglers who opened their season page and catches from its link.
   describe '#season_review_stats' do
     include ActiveSupport::Testing::TimeHelpers
+    include QueryCounter
 
     let(:now) { Time.zone.local(2026, 12, 30, 12) }
 
