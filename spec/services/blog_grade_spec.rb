@@ -109,11 +109,12 @@ RSpec.describe BlogGrade do
       allow(Rails).to receive(:public_path).and_return(Pathname(dir))
       FileUtils.mkdir_p(File.join(dir, 'blog/x'))
       shown = BlogPost.new(path: 'b.md', meta: { 'slug' => 'b', 'date' => '2027-01-05' }, body: '![Alt](/blog/x/1.jpg)')
+      missing = described_class.digest(shown)
       digests = %w[one two].map do |bytes|
         File.write(File.join(dir, 'blog/x/1.jpg'), bytes)
         described_class.digest(shown)
       end
-      expect(digests.uniq.size).to eq(2)
+      expect([missing, *digests].uniq.size).to eq(3)
     end
   end
 
