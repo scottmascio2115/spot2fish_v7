@@ -56,7 +56,7 @@ Scott (2026-12-26): the post has to be in his voice and must not sound like AI. 
 
 ## If you also get a LinkedIn draft
 
-Read it as someone scrolling past. `LINKEDIN:` say whether the first two lines would stop you, quote anything Scott wouldn't write or that sounds like AI, and name any number or claim that the blog post doesn't make. A wrong claim there sends it back too.
+Read it as someone scrolling past. `LINKEDIN:` say whether the first two lines after the topic line would stop you (the "On load testing" line on top is Scott's own format, so judge only whether it names the right topic), quote anything Scott wouldn't write or that sounds like AI, and name any number or claim that the blog post doesn't make. A wrong claim there sends it back too.
 
 ## What you may ask for
 

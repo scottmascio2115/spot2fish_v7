@@ -133,6 +133,11 @@ RSpec.describe 'The blog workflow' do
     expect(critic).to include('LINKEDIN:')
   end
 
+  it 'opens every LinkedIn post with its topic' do
+    expect([announcer, skill]).to all(include('"On load testing"'))
+    expect(critic).to include('after the topic line')
+  end
+
   it 'runs on Mondays and Thursdays, for two LinkedIn posts a week' do
     expect(skill).to include('Mondays and Thursdays', 'Tuesday', 'Friday')
     expect(YAML.load_file(File.join(root, 'work/announcements/settings.yml'),

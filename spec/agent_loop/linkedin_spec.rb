@@ -36,6 +36,8 @@ RSpec.describe AgentLoop::LinkedIn do
   let(:voice) { instance_double(AgentLoop::Voice, problems: []) }
   let(:post_text) do
     <<~TEXT
+      On checking a deploy
+
       A release went out green last week and still broke sign-in on phones.
 
       The fix was a gate that runs the real phone sign-in against production right after every deploy.
@@ -82,6 +84,20 @@ RSpec.describe AgentLoop::LinkedIn do
       expect(bad).to include('coordinates', 'email address', 'hype words', 'must link', 'untrusted-text tripwire')
     end
 
+    # Scott, 2026-12-31: "start the post with the topic like 'On load testing'".
+    it 'needs the topic on a line of its own at the top' do
+      body = post_text.sub("On checking a deploy\n\n", '')
+      problems = ->(text) { poster.problems(described_class::Draft.read(draft(text: text))).join("\n") }
+
+      ['On load testing', 'On the use of adversarial agents'].each do |topic|
+        expect(problems.call("#{topic}\n\n#{body}")).to eq('')
+      end
+      ['', "Load testing\n\n", "On load testing.\n\n", "On load testing\n", "On #{'long ' * 12}topics\n\n",
+       'On Christmas night an agent approved a change. '].each do |opening|
+        expect(problems.call("#{opening}#{body}")).to include('must open with its topic')
+      end
+    end
+
     it 'refuses phrases that read as AI-written' do
       text = "Let me delve into it \u2014 here's the thing. https://www.spot2fish.com"
       bad = poster.problems(described_class::Draft.read(draft(text: text))).join("\n")
@@ -117,7 +133,7 @@ RSpec.describe AgentLoop::LinkedIn do
       end
 
       it 'passes a draft that does' do
-        path = draft(text: sample('matching-linkedin-unposted'))
+        path = draft(text: "On sharing a test database\n\n#{sample('matching-linkedin-unposted')}")
         expect(poster.problems(described_class::Draft.read(path))).to eq([])
       end
     end

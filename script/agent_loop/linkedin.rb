@@ -155,6 +155,10 @@ module AgentLoop
       out << "status #{draft.status.inspect} unknown" unless STATUSES.include?(draft.status)
       out << 'no source in front matter' if draft.source.empty?
       out << '## Post is empty' if text.empty?
+      unless text.empty? || Voice::TOPIC_LINE.match?(text)
+        out << 'must open with its topic on a line of its own, like "On load testing" ' \
+               '(60 characters at most, no period, then a blank line)'
+      end
       out << "post is #{text.size} characters (max #{MAX_CHARS})" if text.size > MAX_CHARS
       out << 'post must link a https://www.spot2fish.com page' unless SITE.match?(text)
       out << 'post must mention spot2fish' unless text.match?(/spot2fish/i)

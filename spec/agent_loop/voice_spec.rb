@@ -98,6 +98,11 @@ RSpec.describe AgentLoop::Voice do
       expect(described_class.prose(text).split(/\s*\n\s*/)).to eq(['I ran code and it passed.', 'More:'])
     end
 
+    it "leaves out a LinkedIn post's topic line, but not a first sentence that starts with On" do
+      expect(described_class.prose("## Post\n\nOn load testing\n\nI ran it.\n")).to eq('I ran it.')
+      expect(described_class.prose("## Post\n\nOn Monday I ran it.\n\nOk.\n")).to start_with('On Monday')
+    end
+
     it 'treats curly and straight apostrophes the same' do
       expect(described_class.prose("I didn\u2019t")).to eq("I didn't")
     end
