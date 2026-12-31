@@ -1025,3 +1025,4 @@ the bottom. Format:
 - 2026-12-30 orchestrator: S2F-240 (PR 504, 7f16de52) passed review, QA, visual, privacy and risk (auto_merge/medium, 100% changed lines), CI gate green: ready_to_release. PR 499 still waits for Scott's answer, so the merge-queue thread is asked whether 504 goes first.
 - 2026-12-30 releaser: S2F-240 merged 08:35:15Z (ad1505a4, PR 504, flag season_review off); rollback target v333 (2df9dcdd); release and watch pending
 - 2026-12-30 release-watcher: S2F-240 released (Heroku v334, ad1505a4): main CI gate success, post-deploy gate run 52713651381 success, 30-min Sentry watch healthy (weak evidence, I-163); signed-out /logbook/2026 not checked live (host blocked in session); no rollback
+- 2026-12-31 orchestrator: PR 499 merged 23:19Z (bd096826), so S2F-241 starts and holds the schema slot; PR 505 (records) stays unmerged until tonight's blog release.

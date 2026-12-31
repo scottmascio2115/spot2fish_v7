@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: approved        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
