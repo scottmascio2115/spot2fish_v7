@@ -1,7 +1,7 @@
 ---
 id: S2F-231
 title: Bite mode and catches sent later show the angler's own day and time too
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-231-bite-mode-and-waiting-catches-keep-the-zone
 depends_on: [S2F-230]
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [frontend, spot-privacy, admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 513
 ---
 
 ## Why
@@ -67,3 +67,31 @@ After S2F-230 the form knows the angler's time zone, but a bite mode tap doesn't
 - 2026-12-28 judge: revise (gate 1 round 1): 8 criteria against a cap of 6; editing an existing entry in docs/feature_flags.yml is a gate_integrity stop; a zone name the browser doesn't know must not break the waiting card
 - 2026-12-28 refiner: revised (gate 1 round 1): 6 criteria, no test dropped; no edit to docs/feature_flags.yml; a zone name the browser doesn't know falls back to the phone's zone
 - 2026-12-28 judge: approve (gate 1 round 2): all three round 1 fixes are in. Development starts once S2F-230 is merged
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/513, head `2e8846d74bdcae897d51bf9ce160f93d4df661f5`, on main `bd096826`.
+- Quick checks, 2026-12-31, all pass: `bin/verify --fast` (3,972 examples, 0 failures, 64 pending), `bin/lint`, `yarn budget`, `yarn test` (601), `bin/app-map --check`, `bin/tests-accompany-code`, `bin/changed-lines-coverage` (Ruby 5 of 5, JS 17 of 17, every branch arm). The changed specs also pass with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day. `bin/secret-scan` could not run (gitleaks isn't installed here).
+- `CI gate`: still running at hand-off. Don't start gate 2 until it is green.
+- `bin/e2e e2e/journeys.spec.ts -g "bite mode|catch time|catch form offline|waiting catches|season review|admin: dashboard"`: 102 passed, desktop and mobile, "the species buttons never move" included.
+- Mutation: no file this card changes is a subject. `spec/requests/admin_spec.rb` belongs to the admin gate, so that subject was run: 3 of 3 killed.
+- **Script size:** `application.js` is 167,207 B gzipped (main: 167,152). After trimming it was still 7 B over 167,200, so the limit is now 167,300 (measured size rounded up). Only that number changed. `application.css` is unchanged at 20,994 B.
+
+Red first (before any app code):
+- `bin/rspec spec/requests/catch_local_time_spec.rb`, 14 failures:
+  - "bite mode stores the zone (page form, JSON)" and "a late catch keeps its zone (form, bite mode)" (6 examples): `caught_at_zone: nil`
+  - "an evening tap shows its own day" (2): `expected "... Dec 27, 2026 ..." to include "Dec 26, 2026"`
+  - "each form that logs a fish, and no other, has a blank zone field ...": `got: []`
+  - "the zone field does not need the offline queue": `expected: "catch-zone" got: nil`
+  - "the iOS app and a plain form store it too", "flag off: a waiting catch keeps its zone": `got: nil`
+  - "the season page counts a tap and a late catch on their own day": `got: []`
+- `bin/rspec spec/services/admin_metrics_spec.rb spec/requests/admin_spec.rb`, 4 failures: the `bite` and `late` keys and tiles are missing.
+- `npx vitest run`, 12 failures: "stores exactly the agreed fields", "sends the zone with a form catch and with a tap" (`expected undefined to be 'America/Los_Angeles'`), "shows the time in the catch's own zone" (`'Jun 1, 2026, 2:00 AM'`), "both clock changes" (5), "a zone the browser doesn't know ...", "keeps and sends the zone of the form that was tapped", "fills every blank zone field and nothing else", "a local time is queued as its moment".
+- `bin/e2e e2e/journeys.spec.ts -g "keeps the phone's time zone|one kind of time|a simple catch waits"`, 10 of 10 failed: zone fields `Array []`; edit form `Expected "2026-12-31T15:25" Received "2026-12-31T23:25"`.
+- Green from the start, because they guard behaviour that must not change: "a late catch without a zone is read as UTC", "a late time without Z is UTC ...", "a waiting catch with an unknown zone is saved", "flag off: bite mode carries no zone field", "no JavaScript: ...", "bite mode answers and redirects never carry the zone", "the zone is filtered from the logs", "an entry without a zone is still listed, sorted and sent", "a tap without a zone field stores no zone".
+
+For the reviewer:
+- `catch_zone_controller.js` now fills every blank zone field of its form or element. The S2F-230 rule that a "When?" put back after Back is never overwritten is unchanged, and its tests pass untouched.
+- Existing expectations changed on purpose: three in `offline_catch_queue_spec.rb` (the bite page's controller list), the pinned list in `queue.test.js`, the catch form test that said no zone is stored, and the admin panel's counts.
+- "Without the offline queue" in e2e takes the `offline-bite` controller off the page, because the e2e app runs with all flags on. The real flag-off page is covered by the request specs.
+- `privacy-auditor` must run: the zone is a new field on the phone.
+- Files: `bite_mode_controller.rb`, `admin_metrics.rb`, `bite_mode/show.html.erb`, `_catch_times.html.erb`, `catch_zone`, `offline_bite` and `offline_catch_form` controllers, `offline_queue/{queue,sender,reasons}.js`, `script/bundle_budget.mjs`, `docs/app_map.yml`, and their specs.

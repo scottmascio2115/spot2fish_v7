@@ -1013,3 +1013,4 @@ the bottom. Format:
 - 2026-12-31 21:21Z orchestrator: main moved (PR 509), PR 499 caught up at 939ff40f with one test-file conflict, both tests kept. Review, QA and risk again.
 - 2026-12-31 21:21Z orchestrator: PR 499 at 939ff40f (on 61b2d645): review approve, QA pass, CI gate green with iPhone tests, risk hard_stop/high only for the check change Scott approved on 12-30. Ready for his Merge press through the merge thread.
 - 2026-12-31 23:19Z orchestrator: Scott merged PR 499 (with 490) at 23:19Z as bd096826; the merge thread watches it, rollback target v337. S2F-231 starts, and PR 488's catch-up; 488 can't merge before PR 510's watch ends.
+- 2026-12-31 23:51Z orchestrator: S2F-231 is PR 513 (2e8846d7), application.js 167,207 B, limit raised to the judge's 167,300 B. PR 488 is caught up at 4fc49ed8 with bd096826 as its rollback baseline. Both in review and privacy.

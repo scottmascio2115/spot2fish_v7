@@ -1,7 +1,7 @@
 ---
 id: S2F-074
 title: The email addresses once typed into the trip form are deleted for good (trip_emails table dropped)
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-074-drop-trip-emails-table
 depends_on: [S2F-072, S2F-073, S2F-062]   # S2F-072 RELEASED (production runs code that never touches trip_emails) and clean for a day; S2F-073 merged (CI accepts this one drop); S2F-062 released (one migration in flight; its migration must already be in the rollback baseline)
@@ -143,3 +143,13 @@ Fixed choices the developer must follow. Do not invent alternatives.
   2. Added for criterion 5: the seed stores an address on two trips, and the old release deletes one of those trips and the account behind the other.
   3. Specs that inserted `trip_emails` rows keep their delete/list assertions; several were renamed to say what they still prove. The schema-cache example stubs the stale cache entry instead of dropping the table. The DELETE inside `Trip#delete_stored_invite_emails` is therefore no longer run by any spec (the table cannot exist); the deferred follow-up card removes it.
   4. `docs/deploy_runbook.md` "After a deploy that stays" also asks for pre-flight step 3 (`SOLID_QUEUE_IN_PUMA`) to be deleted and `DEPLOYED_SHA` moved with the baseline. Both are protected files, not done; step 3 is now out of date.
+
+## Dev (catch-up 2026-12-31, main bd096826)
+- PR 488, head 4fc49ed8: merge commit 54c34329, then the baseline move. `CI gate` still running at hand-off. This replaces the BLOCKERS and baseline in the Dev section above.
+- **Depends on bd096826 staying live**: it was still being deployed and watched when this was written. If it is rolled back, do not merge; the baseline has to move first.
+- Both blockers are gone (PR 496): `bin/migration-guard` passes with `WARN approved_table_drop`, and the entry in `approved_table_drops.yml` names exactly this file and table; the old release command step passes with the workflow's SKIP_STORAGE_VERIFY. No gate file touched.
+- Judge's list: version 20261228100000 kept (main's newest is 20261228090000); `catches.caught_at_zone` kept; `db/schema.rb` equals a dump from migrating main's schema for real; baseline is bd096826 / 20261228090000, the drop is the only newer migration, round-trip expectations unchanged.
+- Main since b3502a53: nothing new in app code uses `trip_emails`, and the rollback harness and its seeds did not change. `verify_data.rb` gained `caught_at_zone`.
+- Changed beyond the merge: the two values in `db/rollback_safety.yml` only. No new test: no behaviour changed.
+- Passed 2026-12-31: `bin/verify --fast` (3123 examples, 0 failures, 64 pending), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`; trip and migration specs including system (191, 0 failures); `bin/ci-upgrade-path` (34 migrations since 954fc19); all Rollback safety steps run locally with bd096826 as the old release; `bin/e2e e2e/journeys.spec.ts -g trip` (10 passed).
+- Next per the judge: migrations, review, QA, privacy, risk and `CI gate` again.
