@@ -887,78 +887,42 @@ tdd-everything-azure-load-testing:
       points: 2
       quote: "What I still haven't done is run any of this against a real dyno."
 adversarial-agents:
-  digest: e931450060299475
+  digest: 070f8a2d220e1830
   graded_on: 2026-12-31
   checks:
-    # First impression: Does every sentence of the title and summary make sense on the first read?
-    first_clear: {points: 2, quote: "One AI agent approved a change to my fishing app, and a second one caught that it could have shared someone's private catch.", fix: ""}
-    # First impression: Can someone who hasn't read the post follow it, with no word or idea only the post explains?
-    first_alone: {points: 2, quote: "Telling them to be adversarial, to find the reason not to ship, barely changed what they found.", fix: ""}
-    # First impression: Does the summary's first sentence hold something that happened, a surprise or a problem the reader has?
-    first_hook: {points: 2, quote: "a second one caught that it could have shared someone's private catch", fix: ""}
-    # First impression: Does it say what the post found or what the reader takes away, in concrete words?
-    first_payoff: {points: 2, quote: "all six agents who got it found a sharing problem, and the other six found none", fix: ""}
-    # First impression: Does the post deliver every part of it?
-    first_true: {points: 2, quote: "You can copy the prompt.", fix: ""}
-    # Teaching: Can a reader name something they can now do in their own app?
-    takeaway: {points: 2, quote: "Pick the one mistake you'd hate most, and write it as one question.", fix: ""}
-    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
-    concept: {points: 2, quote: "That's an agent whose job is to find the reason not to ship a change.", fix: ""}
-    # Teaching: Is every word a newer developer may not know explained the first time?
-    terms: {points: 2, quote: "a subagent is a helper with its own instructions that starts without your conversation", fix: ""}
-    # Teaching: Does it say when the advice doesn't apply, or what it costs?
-    limits: {points: 2, quote: "An adversarial agent costs time and tokens on every run, so I'd skip it for a typo fix.", fix: ""}
-    # Storytelling: Does the first paragraph start inside something that happened?
-    opening: {points: 2, quote: "While Save is still trying, you change the weight for your next fish.", fix: ""}
-    # Storytelling: Is it clear what would be lost if the problem stayed?
-    stakes: {points: 2, quote: "once your crew has seen one, you can't take that back", fix: ""}
-    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
-    turn: {points: 2, quote: "Telling them to argue made less difference than you might think.", fix: ""}
-    # Storytelling: Does one story run from the first paragraph to the last?
-    thread: {points: 2, quote: "None of the 12 found the leftover share box, the one this all started with.", fix: ""}
-    # Storytelling: Does the end close the story or open the next one?
-    ending: {points: 2, quote: "The next change to that share box gets the same question.", fix: ""}
-    # Writing: Does every sentence make sense on the first read?
-    clear: {points: 2, quote: "But no test shared one fish, changed only the weight and then looked at the box, so nothing failed.", fix: ""}
-    # Writing: Does each paragraph follow from the one before it?
-    flow: {points: 2, quote: "Was it the narrow job that made the difference, or did it get lucky?", fix: ""}
-    # Writing: Would the post lose something if any paragraph were cut?
-    no_filler: {points: 2, quote: "If you tell an agent to find problems, it'll try hard to bring you one.", fix: ""}
-    # Writing: Do the words outside the paragraphs (title, headings, pictures and their descriptions, code and its comments) read as clearly as the rest, and match it?
-    every_word: {points: 2, quote: "Save gives up, the box is still checked. After the fix, it clears", fix: ""}
-    # Professionalism: Is it free of boasting, hype and blame?
-    tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it.", fix: ""}
-    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
-    standalone: {points: 2, quote: "That was in a change to Spot2Fish, my fishing app, that was waiting to ship late one night.", fix: ""}
-    # Professionalism: Does it treat users, their data and other people's products with care?
-    fair: {points: 2, quote: "Catches in Spot2Fish are private unless you share them", fix: ""}
-    # Professionalism: Is it laid out so a reader can find their place?
-    organised: {points: 2, quote: "### Write your own", fix: ""}
-    # Hireability: Does it show a choice, what was given up and why?
-    judgment: {points: 2, quote: "If the app has to guess, I'd rather it guess private, because you can always share the fish later.", fix: ""}
-    # Hireability: Is there a result with a before and an after?
-    result: {points: 2, quote: "The developer agent had [the fix](https://github.com/scottmascio2115/spot2fish_v7/pull/470) in place 24 minutes after the version the reviewer had approved, and now the box clears itself for the next fish.", fix: ""}
-    # Hireability: Does he own what went wrong or isn't done?
-    ownership: {points: 2, quote: "The other sharing problem, the one the new agents found, is still there.", fix: ""}
-    # Hireability: Is it clear what he decided and what the agents did?
-    role: {points: 2, quote: "The agent that runs the others sent the change back anyway, because it broke the rule on the task.", fix: ""}
-    # Hireability: Does it tie the work to users or money?
-    impact: {points: 2, quote: "No angler's catch was shared by it.", fix: ""}
-    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
-    surprise: {points: 2, quote: "The three I'd told to argue found nothing the plain ones hadn't.", fix: ""}
-    # Impress: Does it get to the real cause, under the symptom?
-    depth: {points: 2, quote: "The leftover share box didn't exist until something else got fixed.", fix: ""}
-    # Impress: Is there a number or an outcome big enough to remember?
-    weight: {points: 2, quote: "With the question, all six did.", fix: ""}
-    # Impress: Does it say something most posts on the topic don't?
-    fresh: {points: 2, quote: "make sure the two aren't asked the same thing", fix: ""}
-    # Impress: Is there a line worth repeating to a colleague?
-    repeatable: {points: 2, quote: "an agent mostly finds what you ask it about", fix: ""}
-    # Proof: Does it say how its results were measured?
-    method: {points: 2, quote: "I split them into four groups of three.", fix: ""}
-    # Proof: Do outside tools and facts link to where they come from?
-    sources: {points: 2, quote: "In one test in a paper on [self-attribution bias](https://arxiv.org/abs/2603.04582)", fix: ""}
-    # Proof: Can a reader open the code or the change it talks about?
-    checkable: {points: 2, quote: "[the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)", fix: ""}
-    # Proof: Does it say what its results don't show?
-    gaps: {points: 2, quote: "This was one change and three runs of each prompt, so I wouldn't count on the same split every time.", fix: ""}
+    first_clear: {points: 2, quote: "I asked six of them whether it could show, send or delete something the user didn't choose."}
+    first_alone: {points: 2, quote: "you uncheck the share box while the app is still saving, and the catch gets shared anyway"}
+    first_hook: {points: 2, quote: "One AI agent approved a change to my fishing app, and a second one caught that it could have shared someone's private catch."}
+    first_payoff: {points: 2, quote: "The other six never mentioned sharing, even the three I'd told to be adversarial and argue against the change."}
+    first_true: {points: 2, quote: "The post has my best guess at why, and a prompt you can copy."}
+    takeaway: {points: 2, quote: "Pick the one mistake you'd hate most, and write it as one question."}
+    concept: {points: 2, quote: "Its job is to find the reason not to ship a change, and it doesn't take the author's word for why it's fine."}
+    terms: {points: 1, quote: "(the diff is the lines that changed)", fix: "Step 3 says 'the diff from main' and explains the diff but not main. Say 'main (the branch your finished code lives on)', and explain a branch there, since step 4 is the first place it's explained."}
+    limits: {points: 2, quote: "An adversarial agent costs time and tokens on every run, so I'd skip it for a typo fix."}
+    opening: {points: 2, quote: "Save gives up and keeps the first catch on your phone, and the share box is still checked for the second one."}
+    stakes: {points: 2, quote: "once your crew has seen one, you can't take that back"}
+    turn: {points: 2, quote: "The three I'd told to argue found nothing the plain ones hadn't."}
+    thread: {points: 2, quote: "None of the 12 found the leftover share box, the one this all started with."}
+    ending: {points: 2, quote: "The next change to that share box gets the same question."}
+    clear: {points: 1, quote: "A second agent, reading the same commit (a saved set of changes) at the same time, found the leftover share box.", fix: "The next sentence, 'If you don't notice it either, the second fish goes out to the whole crew too', trips the reader: 'either' follows an agent that did notice, and 'you' jumps from the agents back to the angler. Say 'If an angler didn't notice the box was still checked, the second fish would go out to the whole crew too.'"}
+    flow: {points: 2, quote: "A few days later I gave that night's code to 12 new agents to find out."}
+    no_filler: {points: 2, quote: "The question had a cost, though."}
+    every_word: {points: 2, quote: "Before the fix: check share and tap Save, change the weight, Save gives up, the box is still checked. After the fix, it clears"}
+    tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it."}
+    standalone: {points: 2, quote: "My app has a form for logging a catch."}
+    fair: {points: 2, quote: "I want that settled before the feature goes to anyone but the app's admins."}
+    organised: {points: 2, quote: "### Write your own"}
+    judgment: {points: 2, quote: "I'd still tell the new one to argue. It's one more line in the prompt, and it might be what stops an agent from finding a problem and telling me to ship anyway."}
+    result: {points: 2, quote: "in place 24 minutes after the version the reviewer had approved, and now the box clears itself for the next fish"}
+    ownership: {points: 2, quote: "The other sharing problem, the one the new agents found, is still there."}
+    role: {points: 2, quote: "The agent that runs the others sent the change back anyway, because it broke the rule on the task."}
+    impact: {points: 2, quote: "It never shipped with the leftover box, so no angler's catch was shared by mistake."}
+    surprise: {points: 2, quote: "Telling them to argue made less difference than you might think."}
+    depth: {points: 2, quote: "But no test shared one fish, changed only the weight and then looked at the box, so nothing failed."}
+    weight: {points: 2, quote: "With the question, all six did."}
+    fresh: {points: 2, quote: "All six agents without it had put the double log among their main findings. Only two of the six with it did."}
+    repeatable: {points: 2, quote: "So if there's one mistake I care about most, I have to ask about it directly."}
+    method: {points: 2, quote: "They all ran on the same AI model, and all they could do was read."}
+    sources: {points: 2, quote: "In one test in a paper on [self-attribution bias](https://arxiv.org/abs/2603.04582), it was about 5 times more likely to approve a bad patch"}
+    checkable: {points: 2, quote: "here's [the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)"}
+    gaps: {points: 2, quote: "This was one change and three runs of each prompt, so I wouldn't count on the same split every time."}

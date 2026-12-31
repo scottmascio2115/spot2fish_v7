@@ -4,7 +4,7 @@ status: draft
 blog: content/blog/2027-01-01-adversarial-agents.md
 images:
   - path: work/announcements/images/2027-01-01-adversarial-agents/01-four-prompts.jpg
-    alt: Four prompts, same code. Without the narrow question 0 of 6 agents found a sharing problem, and with it 6 of 6 did
+    alt: Four prompts, same code. I asked six of the agents whether the code could show, send or delete something the user didn't choose, and all six found a sharing problem. The six I didn't ask found none
 ---
 
 # What Is an Adversarial Agent, and How Do I Use One?
@@ -13,11 +13,11 @@ images:
 
 On the use of adversarial agents
 
-One AI agent approved a change to my fishing app. Another caught a privacy bug in it. I tested 12 more, and what I asked them mattered more than telling them to argue.
+I had 12 AI agents review my fishing app's code. I asked six if it could send something a user didn't choose. All six found it could share a private catch. The rest missed it.
 
-The bug could have shared a fish you didn't choose to share. It hadn't shipped yet, and nobody's catch got out.
+It was a change that the agent that reviews my code had already approved. Then another agent caught that the box for sharing a fish stayed checked for your next one. It hadn't shipped yet, and nobody's catch got out. I wanted to know why one agent caught it and the other didn't.
 
-I gave all 12 the same code. Half were told to find the reason not to ship it, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" Without the question, none of the six agents found a sharing problem. With it, all six did, though it was a different one. None of the 12 found the original bug, where the share box stayed checked for your next fish. It was only one change, and I already knew about that bug when I wrote the question.
+So I gave 12 new agents the same code. Half were told to find the reason not to ship it, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" With the question, all six found that a catch could go out shared even if you'd changed your mind and unchecked the box. Without it, none of the six mentioned sharing. None of the 12 found the leftover box, though. It was only one change, and I already knew about that bug when I wrote the question.
 
 The post has the prompt, so you can copy it and swap in the question that matters for your app.
 

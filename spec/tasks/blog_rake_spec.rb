@@ -43,6 +43,23 @@ RSpec.describe 'blog rake tasks' do
     expect { output_of('blog:questions', 'nope') }.to raise_error(SystemExit).and output(/No blog post nope/).to_stderr
   end
 
+  it 'prints a cold read with the title and summary, and nothing that leads to the post' do
+    output = output_of('blog:cold', post.slug)
+
+    expect(output).to include('COLD READ: clear', "TITLE: #{post.title}", "SUMMARY: #{post.summary}")
+    expect(output).not_to include(post.slug, 'content/blog', post.body.lines.first.strip)
+  end
+
+  it 'prints a cold read of each summary that once confused Scott, and keeps what a reader must catch' do
+    YAML.load_file(Rails.root.join('content/blog/cold_reads.yml'), permitted_classes: [Date]).each do |key, example|
+      output = output_of('blog:cold', key)
+      expect(output).to include("SUMMARY: #{example.fetch('summary')}")
+      expect(output).not_to include('Scott')
+      expect(example.fetch('summary')).to include(example.fetch('caught'))
+    end
+    expect { output_of('blog:cold', 'nope') }.to raise_error(SystemExit).and output(/No blog post nope/).to_stderr
+  end
+
   # Scott, 2026-12-29: "don't submit the draft for review until it averages an A".
   describe 'blog:ready' do
     def with_points(points, first_points: points)
