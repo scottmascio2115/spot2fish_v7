@@ -120,7 +120,8 @@ module AgentLoop
       {
         'per_day' => raw.fetch('posts_per_day', 1).to_i,
         'per_week' => raw.fetch('posts_per_week', 1).to_i,
-        'token_expires' => raw['token_expires']&.to_s
+        'token_expires' => raw['token_expires']&.to_s,
+        'hashtags' => raw['hashtags'] || {}
       }
     end
 
@@ -169,8 +170,7 @@ module AgentLoop
       voice.problems("## Post\n\n#{text}").each { |p| out << "does not match Scott's voice (bin/voice-check): #{p}" }
       suspects = UntrustedText.suspects(text)
       out << "untrusted-text tripwire: #{suspects.join(', ')}" if suspects.any?
-      hashtags = text.scan(/(?<![[:alnum:]])#[[:alnum:]]+/).size
-      out << "#{hashtags} hashtags (max 5)" if hashtags > 5
+      out.concat(hashtag_problems(text))
       out.concat(image_problems(draft))
     end
 
@@ -275,6 +275,16 @@ module AgentLoop
     def posted_path = File.join(root, 'work/announcements/posted.yml')
 
     def posted_source?(source) = posted.any? { |p| p['source'] == source }
+
+    # One topic, then the tags every post carries, on the last line and nowhere else.
+    def hashtag_problems(text)
+      always, topics = settings['hashtags'].values_at('always', 'topics').map { |tags| Array(tags) }
+      tags = text.scan(/(?<![[:alnum:]])#[[:alnum:]]+/)
+      return [] if topics.include?(tags.first) && tags.drop(1) == always && text.lines.last.split == tags
+
+      ["must end with one topic hashtag and then #{always.join(' ')} on the last line, and no other hashtags " \
+       "(topics in work/announcements/settings.yml: #{topics.join(' ')})"]
+    end
 
     def image_problems(draft)
       imgs = draft.images

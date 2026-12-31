@@ -44,14 +44,15 @@ RSpec.describe AgentLoop::LinkedIn do
 
       What would you check first after a deploy? The whole workflow: https://www.spot2fish.com/agentic-flow
 
-      #softwareengineering #buildinpublic #fishing
+      #DevOps #SoftwareEngineering #BuildInPublic
     TEXT
   end
 
   before do
     FileUtils.mkdir_p(File.join(root, 'work/announcements/images/x'))
     File.write(File.join(root, 'work/announcements/settings.yml'),
-               "posts_per_day: 1\nposts_per_week: 1\ntoken_expires: #{token_expires}\n")
+               "posts_per_day: 1\nposts_per_week: 1\ntoken_expires: #{token_expires}\n" \
+               "hashtags:\n  always: ['#SoftwareEngineering', '#BuildInPublic']\n  topics: ['#AIAgents', '#DevOps']\n")
     File.binwrite(File.join(root, 'work/announcements/images/x/01-gate.png'), "\x89PNG fake")
     File.binwrite(File.join(root, 'work/announcements/images/x/02-flow.png'), "\x89PNG fake2")
   end
@@ -98,6 +99,19 @@ RSpec.describe AgentLoop::LinkedIn do
       end
     end
 
+    # Scott, 2026-12-31: "engaging and consistent hashtags on the linked in posts".
+    it 'needs one topic hashtag and then the two every post carries, on the last line' do
+      tags = '#DevOps #SoftwareEngineering #BuildInPublic'
+      problems = ->(text) { poster.problems(described_class::Draft.read(draft(text: text))).join("\n") }
+
+      expect(problems.call(post_text.sub(tags, '#AIAgents #SoftwareEngineering #BuildInPublic'))).to eq('')
+      ['', '#SoftwareEngineering #BuildInPublic', '#Golf #SoftwareEngineering #BuildInPublic',
+       '#devops #softwareengineering #buildinpublic', '#AIAgents #DevOps #SoftwareEngineering #BuildInPublic',
+       "#{tags} #Golf", "#{tags}\n\nOne more line"].each do |ending|
+        expect(problems.call(post_text.sub(tags, ending))).to include('must end with one topic hashtag')
+      end
+    end
+
     it 'refuses phrases that read as AI-written' do
       text = "Let me delve into it \u2014 here's the thing. https://www.spot2fish.com"
       bad = poster.problems(described_class::Draft.read(draft(text: text))).join("\n")
@@ -125,6 +139,9 @@ RSpec.describe AgentLoop::LinkedIn do
         File.read(path, encoding: 'UTF-8').sub("## Post\n\n", '')
       end
 
+      # The fixture is from before the fixed set of hashtags.
+      def retag(text) = text.sub(/^#\w.*\z/m, "#AIAgents #SoftwareEngineering #BuildInPublic\n")
+
       it 'refuses a draft that does not sound like the approved posts, and never posts it' do
         path = draft(text: sample('refused-one-line-wisdom'))
         expect(poster.problems(described_class::Draft.read(path)).join("\n")).to include("does not match Scott's voice")
@@ -133,7 +150,7 @@ RSpec.describe AgentLoop::LinkedIn do
       end
 
       it 'passes a draft that does' do
-        path = draft(text: "On sharing a test database\n\n#{sample('matching-linkedin-unposted')}")
+        path = draft(text: "On sharing a test database\n\n#{retag(sample('matching-linkedin-unposted'))}")
         expect(poster.problems(described_class::Draft.read(path))).to eq([])
       end
     end
@@ -175,7 +192,7 @@ RSpec.describe AgentLoop::LinkedIn do
       payload = JSON.parse(fake_http.calls.last[3])
       expect(payload['author']).to eq('urn:li:person:abc123')
       expect(payload['content']).to eq('media' => { 'id' => 'urn:li:image:img1', 'altText' => '01-gate screen' })
-      expect(payload['commentary']).to include('#buildinpublic', 'https://www.spot2fish.com/agentic-flow')
+      expect(payload['commentary']).to include('#BuildInPublic', 'https://www.spot2fish.com/agentic-flow')
       expect(File.read(path)).to include("status: posted\nurn: urn:li:share:42")
       expect(YAML.load_file(File.join(root, 'work/announcements/posted.yml')).first['source'])
         .to eq('weekly-2026-12-22')

@@ -16,6 +16,7 @@ Everything you write goes out under Scott's name and must read as his own writin
 Two posts a week, Tuesday and Friday mornings, on his own profile (Scott, 2026-12-26). It builds his professional reputation as an engineer and brings anglers and builders to Spot2Fish. Every post has:
 - **A problem solved.** One concrete problem from building and running Spot2Fish, and how it was solved: a bug a gate caught before production, a rollback, a design choice in the AI agent loop, a feature that removed friction for anglers, a test or reliability fix. It's a short story with a before and an after.
 - **Its topic first, on LinkedIn.** The LinkedIn post opens with a line of its own that names the topic: "On load testing", "On the use of adversarial agents" (Scott, 2026-12-31). Start it with "On", name the subject the way an engineer would search for it instead of repeating the blog title, keep it to 60 characters and leave off the period. The hook comes after a blank line. `bin/linkedin-post check` refuses a post without it. Blog posts don't get one.
+- **The same hashtags every time.** The LinkedIn post's last line is three hashtags: the one topic from `work/announcements/settings.yml` that fits the post best, then `#SoftwareEngineering #BuildInPublic` (Scott, 2026-12-31). `bin/linkedin-post check` refuses anything else. If no topic fits, use the closest one and suggest a new topic in the notes.
 - **Screenshots.** One to four images that show it: an app page, a section of the /agentic-flow page, a CI gate result, a chart. They must be real screens that you capture yourself (see Screenshots).
 - **A professional, modest tone.** Write as an engineer telling a colleague what happened, not as a launch, in Scott's voice (`work/announcements/voice.md`). Be specific, with real numbers from the repo only. Don't brag, don't add hype, and don't add superlatives. Add one honest limitation or open question when there is one.
 - **Spot2Fish in it.** The link is written out in the text. For a blog story it is the blog post, `https://www.spot2fish.com/blog/<slug>`, at the end. LinkedIn shows images or a link card, not both, so the URL goes in the text. LinkedIn shows posts that send people away to fewer readers, so the LinkedIn post must still tell the whole story in short form; the blog link is for readers who want the detail.
@@ -112,7 +113,7 @@ Most viewed Spot2Fish Engineering Blog posts
 2. <second>
 3. <third>
 
-<2–3 hashtags, e.g. #softwareengineering #rubyonrails #aiagents>
+<Hashtags: one topic from work/announcements/settings.yml, then the two that end every post: #AIAgents #SoftwareEngineering #BuildInPublic>
 
 ## Notes for Scott
 
