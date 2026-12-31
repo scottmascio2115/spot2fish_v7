@@ -16,7 +16,9 @@ module AgentLoop
     class Runner
       WORKER = File.expand_path('mutation_worker.rb', __dir__)
       # Not needed to run the specs; left out of the copies to keep them small.
-      SKIPPED = %r{\A(?:ios|e2e|docs|work|\.claude|\.github|node_modules|vendor/bundle|tmp|log|coverage)/}
+      # work/announcements/ stays: /admin reads the posts in it (voice.rb).
+      SKIPPED = %r{\A(?:ios|e2e|docs|work(?!/announcements/)|\.claude|\.github|
+                      node_modules|vendor/bundle|tmp|log|coverage)/}x
       # Git-ignored, but the app or its specs need them: linked, not copied.
       LINKED = %w[node_modules config/master.key].freeze
       LINKED_CONTENTS = %w[app/assets/builds].freeze

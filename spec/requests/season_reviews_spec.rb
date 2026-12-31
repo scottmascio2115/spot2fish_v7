@@ -139,6 +139,24 @@ RSpec.describe 'Season review', type: :request do
       get '/logbook/2026'
       expect(months.reject { |_, count| count.zero? }).to eq('Jan' => 4)
     end
+
+    # S2F-230: 8 pm on New Year's Eve in Chicago, 8 am on New Year's Day in Auckland.
+    it "agrees with the date on the logbook card at New Year in the catch's own zone, and never shows the zone" do
+      travel_to(Time.utc(2026, 1, 2, 12))
+      3.times { log(on: Time.utc(2026, 1, 1, 2), caught_at_zone: 'America/Chicago', length: 20) }
+      4.times { log(on: Time.utc(2025, 12, 31, 19), caught_at_zone: 'Pacific/Auckland', length: 20) }
+      sign_in user
+      get catches_path
+      cards = response.parsed_body.css('turbo-frame[id^="catch_"]').map { |card| card.text[/[A-Z][a-z]{2} \d+, \d{4}/] }
+      expect(cards.tally).to eq('Dec 31, 2025' => 3, 'Jan 1, 2026' => 4)
+
+      { 2025 => ['Dec', 3, 'Dec 31, 2025'], 2026 => ['Jan', 4, 'Jan 1, 2026'] }.each do |year, (month, count, day)|
+        get "/logbook/#{year}"
+        expect(months.reject { |_, size| size.zero? }).to eq(month => count)
+        expect(section('season_species')).to end_with(day)
+        expect(response.body).not_to match(/Chicago|Auckland|caught_at_zone/)
+      end
+    end
   end
 
   describe 'the top spot and places' do
@@ -229,6 +247,13 @@ RSpec.describe 'Season review', type: :request do
       log(on: Time.utc(2024, 12, 31, 23, 59))
 
       expect(logbook_link['href']).to eq('/logbook/2026')
+    end
+
+    it "in January a catch of New Year's Eve in the angler's zone links last year" do
+      travel_to(Time.utc(2026, 1, 20))
+      log(on: Time.utc(2026, 1, 1, 2), caught_at_zone: 'America/Chicago')
+
+      expect(logbook_link['href']).to eq('/logbook/2025')
     end
 
     it 'sits above the species list, outside the catches frame' do
