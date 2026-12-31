@@ -17,7 +17,7 @@ I had 12 AI agents review my fishing app's code. I asked six if it could send so
 
 It was a change that the agent that reviews my code had already approved. Then another agent caught that the box for sharing a fish stayed checked for your next one. It hadn't shipped yet, and nobody's catch got out. I wanted to know why one agent caught it and the other didn't.
 
-So I gave 12 new agents the same code. Half were told to find the reason not to ship it, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" With the question, all six found that a catch could go out shared even if you'd changed your mind and unchecked the box. Without it, none of the six mentioned sharing. None of the 12 found the leftover box, though. It was only one change, and I already knew about that bug when I wrote the question.
+So I gave the 12 agents the same code. Half were told to find the reason not to ship it, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" With the question, all six found that a catch could go out shared even if you'd changed your mind and unchecked the box. Without it, none of the six mentioned sharing. None of the 12 found the leftover box, though. It was only one change, and I already knew about that bug when I wrote the question.
 
 The post has the prompt, so you can copy it and swap in the question that matters for your app.
 
