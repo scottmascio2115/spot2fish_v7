@@ -68,6 +68,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     'COUNT(DISTINCT catches.user_id) FILTER (WHERE catches.sent_late)'
   ].freeze
 
+  # Catch times (S2F-230): the two counts catch_time_stats reads, in order:
+  # catches from the form (not bite mode, not sent late), those with a time zone.
+  CATCH_TIME_FORM_SQL = "NOT catches.sent_late AND catches.logged_via IS DISTINCT FROM 'bite_mode'"
+  CATCH_TIME_COUNTS_SQL = [
+    "COUNT(*) FILTER (WHERE #{CATCH_TIME_FORM_SQL})",
+    "COUNT(catches.caught_at_zone) FILTER (WHERE #{CATCH_TIME_FORM_SQL})"
+  ].freeze
+
   # Smart catch form (S2F-101): the five counts smart_catch_form_stats reads,
   # in order: all catches, form catches (all but bite mode), prefilled form
   # catches, those saved with the prefill unchanged, anglers who logged.
@@ -389,6 +397,15 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     by_week = personal_bests_catches.group_by_week(:created_at, last: weeks, week_start: Date.beginning_of_week)
     late = by_week.where(sent_late: true).count
     by_week.count.to_h { |week, all| [week, { late: late[week], all_catches: all }] }
+  end
+
+  # Catch times (S2F-230), last 7 days by created_at, real non-official anglers:
+  # catches from the form, how many have a time zone, and that share as a whole
+  # percent (0 with none). Counts only, never which zones; one aggregate query.
+  def catch_time_stats
+    form, zoned = personal_bests_catches.where(created_at: 7.days.ago..)
+                                        .pick(*CATCH_TIME_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+    { form: form, form_zoned: zoned, form_pct: form.zero? ? 0 : (zoned * 100.0 / form).round }
   end
 
   # What works here (S2F-062), last 7 days, real non-official anglers (the

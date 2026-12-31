@@ -19,7 +19,8 @@ export function newItem({ fishId, fishName, spotId, bait }) {
 
 export const fromForm = ({ share }) => typeof share === "boolean"
 
-// A tap's time says Z. "When?" on the catch form has no zone, and is UTC.
+// A tap's time says Z, and so does "When?" from a catch form with a zone
+// (S2F-230). Without a zone it says none, and is UTC.
 export const timeOf = ({ caught_at: time }) => Date.parse(time.endsWith("Z") ? time : `${time}Z`)
 
 // crypto.randomUUID is missing on iOS before 15.4.

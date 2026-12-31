@@ -461,8 +461,10 @@ RSpec.describe 'Admin', type: :request do
           'Anglers who logged from it' => '1', 'Shown anglers who logged' => '33%'
         )
         ids = response.parsed_body.css('section.admin-section').pluck('id')
-        # After the bite mode panel, with the catches sent late panel (S2F-204) between them.
-        expect(ids.index('spot-patterns')).to eq(ids.index('late-catches') + 1)
+        # After the bite mode panel, with the catches sent late (S2F-204) and catch
+        # times (S2F-230) panels between them.
+        expect(ids.index('spot-patterns')).to eq(ids.index('catch-times') + 1)
+        expect(ids.index('catch-times')).to eq(ids.index('late-catches') + 1)
         expect(ids.index('late-catches')).to eq(ids.index('bite-mode') + 1)
       end
 
@@ -1261,6 +1263,63 @@ RSpec.describe 'Admin', type: :request do
         expect(response).to redirect_to(root_path)
         expect(response.body).not_to include('Catches sent late')
       end
+    end
+
+    # Catch times (S2F-230): admin-only, shown whatever the catch_local_time flag stage.
+    describe 'the catch times section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 9, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section = response.parsed_body.at_css('#catch-times')
+
+      def tiles
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      it 'dashboard shows the catch times panel, counts only' do
+        angler = create(:user, display_name: 'ZoneName', email: 'zone@example.com')
+        2.times { create(:catch, :spotless, user: angler, created_at: now - 1.day, caught_at_zone: 'America/Boise') }
+        create(:catch, :spotless, user: angler, created_at: now - 1.day)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Catch times')
+        expect(tiles).to eq('Catches from the form' => '3', 'With a time zone' => '2',
+                            'Share with a time zone' => '67%')
+        expect(response.body).not_to include('Boise')
+        expect(section.to_html).not_to include(angler.display_name, angler.email)
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      it 'shows the panel, all zeros, with catch_local_time off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:catch_local_time, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(tiles.values).to eq(%w[0 0 0%])
+      end
+    end
+
+    it 'ends the blog views table with a row totalling every page' do
+      today = Time.zone.today
+      rows = [[BlogPageView::INDEX, today, 'a'], [BlogPageView::INDEX, today, 'b'],
+              [BlogPost.published.first.slug, today - 10, 'c'], [BlogPageView::AGENTIC_FLOW, today, 'd']]
+      BlogPageView.insert_all(rows.map do |page, on, digest|
+        { page:, viewed_on: on, visitor_digest: digest * 64, created_at: Time.current }
+      end)
+
+      get admin_root_path
+
+      # 4 counted views, plus the 20 estimated for /agentic-flow before counting.
+      cells = response.parsed_body.css('#blog-views tfoot tr').children.map { |cell| cell.text.strip }.compact_blank
+      expect(cells).to eq(%w[Total 24 3])
     end
 
     # Shared catch signups (S2F-164): admin-only, shown whatever the catch_share_link flag stage.

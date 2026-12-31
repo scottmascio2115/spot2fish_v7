@@ -5,6 +5,9 @@
 # form), and a repeat logs nothing, also when the catch was deleted since
 # (S2F-205). As JSON it is a catch the phone sends
 # itself, answered as ClientCatchAnswers describes.
+#
+# And the form's times (S2F-230): "When?" is the phone's own time, in the zone
+# the form sent or the catch was logged in (rules in CatchTime).
 module CatchFormFromPhone
   extend ActiveSupport::Concern
   include CatchCards
@@ -21,9 +24,30 @@ module CatchFormFromPhone
   private
 
   def build_catch
-    @catch = current_user.catches.build(catch_params)
+    @catch = current_user.catches.build(new_catch_params)
     @catch.client_uuid = client_uuid
     mark_logged_via
+  end
+
+  # A new catch's "When?" is read in the zone the form sent (S2F-230), whatever
+  # the flag: a form opened before the flag went off would save hours off.
+  def new_catch_params
+    zone = CatchTime.zone_name(params.require(:catch).permit(:caught_at_zone)[:caught_at_zone])
+    read_when(catch_params, zone).merge(caught_at_zone: zone)
+  end
+
+  # An edit is read in the zone the catch was logged in; it never takes another.
+  # "When?" as the form showed it is no change: it has no seconds, and cannot
+  # say which 1:30 AM it is on the night the clocks go back.
+  def changed_catch_params
+    permitted = catch_params
+    permitted.delete(:caught_at) if permitted[:caught_at] == CatchTime.field_text(@catch)
+    read_when(permitted, @catch.caught_at_zone)
+  end
+
+  def read_when(permitted, zone)
+    permitted[:caught_at] = CatchTime.read(permitted[:caught_at], zone) if permitted.key?(:caught_at)
+    permitted
   end
 
   def save_catch = ClientCatch.once(current_user, client_uuid) { @catch.save }
