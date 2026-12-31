@@ -2,7 +2,7 @@
 slug: tdd-everything-azure-load-testing
 title: "TDD Everything Part 4: I Built a Fake Azure to See What Breaks When It's Slow"
 date: 2027-01-12
-summary: In a test, six questions to my fishing app's AI kept everybody else from opening a page for 40 seconds. The AI runs on Azure, Microsoft's cloud, and I'd swapped in a fake one that's slow on purpose. The app already had a 20 second timeout, but a timeout only limits how long each question waits, not how many can wait at once. The fix, built with test-driven development (TDD), lets two questions wait and tells the rest to try again, so the other pages load right away. You can copy a small fake service from the post, to see if a slow one would lock up your app too.
+summary: In a test, six questions to my fishing app's AI kept everybody else from opening a page for 40 seconds. The AI runs on Azure, Microsoft's cloud, and for the test I'd swapped in a fake Azure that's slow on purpose. The app already had a 20 second timeout, but a timeout only limits how long each question waits, not how many can wait at once. The fix, built with test-driven development (TDD), lets two questions wait and tells the rest to try again, so the other pages load right away. You can copy a small fake service from the post, to see if a slow service would lock up your app too.
 cover: /blog/tdd-everything-azure-load-testing/01-before.jpg
 cover_alt: Timeline of three web threads, all taken by questions to Azure for 40 seconds while every other page waits
 position: 9
@@ -28,7 +28,7 @@ So I built a fake one, or really, I had one of my AI agents build it. It's [a ti
 
 Like in Part 2, I wrote down what should be true before running anything. The app has to serve 10 pages a second for 40 seconds, and about one in 20 of those is somebody saving a catch. Right at the start, six anglers ask Skipper one question each, all at once, and Azure takes 25 seconds to answer. For everybody else, 95 out of 100 pages should still come back within half a second, and none should fail.
 
-Then I ran it. 95 out of 100 pages took up to 39 seconds, not half a second. Three of the saves failed, because my script gives up on a save after 30 seconds without an answer.
+Then I ran it. 95 out of 100 pages took up to 39 seconds, not half a second. Three of the saves failed, because my script gives up on a save 30 seconds after sending it.
 
 ### How 20 seconds turned into 39
 
@@ -40,7 +40,7 @@ A question for Skipper holds its register the whole time it's waiting on Azure. 
 
 So the timeout did its job six times, and the app was still stuck. A timeout limits how long each person waits. It doesn't limit how many can be waiting at once.
 
-On Heroku, where the real app runs, it would look a little different. Heroku [gives up on a page after 30 seconds](https://devcenter.heroku.com/articles/request-timeout) and shows an error instead. In my test, 276 of the 400 pages took longer than that, because everybody already in line still had to be served after the questions were done. The line wouldn't move any faster, because the app doesn't know Heroku gave up. It still works on pages nobody is waiting for anymore.
+On Heroku, where the real app runs, it would look a little different. Heroku [gives up on a page after 30 seconds](https://devcenter.heroku.com/articles/request-timeout) and shows an error instead. In my test, 276 of the 400 pages took longer than that, counting the time they stood in line, because everybody already in line still had to be served after the questions were done. The line wouldn't move any faster, because the app doesn't know Heroku gave up. It still works on pages nobody is waiting for anymore.
 
 ### Keeping one thread free
 
@@ -173,7 +173,7 @@ I could have made the timeout shorter, but enough people asking at once would st
 
 I'd tested Azure being down. Down turned out to be the easy one, because you get an error quickly and can handle it. When a service is slow, the error comes 20 seconds later, and by then there's a line out the door.
 
-My own app has another service that could do this. My photos are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a minute or more. That isn't part of the limit yet.
+My own app has another service that could do this. The photos people upload are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a minute or more. That isn't part of the limit yet.
 
 I also haven't run any of this on a real Heroku server, so I don't know yet how many people that one free thread can keep up with.
 

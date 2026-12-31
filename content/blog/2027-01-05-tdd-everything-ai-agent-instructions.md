@@ -2,7 +2,7 @@
 slug: tdd-everything-ai-agent-instructions
 title: "TDD Everything Part 3: How Do You Test an AI Agent's Instructions?"
 date: 2027-01-05
-summary: For 11 days, the AI agent that checks my database changes was working from out-of-date instructions, and nothing told me. I got lucky, because the old advice could have left part of my app slow without an error. I use test-driven development (TDD) for my code, but my agents' instructions had no tests at all. So I had an agent write some. There are 276 small tests now, and they catch a missing rule, or two files that should match but don't. They never call an AI, and you can copy two short ones to test your own instructions.
+summary: For 11 days before I found out, the AI agent that checks my database changes was working from out-of-date instructions. I got lucky and nothing broke, but the old advice could have left part of my app slow without an error. I use test-driven development (TDD) for my code, and I only found out when I had another agent write tests for my agents' instructions too. There are 276 small tests now, and they catch a rule that's missing from an instruction file, or two instruction files that disagree. The tests never call an AI, and you can copy two short ones to test your own instructions.
 cover: /blog/tdd-everything-ai-agent-instructions/01-two-files.jpg
 cover_alt: Two instruction files that agreed in the morning, until one changed that evening and the other kept the old advice for 15 days
 position: 8
@@ -124,7 +124,7 @@ The `gsub` turns line breaks into spaces, so a rule is still found when it wraps
 2. Save the test above as `prompts_spec.rb` at the top of your project. Swap in a few words of your rule for mine, and your own folders for `app` and `docs`.
 3. Run `rspec prompts_spec.rb` (`gem install rspec` if you don't have it). A missing file is something your AI was told to read and couldn't.
 4. Break it. Delete the rule, run it again and make sure it fails. Put the rule back, then misspell a file name and check that too.
-5. Look for something you've written down in two places, like a limit or a command. Copy the first test above and swap in your two files and the words they share.
+5. Look for something you've written down in two places, like a limit or a command. Copy the index test from earlier and swap in your two files and the words they share.
 6. Run it on every pull request, even the ones that only change text.
 
 ## Product lesson learned
