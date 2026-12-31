@@ -89,14 +89,17 @@ module AgentLoop
               |Christmas(?:\s(?:Eve|Day))?|New\sYear(?:'s(?:\s(?:Eve|Day))?)?|Thanksgiving|Halloween|Easter
               |Labor\sDay|Memorial\sDay|Independence\sDay|Fourth\sof\sJuly|Valentine's\sDay)/x
 
-    # Every date or holiday in what a reader sees: the prose, headings, title,
-    # summary and picture descriptions. Code, addresses and notes don't count.
-    def self.dates(markdown)
+    # Every date or holiday in what a reader sees.
+    def self.dates(markdown) = shown(markdown).scan(DATE).uniq
+
+    # The prose, headings, title, summary and picture descriptions. Code,
+    # addresses and notes don't count.
+    def self.shown(markdown)
       front, body = markdown.match(/\A---\s*\n(.*?)\n---\s*\n(.*)\z/m)&.captures || ['', markdown]
       shown = front.lines.grep(/\A(?:title|summary|cover_alt|\s+alt):/).join
       text = shown + (body[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1] || body)
       text.gsub(/^```.*?^```/m, '').gsub(/`[^`\n]*`/, '').gsub(/\]\([^)]*\)/, ']').gsub(%r{https?://\S+}, '')
-          .tr("\u2019", "'").scan(DATE).uniq
+          .tr("\u2019", "'")
     end
 
     # { values: { measure => number }, words:, sentences: } for some prose.
@@ -200,7 +203,7 @@ module AgentLoop
     def matches?(path, out, numbers: false)
       text = read(path)
       prose = self.class.prose(text)
-      found = problems(text) + AiTells.found(prose, titles: AiTells.blog_titles(root))
+      found = problems(text) + AiTells.found(self.class.shown(text), titles: AiTells.blog_titles(root))
       dates = File.basename(path)[/\A\d{4}-\d\d-\d\d/].to_s >= NO_DATES_FROM ? self.class.dates(text) : []
       found << "names a date in the wording: #{dates.join(', ')}" if dates.any?
       out.puts "#{found.empty? ? 'ok  ' : 'FAIL'} #{path}"

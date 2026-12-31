@@ -8,23 +8,26 @@ require 'digest'
 # content/blog/grades.yml, with the words from the post that earned each point.
 # This class does the arithmetic, so the same answers always give the same grade.
 #
-# The answers belong to one version of a post. When its title, summary or text
-# changes, `digest` no longer matches and the post shows as not graded until it
+# The answers belong to one version of a post. When its title, summary, text or
+# a picture changes, `digest` no longer matches and the post shows as not graded until it
 # is read again (rake blog:questions prints what to answer).
 class BlogGrade
   RUBRIC = Rails.root.join('content/blog/rubric.yml')
   ANSWERS = Rails.root.join('content/blog/grades.yml')
   MOST_POINTS = 2
-  LETTERS = { 'A' => 90, 'B' => 80, 'C' => 70, 'D' => 60 }.freeze
+  LETTERS = { 'A+' => 100, 'A' => 90, 'B' => 80, 'C' => 70, 'D' => 60 }.freeze
   # Scott's goal: at least a B in every category and an A on average.
   CATEGORY_GOAL = LETTERS.fetch('B')
   OVERALL_GOAL = LETTERS.fetch('A')
+  # And an A+ on what a reader sees first, the title and summary (2026-12-31).
+  FIRST_IMPRESSION = 'first_impression'
 
   Check = Data.define(:key, :question, :points, :fix, :measured)
   Category = Data.define(:key, :name, :checks) do
     def score = 100.0 * checks.sum(&:points) / (checks.size * MOST_POINTS)
     def letter = BlogGrade.letter(score)
-    def on_target? = score >= CATEGORY_GOAL
+    def goal = key == FIRST_IMPRESSION ? LETTERS.fetch('A+') : CATEGORY_GOAL
+    def on_target? = score >= goal
     def to_improve = checks.select { |check| check.points < MOST_POINTS }
   end
 
@@ -48,7 +51,12 @@ class BlogGrade
 
   def self.letter(score) = LETTERS.find { |_, lowest| score >= lowest }&.first || 'F'
 
-  def self.digest(post) = Digest::SHA256.hexdigest([post.title, post.summary, post.body].join("\n"))[0, 16]
+  # Everything a reader sees: the pictures count too, because they hold words.
+  def self.digest(post)
+    pictures = post.image_paths.map { |path| Rails.public_path.join(path.delete_prefix('/')) }
+                   .map { |file| file.file? ? Digest::SHA256.file(file).hexdigest : '' }
+    Digest::SHA256.hexdigest([post.title, post.summary, post.cover_alt, post.body, *pictures].join("\n"))[0, 16]
+  end
 
   attr_reader :post
 
@@ -77,9 +85,8 @@ class BlogGrade
 
   def on_target? = score >= OVERALL_GOAL
 
-  # The summary is the first thing a reader sees, so an A elsewhere can't make
-  # up for a weak one (Scott, 2026-12-31).
-  def strong_summary? = answer('summary')&.first == MOST_POINTS
+  # An A elsewhere can't make up for a weak title or summary.
+  def first_impression = categories.find { |category| category.key == FIRST_IMPRESSION }
 
   # What is wrong with the answers themselves: a point nobody can trace to the
   # post, or a lost one that doesn't say how to win it back.
@@ -115,7 +122,14 @@ class BlogGrade
     "#{key}: needs a fix" if points < MOST_POINTS && answer['fix'].blank?
   end
 
+  def first_impression_keys
+    @first_impression_keys ||=
+      @rubric.select { |row| row['key'] == FIRST_IMPRESSION }.flat_map { |row| row['checks'].pluck('key') }
+  end
+
   def quoted?(key, quote)
-    quote.present? && (key == 'summary' ? post.summary : post.body).squish.include?(quote.squish)
+    first = [post.title, post.summary]
+    places = first_impression_keys.include?(key) ? first : [*first, post.body]
+    quote.present? && places.any? { |text| text.squish.include?(quote.squish) }
   end
 end

@@ -170,6 +170,21 @@ RSpec.describe AgentLoop::Voice do
       expect(out.string).to include('names a date in the wording: ', 'Christmas')
     end
 
+    it 'reads the title, summary, headings and picture descriptions for stock phrases too' do
+      extras = ['summary: A seamless fix', '## A seamless fix', '![A seamless fix](/blog/x/1.jpg)']
+      Dir.mktmpdir do |dir|
+        codes = extras.map do |extra|
+          path = File.join(dir, 'post.md')
+          text = voice.read(voice.reference_paths.find do |file|
+            file.include?('less-local-compute') && file.include?('blog/')
+          end)
+          File.write(path, extra.start_with?('summary') ? text.sub(/^summary: .*$/, extra) : "#{text}\n\n#{extra}\n")
+          cli(path)
+        end
+        expect(codes).to eq([1, 1, 1])
+      end
+    end
+
     it 'fails on a phrase AiTells refuses, a missing file and an option' do
       Dir.mktmpdir do |dir|
         path = File.join(dir, 'post.md')

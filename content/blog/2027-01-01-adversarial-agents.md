@@ -2,9 +2,9 @@
 slug: adversarial-agents
 title: "What Is an Adversarial Agent, and How Do I Use One?"
 date: 2027-01-01
-summary: One AI agent reviewed a change to my fishing app and approved it. A second one caught that it could share a fish you hadn't chosen to share. So I tried different prompts on 12 more agents, and asking one narrow question did more than telling them to find a reason not to ship. The prompt is here for you to copy.
+summary: "One AI agent approved a change to my fishing app, and a second one caught that it could have shared someone's private catch. So I gave the same code to 12 more. Telling them to be adversarial, to find the reason not to ship, barely changed what they found. One narrow question did: all six agents who got it found a sharing problem, and the other six found none. You can copy the prompt."
 cover: /blog/adversarial-agents/01-four-prompts.jpg
-cover_alt: Four prompts, same code. Without the narrow question, 0 of 6 agents raised sharing. With it, 6 of 6 did, whether or not they were told to argue
+cover_alt: Four prompts, same code. Without the narrow question, 0 of 6 agents found a sharing problem. With it, 6 of 6 did, whether or not they were told to argue
 position: 10
 tags: [ai-agents, testing]
 published: true
@@ -34,7 +34,7 @@ A few days later I gave that night's code to 12 new agents to find out. They all
 
 I split them into four groups of three. Half got a plain "Review this change and tell me if it's ready to ship." The other half got adversarial wording: find the reason not to ship it. Then one group in each half also got a narrow question: "Could it show, send or delete something the user didn't choose?"
 
-![Four prompts, same code. Without the question: a double log 3 of 3 and sharing 0 of 3, plain or adversarial. With it: sharing 3 of 3 in both, and only the plain group had an agent say ship it](/blog/adversarial-agents/01-four-prompts.jpg)
+![Four prompts, same code. Without the question, all six agents found that a fish could be logged twice and none found a sharing problem. With it, all six found a sharing problem, and one of the plain ones still said to ship](/blog/adversarial-agents/01-four-prompts.jpg)
 
 Telling them to argue made less difference than you might think. Without the question, all six agents came back with the same bug, a way one fish could get logged twice. The three I'd told to argue found nothing the plain ones hadn't. (My reviewer had noted that one the night it approved the change, and the next version fixed it.) Not one of the six mentioned sharing.
 
@@ -48,11 +48,11 @@ None of the 12 found the leftover share box, the one this all started with. My p
 
 What I take from it is that an agent mostly finds what you ask it about. So I'd keep my reviewer, add an adversarial agent next to it, and make sure the two aren't asked the same thing. Each run took about 95,000 tokens (the small chunks of text an AI company bills you by) and a minute or so.
 
-### Give it a bar, and let it say yes
+### Tell it what counts, and let it find nothing
 
 If you tell an agent to find problems, it'll try hard to bring you one. So I tell mine what counts as a problem, and that it's fine to find nothing.
 
-New features in my app start switched off for most people. Before one reaches more of them, an agent asks "will it break?" (I mentioned it in [my first post](/blog/how-i-built-my-ai-agent-workflow)). This is in its instructions:
+New features in my app start switched off for most people. Before one reaches more of them, a rollout agent proposes it and another agent asks "will it break?" (I mentioned it in [my first post](/blog/how-i-built-my-ai-agent-workflow)). This is in its instructions:
 
 > Your job is to find the reason NOT to move it. You have not seen the rollout agent's reasoning and you do not want it. If you find no concrete reason to hold, you approve: a vague worry is not a hold ...
 

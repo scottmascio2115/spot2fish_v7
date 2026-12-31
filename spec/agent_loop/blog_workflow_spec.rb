@@ -131,6 +131,7 @@ RSpec.describe 'The blog workflow' do
     expect(skill).to include('**When the summary changes** after any review',
                              '`blog-ux-reviewer` looks at the page again')
     expect(announcer).to include('The summary is the first thing a reader sees')
+    expect(skill).to include('opens every picture to read the words in it', 'Its `FIRST LINES:` has to say A+')
   end
 
   it 'never lets a post earn its grade by moving the bar' do

@@ -1,7 +1,7 @@
 # How a blog post gets its grades (BlogGrade, shown on /admin). Scott,
 # 2026-12-29: a score from A to F for each of his six categories, "aiming for a
 # B or above in each category and an average of a A overall". `extra` marks the
-# two categories he didn't name.
+# categories that aren't among his six.
 #
 # Every check is worth 2 points: 2 yes, 1 partly, 0 no. A category's score is
 # its points out of the most it could get, times 100, and the overall score is
@@ -9,10 +9,22 @@
 #
 # A check with `measured` is worked out from the text by BlogGradeMeasures. The
 # others are read and answered in grades.yml, where every point needs the words
-# from the post that earned it, and every point lost needs a fix. The words
-# behind `summary` come from the summary, and a post isn't ready for Scott until
-# it gets both points there, because it's the first thing a reader sees (Scott,
-# 2026-12-31).
+# from the post that earned it, and every point lost needs a fix.
+#
+# First impression is the title and summary, the first thing a reader sees.
+# Scott wants an A+ there (2026-12-31), so its goal is every point, and a post
+# isn't ready for him without them. An A+ is 100, anywhere in the grades. The
+# words behind those answers come from the title or the summary.
+- key: first_impression
+  name: First impression
+  about: The title and summary alone make a stranger read on.
+  extra: true
+  checks:
+    - {key: first_clear, question: "Does every sentence of the title and summary make sense on the first read?"}
+    - {key: first_alone, question: "Can someone who hasn't read the post follow it, with no word or idea only the post explains?"}
+    - {key: first_hook, question: "Does the summary's first sentence hold something that happened, a surprise or a problem the reader has?"}
+    - {key: first_payoff, question: "Does it say what the post found or what the reader takes away, in concrete words?"}
+    - {key: first_true, question: "Does the post deliver every part of it?"}
 - key: teaching
   name: Teaching
   about: The reader leaves able to do something new in their own app.
@@ -35,12 +47,12 @@
   name: Writing
   about: It makes sense the first time and sounds like Scott.
   checks:
-    - {key: summary, question: "Is the summary clear on the first read to someone who hasn't read the post, and strong enough to make them read on?"}
     - {key: voice, question: "Does it match the posts Scott approved, with no stock AI phrases?", measured: true}
     - {key: plain, question: "Is it plain English (a Flesch reading ease of 60 or more)?", measured: true}
     - {key: clear, question: "Does every sentence make sense on the first read?"}
     - {key: flow, question: "Does each paragraph follow from the one before it?"}
     - {key: no_filler, question: "Would the post lose something if any paragraph were cut?"}
+    - {key: every_word, question: "Do the words outside the paragraphs (title, headings, pictures and their descriptions, code and its comments) read as clearly as the rest, and match it?"}
 - key: professionalism
   name: Professionalism
   about: An employer could read every line of it.

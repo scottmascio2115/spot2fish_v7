@@ -45,14 +45,14 @@ Each story is told twice: in full on the engineering blog (`content/blog/`, www.
   It goes in one path at most. If it is already listed, check that the place is still right. Run `bin/rspec spec/models/blog_path_spec.rb`, and keep the answer with its reason for Scott.
 - Then spawn the `blog-ux-reviewer` with only the path of the post (Scott, 2026-12-27). It opens the page on a phone and a desktop and measures what gets in a reader's way. Have the `announcer` fix what holds up, and run it once more. Fixes are to layout, images and alt text; if one changes a sentence, the critic reads that part again. Problems in the template go in `work/ideas.md`, not in this post's PR.
 
-- **When the summary changes** after any review (Scott, 2026-12-31), that review is out of date: a fresh `blog-critic` reads the title and summary again, the `blog-ux-reviewer` looks at the page again, and the post gets a new grade. Never fill in the old answers for the new text. It's the first thing a reader sees, so it has to be very strong.
+- **When the summary changes** after any review (Scott, 2026-12-31), that review is out of date: a fresh `blog-critic` reads the title and summary again, the `blog-ux-reviewer` looks at the page again, and the post gets a new grade. Never fill in the old answers for the new text. It's the first thing a reader sees, so it needs an A+: all five questions of "First impression" in `content/blog/rubric.yml`.
 
 ## 5. Grade it until it averages an A
 
 Scott (2026-12-29): judging is part of writing the post, and he doesn't get a draft before it averages an A. The aim is also a B or better in every category. Grade last, once the text is settled, because any change to it makes the grade out of date.
 
-1. `bin/rails "blog:questions[<slug>]"` prints the questions. Start one fresh general-purpose agent for each round, and give it only the post, the questions and the comment at the top of `content/blog/grades.yml`: never the earlier grades, the writer's reasons or the grade you need. It answers strictly: 2 only when it can quote the words that earn it, and a fix wherever it gives less. Put its answers in `content/blog/grades.yml`.
-2. `bin/rails "blog:ready[<slug>]"` decides. It passes only when the overall grade is an A, the summary gets both its points and every point can be traced to the post. When it passes, go to step 6.
+1. `bin/rails "blog:questions[<slug>]"` prints the questions. Start one fresh general-purpose agent for each round, and give it only the post, the questions and the comment at the top of `content/blog/grades.yml`: never the earlier grades, the writer's reasons or the grade you need. It reads every word on the page, and opens every picture to read the words in it. It answers strictly: 2 only when it can quote the words that earn it, and a fix wherever it gives less. Put its answers in `content/blog/grades.yml`.
+2. `bin/rails "blog:ready[<slug>]"` decides. It passes only when the overall grade is an A, the title and summary get an A+ and every point can be traced to the post. When it passes, go to step 6.
 3. When it doesn't, have the `announcer` make the fixes that hold up, those in the weakest categories first. Then run the checks in step 3 of this workflow again, have the `blog-critic` read the changed post, and start over at 1. If a picture or the layout changed, the `blog-ux-reviewer` looks again too.
 4. Never raise a point without a change to the post that earns it, never add a fact or a result that isn't true to win one, and never change the rubric to pass a post.
 5. After five rounds without an A, stop. Don't send the draft. Tell Scott in two lines what it averages and what holds it back, usually something only he can add, and ask him for that or for another topic.
@@ -70,13 +70,13 @@ Scott (2026-12-29): judging is part of writing the post, and he doesn't get a dr
    2. <title>
    3. <title>
    ```
-4. Run `bin/linkedin-post check <draft>` and `bin/untrusted-scan <draft>`, then spawn the `blog-critic` with the paths of both drafts, so it can check that the short one claims nothing the long one doesn't.
+4. Run `bin/linkedin-post check <draft>` and `bin/untrusted-scan <draft>`, then spawn the `blog-critic` with the paths of both drafts, so it can check that the short one claims nothing the long one doesn't. Its `FIRST LINES:` has to say A+ (Scott, 2026-12-31): what LinkedIn shows before "see more" is all most people read. Fix the draft and ask a fresh `blog-critic` until it does, three rounds at most, then tell Scott what still falls short. Any later change to those lines means asking again.
 
 ## 7. One last read-through
 
 Scott (2026-12-29): the final step in creating every post is one last adversarial read, to make sure everything flows. Fixes made one at a time can each be right and still leave a post that jumps, repeats itself or changes its voice halfway. So this comes after every other edit.
 
-1. Spawn a fresh `blog-critic` with only the path of the finished post. Tell it that this is the last read before Scott, that it reads the title and summary first and judges them on their own, then reads to the last line without stopping, and that it judges only whether the post flows: each paragraph follows from the one before it, one story runs all the way through, nothing is said twice, no seam shows where a sentence was added or cut, and it sounds like one person from start to finish. It skips the claims and the examples, which were checked in step 4. It quotes every place where it stumbled.
+1. Spawn a fresh `blog-critic` with only the path of the finished post. Tell it that this is the last read before Scott, that it reads the title and summary first and judges them on their own, then reads to the last line without stopping, and that it judges only whether the post flows: each paragraph follows from the one before it, one story runs all the way through, nothing is said twice, no seam shows where a sentence was added or cut, and it sounds like one person from start to finish. It still reads every word: headings, code and its comments, and the words in the pictures. It skips the claims and the examples, which were checked in step 4. It quotes every place where it stumbled.
 2. On `pass`, go to step 8. Nothing in the post changes after this read.
 3. On `send back`, have the `announcer` fix what holds up. The text has changed, so run the checks in step 3 and the grade in step 5 again, and then this read again, with a fresh `blog-critic`.
 4. After three reads without a pass, stop. Don't send the draft. Tell Scott in two lines where it still doesn't flow, and ask him how he'd say it.

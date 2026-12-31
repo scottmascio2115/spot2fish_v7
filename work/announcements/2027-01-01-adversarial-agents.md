@@ -4,7 +4,7 @@ status: draft
 blog: content/blog/2027-01-01-adversarial-agents.md
 images:
   - path: work/announcements/images/2027-01-01-adversarial-agents/01-four-prompts.jpg
-    alt: Four prompts, same code. Without the narrow question 0 of 6 agents raised sharing, and with it 6 of 6 did
+    alt: Four prompts, same code. Without the narrow question 0 of 6 agents found a sharing problem, and with it 6 of 6 did
 ---
 
 # What Is an Adversarial Agent, and How Do I Use One?
@@ -13,9 +13,11 @@ images:
 
 On the use of adversarial agents
 
-Late one night an AI agent approved a change to my fishing app. A second one found it could share a fish you didn't choose to share. It hadn't shipped yet, and nobody's catch got out.
+One AI agent approved a change to my fishing app. Another caught a privacy bug in it. I tested 12 more, and what I asked them mattered more than telling them to argue.
 
-The second one's job was to find the reason not to ship, and I wanted to know if that's what made the difference. So a few days later I gave that night's code to 12 new agents. Half were told to argue against the change, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" Telling them to argue changed little, but the question changed what they found. Without it, none of the six agents mentioned sharing. With it, all six did, though what they found was a different sharing problem. None of the 12 found the original bug, where the share box stayed checked for your next fish. It was only one change, and I already knew about that bug when I wrote the question.
+The bug could have shared a fish you didn't choose to share. It hadn't shipped yet, and nobody's catch got out.
+
+I gave all 12 the same code. Half were told to find the reason not to ship it, and half of each group also got one narrow question: "Could it show, send or delete something the user didn't choose?" Without the question, none of the six agents found a sharing problem. With it, all six did, though it was a different one. None of the 12 found the original bug, where the share box stayed checked for your next fish. It was only one change, and I already knew about that bug when I wrote the question.
 
 The post has the prompt, so you can copy it and swap in the question that matters for your app.
 
@@ -28,7 +30,7 @@ Most viewed Spot2Fish Engineering Blog posts
 2. Part 2: A deep dive into running a team of AI agents without a supercomputer
 3. Running a team of AI agents without a supercomputer
 
-#aiagents #testing #codereview
+#AIAgents #SoftwareEngineering #BuildInPublic
 
 ## Notes for Scott
 

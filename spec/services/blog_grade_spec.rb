@@ -13,9 +13,6 @@ RSpec.describe BlogGrade do
     [{ 'key' => 'one', 'name' => 'One', 'checks' => [a, b] },
      { 'key' => 'two', 'name' => 'Two', 'checks' => [c, title] }]
   end
-  let(:summary_rubric) do
-    [{ 'key' => 'one', 'name' => 'One', 'checks' => [{ 'key' => 'summary', 'question' => 'Strong?' }] }]
-  end
   let(:yes) { { 'points' => 2, 'quote' => 'I broke it on purpose' } }
   let(:partly) { { 'points' => 1, 'quote' => 'nobody noticed', 'fix' => 'Say who.' } }
   let(:none) { { 'points' => 0, 'fix' => 'Add one.' } }
@@ -44,7 +41,7 @@ RSpec.describe BlogGrade do
   end
 
   it 'gives each letter from its lowest score up' do
-    scores = { 100 => 'A', 90 => 'A', 89.99 => 'B', 80 => 'B',
+    scores = { 100 => 'A+', 99.99 => 'A', 90 => 'A', 89.99 => 'B', 80 => 'B',
                79.99 => 'C', 70 => 'C', 69.99 => 'D', 60 => 'D', 59.99 => 'F', 0 => 'F' }
 
     expect(scores.keys.index_with { |score| described_class.letter(score) }).to eq(scores)
@@ -87,25 +84,37 @@ RSpec.describe BlogGrade do
                                         'c: points must be 0, 1 or 2', 'title: not a question to answer')
   end
 
-  it 'takes the words behind the summary answer from the summary, not from the text' do
-    problems = lambda do |quote|
-      answers = { 'digest' => described_class.digest(post), 'checks' => { 'summary' => yes.merge('quote' => quote) } }
-      described_class.new(post, rubric: summary_rubric, answers:).problems
+  describe 'the first impression' do
+    let(:rubric) do
+      [{ 'key' => 'first_impression', 'name' => 'First', 'checks' => [{ 'key' => 'a', 'question' => 'a?' }] },
+       { 'key' => 'one', 'name' => 'One', 'checks' => [{ 'key' => 'b', 'question' => 'b?' }] }]
+    end
+    let(:summary) { { 'points' => 2, 'quote' => 'About it' } }
+
+    it 'takes its words from the title or summary, not from the text' do
+      expect(graded('a' => summary, 'b' => yes).problems).to eq([])
+      expect(graded('a' => yes, 'b' => yes).problems).to eq(['a: needs a quote from the post'])
     end
 
-    expect(problems.call('About it')).to eq([])
-    expect(problems.call('I broke it on purpose')).to eq(['summary: needs a quote from the post'])
+    it 'needs every point, where another category needs a B' do
+      weak = graded('a' => summary.merge('points' => 1, 'fix' => 'Say what.'), 'b' => yes)
+
+      expect(graded('a' => summary, 'b' => yes).first_impression).to have_attributes(letter: 'A+', on_target?: true)
+      expect(weak.first_impression).not_to be_on_target
+    end
   end
 
-  it 'needs a strong summary before a post is ready, whatever the average is' do
-    partly_strong = partly.merge('quote' => 'About it')
-    grade = lambda do |answer|
-      answers = { 'digest' => described_class.digest(post), 'checks' => { 'summary' => answer } }
-      described_class.new(post, rubric: summary_rubric, answers:)
+  it 'is out of date once a picture changes, because pictures hold words' do
+    Dir.mktmpdir do |dir|
+      allow(Rails).to receive(:public_path).and_return(Pathname(dir))
+      FileUtils.mkdir_p(File.join(dir, 'blog/x'))
+      shown = BlogPost.new(path: 'b.md', meta: { 'slug' => 'b', 'date' => '2027-01-05' }, body: '![Alt](/blog/x/1.jpg)')
+      digests = %w[one two].map do |bytes|
+        File.write(File.join(dir, 'blog/x/1.jpg'), bytes)
+        described_class.digest(shown)
+      end
+      expect(digests.uniq.size).to eq(2)
     end
-
-    expect(grade.call(yes.merge('quote' => 'About it'))).to be_strong_summary
-    expect(grade.call(partly_strong)).not_to be_strong_summary
   end
 
   it 'reads the files on every call in development, and once per release in production' do
@@ -129,15 +138,15 @@ RSpec.describe BlogGrade do
       asked, extra = rubric.partition { |category| !category['extra'] }
 
       expect(asked.pluck('name')).to eq(%w[Teaching Storytelling Writing Professionalism Hireability Impress])
-      expect(extra.pluck('name')).to eq(['Proof', 'Easy to read'])
+      expect(extra.pluck('name')).to eq(['First impression', 'Proof', 'Easy to read'])
     end
 
-    it 'has five questions in each category and one more, the summary, in Writing, each with its own key' do
+    it 'has five questions in each category and one more in Writing, each with its own key' do
       checks = rubric.flat_map { |category| category['checks'] }
 
       expect(rubric.to_h { |category| [category['key'], category['checks'].size] }.reject { |_, size| size == 5 })
         .to eq('writing' => 6)
-      expect(rubric.find { |category| category['key'] == 'writing' }['checks'].pluck('key')).to include('summary')
+      expect(rubric.find { |category| category['key'] == 'writing' }['checks'].pluck('key')).to include('every_word')
       expect(checks.pluck('key').uniq.size).to eq(checks.size)
       expect(checks.select { |check| check['measured'] }.pluck('key').map(&:to_sym))
         .to match_array(BlogGradeMeasures.public_instance_methods(false))
