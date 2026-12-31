@@ -1026,3 +1026,4 @@ the bottom. Format:
 - 2026-12-30 releaser: S2F-240 merged 08:35:15Z (ad1505a4, PR 504, flag season_review off); rollback target v333 (2df9dcdd); release and watch pending
 - 2026-12-30 release-watcher: S2F-240 released (Heroku v334, ad1505a4): main CI gate success, post-deploy gate run 52713651381 success, 30-min Sentry watch healthy (weak evidence, I-163); signed-out /logbook/2026 not checked live (host blocked in session); no rollback
 - 2026-12-31 orchestrator: PR 499 merged 23:19Z (bd096826), so S2F-241 starts and holds the schema slot; PR 505 (records) stays unmerged until tonight's blog release.
+- 2026-12-31 orchestrator: S2F-241 review note: retiring the season_review or spot_patterns flag must also change FROM_LINKS in catches_controller.rb, or the link marker silently stops; the retire card has to say so.

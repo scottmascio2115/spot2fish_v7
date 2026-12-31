@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -111,3 +111,21 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/512, head `f25d8c954707
 **For the reviewer**
 - `CatchesController#from_link` picks from `FROM_LINKS`, so the raw param never reaches `@from` or `logged_via`. `spot_patterns` behaves as before; its existing examples are unchanged.
 - The card does not name the panel's tile labels. I chose "Anglers who opened it", "Catches from its link", "Anglers who logged from it" and "Openers who logged".
+
+## Review
+Verdict: approve
+
+Round 1, 2026-12-31, `bd096826ba220119f6f39a6777201448964063c9..f25d8c954707866f33674b7043f0d68821fff8fa`. No blocking findings.
+
+What was checked:
+- `CI gate`: success on `f25d8c95`. Run by the reviewer: the eight Rails spec files the PR touches, 516 examples, 0 failures; `bin/app-map --check`, `bin/migration-guard` and RuboCop on the changed files pass. Playwright was read, not run here; its CI job is part of the gate.
+- `from`: `from_link` returns an entry of `FROM_LINKS` or nil, so arrays, hashes and unknown strings never reach `@from` or `logged_via`. For `spot_patterns` the comparison, flag check, hidden field and precedence over the prefill marker are as before. `mark_logged_via` now also assigns nil, which is harmless: only `build_catch` calls it, on a new record. `edit` and `update` never read `from`.
+- `link_counts('spot_patterns', 7.days)` builds the same scope, columns and window as the old `spot_patterns_link_counts`; its existing examples are unchanged and pass.
+- Edited existing specs, none loosened: `LOGGED_VIA` list gains the value; the personal bests order example gains two assertions; the season page's `log_links` helper follows the new href (see Optional 1); the journey's URL check is stricter; `verify_data_spec` gains the column.
+- Red first: `3386dd32` holds specs only, before `f25d8c95`. The S2F-240 patch examples are there as the card asks.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok (failed save re-renders as before), 6 n/a, 7 ok, 8 ok (no backfill), 9 ok (the guard examples that were never red are named in Dev), 10 n/a (own page and admin counts only), 11 ok (existing panel markup, journeys run on desktop and mobile), 12 ok
+
+Optional:
+1. `spec/requests/season_reviews_spec.rb:41`: `log_links` matches only the exact new href, so "no log button while posting is suspended" would miss a plain `/catches/new` link. `a[href^='/catches/new']` in the two empty checks would catch both.
+2. `app/controllers/catches_controller.rb:119`: the flag name is now read from a list, and the `season_review` registry entry does not list this file (the card forbids editing it). When either flag is retired, `FROM_LINKS` must be updated too, or `from_link` reads an unset flag as off in production and the marker stops while specs stay green. Worth a line in the retirement card.
