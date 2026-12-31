@@ -300,23 +300,32 @@ features:
       personal_bests the owner's logbook opens with a closed "Your species"
       list (count of species, each with its catch count and best catch).
       Behind catch_share_link the owner's own public catches carry a Share
-      button (see catch_share).
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last]
+      button (see catch_share). Behind catch_local_time "When?" opens in the
+      phone's own time and the catch is shown on the day it was there (S2F-230).
+      Behind season_review the logbook links to "Your 2026 on the water"
+      (/logbook/:year): a private page that sums up the angler's own year
+      (species, months, top spot, top baits).
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/concerns/catch_cards.rb
       - app/controllers/bite_mode_controller.rb
+      - app/controllers/season_reviews_controller.rb
       - app/controllers/concerns/client_catch_answers.rb
       - app/controllers/concerns/catch_form_from_phone.rb
       - app/services/client_catch.rb
+      - app/services/catch_time.rb
       - app/services/bite_mode_species.rb
       - app/services/bite_mode_session.rb
+      - app/services/season_review.rb
+      - app/services/bait_tally.rb
       - app/services/smart_catch_defaults.rb
       - app/services/smart_catch_prefill.rb
       - app/services/personal_bests.rb
       - app/services/personal_bests/*.rb
       - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
+      - app/views/season_reviews/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
@@ -325,6 +334,7 @@ features:
       - app/views/catches/**
       - app/javascript/controllers/file_preview_controller.js
       - app/javascript/controllers/catch_prefill_controller.js
+      - app/javascript/controllers/catch_zone_controller.js
       - app/javascript/controllers/offline_bite_controller.js
       - app/javascript/controllers/offline_catch_form_controller.js
       - app/javascript/controllers/offline_waiting_controller.js
@@ -333,6 +343,7 @@ features:
       - db/migrate/20261214100000_add_logged_via_to_catches.rb
       - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
       - db/migrate/20261224100000_create_deleted_catch_uuids.rb
+      - db/migrate/20261228090000_add_caught_at_zone_to_catches.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -343,6 +354,9 @@ features:
       - spec/requests/bite_mode_qa_spec.rb
       - spec/requests/catch_client_uuid_spec.rb
       - spec/requests/offline_catch_queue_spec.rb
+      - spec/requests/catch_local_time_spec.rb
+      - spec/services/catch_time_spec.rb
+      - spec/migrations/add_caught_at_zone_to_catches_spec.rb
       - spec/controllers/concerns/client_catch_answers_spec.rb
       - spec/controllers/concerns/catch_form_from_phone_spec.rb
       - spec/services/client_catch_spec.rb
@@ -351,6 +365,9 @@ features:
       - spec/migrations/create_deleted_catch_uuids_spec.rb
       - spec/services/bite_mode_species_spec.rb
       - spec/services/bite_mode_session_spec.rb
+      - spec/services/season_review_spec.rb
+      - spec/services/bait_tally_spec.rb
+      - spec/requests/season_reviews_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
       - spec/services/smart_catch_prefill_spec.rb
       - spec/services/personal_bests_spec.rb
@@ -361,6 +378,7 @@ features:
       - spec/lib/fish_species_seed_spec.rb
       - spec/javascript/controllers/file_preview_controller.test.js
       - spec/javascript/controllers/catch_prefill_controller.test.js
+      - spec/javascript/controllers/catch_zone_controller.test.js
       - spec/javascript/controllers/offline_bite_controller.test.js
       - spec/javascript/controllers/offline_catch_form_controller.test.js
       - spec/javascript/controllers/offline_waiting_controller.test.js
@@ -439,10 +457,25 @@ features:
       above it, half a second later so that a double tap stays on Save. Right
       after a catch is stored, Save on the emptied form sends nothing until
       something is filled in. Queuing also resets
-      the fields' attributes, which Turbo's Back copies. "When?" has no zone
-      and is UTC: compare it with timeOf (queue.js), never Date.parse. A form
+      the fields' attributes, which Turbo's Back copies. A queued time with Z is
+      a moment ("When?" of a form with a zone, S2F-230); one without is UTC:
+      compare it with timeOf (queue.js), never Date.parse. A form
       catch in the queue is the one with a share choice (fromForm): it goes to
       POST /catches as JSON with late=1, and bite mode's Undo last skips it.
+      Catch times (S2F-230, flag catch_local_time): caught_at is the moment, in
+      UTC, and catches.caught_at_zone the IANA zone it was logged in (nil = not
+      known, read and shown in UTC; old catches are never rewritten). CatchTime
+      holds every rule: which names count, reading "When?" in a zone (first of a
+      repeated hour, a skipped time moved on, as browsers do) and showing it.
+      Show any catch date from Catch#local_caught_at, never caught_at; code that
+      plucks columns (SpotPatterns, SeasonReview, PersonalBests) takes the zone
+      too and asks CatchTime.local. The flag
+      only decides whether a new form carries the blank zone field that
+      catch_zone_controller.js fills in; create takes a zone whatever the flag,
+      update never does, and drops a "When?" equal to what the form showed (no
+      seconds, no second 1:30 AM). The zone hints at where the angler is: it is on
+      no page but the angler's own new form, in no JSON answer and filtered from logs.
+      Bite mode and the phone's queue don't keep it yet (S2F-231).
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -502,6 +535,20 @@ features:
       catches/_species_summary renders it outside the catches frame. Rows
       carry no spot field; the best is the same ranking winner even with one
       measured catch, and links to /catches/:id.
+      Season page (S2F-240, flag season_review): GET /logbook/:year, this UTC
+      year and the one before; any other year, or the flag off, is a 404.
+      SeasonReview reads only current_user.catches in at most three queries
+      (the catches, species_summary(within: ids), the top spot). A catch counts
+      on the day its logbook card shows, the one in its own zone (S2F-230), read
+      in SeasonReview#day_of alone: the SQL range is a day wider than the year on
+      each side, and if the card's day changes, change that method. Which years
+      have a page still goes by UTC. Three catches make the full
+      page. The top spot needs two and is named only while the angler owns it
+      (id and name are all that is loaded: no place or coordinate). The
+      logbook's link opens last year in January and February when the angler
+      has a catch dated last year (CatchesHelper#season_link_year,
+      SeasonReview.linked_year). BaitTally counts
+      baits for this page and SpotPatterns.
 
   - id: trophies
     name: Trophy Case
@@ -1062,6 +1109,12 @@ features:
       queries, zero-filled, newest week first, next to weekly_active_anglers) on
       every dashboard load, whatever the flag stage. Late is the sent_late mark
       only, never worked out from caught_at.
+      Catch times panel (S2F-230, the catch_local_time metric):
+      admin/dashboard/_catch_times, right after the catches sent late panel,
+      renders AdminMetrics#catch_time_stats (one aggregate query, last 7 days,
+      AnglerActivity.anglers only: catches from the form, not bite mode or sent
+      late, how many have a time zone, form_pct a whole percent, 0 with none) on
+      every dashboard load, whatever the flag stage. Never which zones.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,
@@ -1435,6 +1488,9 @@ features:
       - app/models/blog_path.rb
       - app/models/concerns/blog_post_checks.rb
       - app/models/blog_page_view.rb
+      - app/services/blog_grade.rb
+      - app/services/blog_grade_measures.rb
+      - lib/tasks/blog.rake
       - app/javascript/controllers/blog_view_controller.js
       - app/javascript/controllers/blog_list_controller.js
       - db/migrate/20261221010000_create_blog_page_views.rb
@@ -1447,6 +1503,9 @@ features:
       - spec/models/blog_page_spec.rb
       - spec/models/blog_path_spec.rb
       - spec/models/blog_page_view_spec.rb
+      - spec/services/blog_grade_spec.rb
+      - spec/services/blog_grade_measures_spec.rb
+      - spec/tasks/blog_rake_spec.rb
       - spec/requests/blog_addresses_spec.rb
       - spec/requests/blog_spec.rb
       - spec/blog/examples_spec.rb
@@ -1467,7 +1526,8 @@ features:
       Paths live in content/blog/paths.yml (BlogPath): unpublished posts in one
       are never named, the page only says more is on the way, and a path shows
       from two published posts. A post is in one path at most, and each path has
-      an icon and a description (the path spec fails otherwise). A page with an
+      an icon, a teaser of two sentences at most for its card and a description
+      for its own page (the path spec fails otherwise). A page with an
       address of its own can be listed and be a path step without becoming a post
       (BlogPage, content/blog/pages.yml; /agentic-flow is one): BlogPost.entries is
       posts plus pages, BlogPost.published only posts. Tags, search and sort swap the blog_posts Turbo
@@ -1486,8 +1546,18 @@ features:
       an hour stale behind cache_public. The most-views order uses every post's
       true total, so it shows the ranking, not the number, of posts below the
       threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
-      (AdminMetrics#blog_view_stats). BlogPageView.totals adds BEFORE_COUNTING, an
+      (AdminMetrics#blog_view_stats), with a totals row that sums every page listed. BlogPageView.totals adds BEFORE_COUNTING, an
       estimate of 20 for /agentic-flow before counting started (Scott 2026-12-27).
+      Grades (Scott 2026-12-29): every post, drafts too, gets A to F in eight
+      categories on /admin only (admin/dashboard/_blog_grades, BlogGrade). The
+      questions are in content/blog/rubric.yml; BlogGradeMeasures answers the
+      measured ones, and content/blog/grades.yml holds the others with a quote
+      from the post for each point. Editing a post's title, summary or text makes
+      its grade out of date (digest) until it is answered again: rake
+      "blog:questions[slug]" prints the questions, rake blog:grades the result.
+      rake "blog:ready[slug]" fails below an A: the blog-post skill holds a draft
+      back from Scott until it passes.
+      The goal is a B in every category and an A overall. It never fails CI.
 
   - id: starter_feed
     name: Starter feed (house personas and seeded content)
@@ -1578,6 +1648,9 @@ features:
       controllers (dismissible: a close button removes its element, then
       focuses an optional focus-target selector without scrolling, given
       tabindex=-1 if needed).
+      Every nav bar (home, public pages, app bar and drawer) links the
+      Engineering Blog by name, for visitors who don't fish. Below 1440px the
+      app bar shows labels without icons, so all its links fit.
     routes: []
     code:
       - app/helpers/application_helper.rb
@@ -1598,6 +1671,7 @@ features:
       - app/javascript/application.js
       - app/javascript/admin.js
       - app/javascript/frame_missing.js
+      - app/javascript/restore_scroll.js
       - app/javascript/material/**
       - app/javascript/controllers/application.js
       - app/javascript/controllers/index.js
@@ -1605,6 +1679,7 @@ features:
       - app/javascript/controllers/theme_controller.js
       - app/javascript/controllers/dismissible_controller.js
     specs:
+      - spec/requests/blog_nav_spec.rb
       - spec/helpers/application_helper_spec.rb
       - spec/helpers/material_helper_spec.rb
       - spec/builders/combobox_fields_spec.rb
@@ -1621,6 +1696,7 @@ features:
       - spec/requests/expired_session_spec.rb
       - spec/requests/turbo_form_redirect_format_spec.rb
       - spec/javascript/frame_missing.test.js
+      - spec/javascript/restore_scroll.test.js
       - spec/javascript/turbo_runtime.test.js
       - spec/javascript/controllers_manifest.test.js
       - spec/javascript/controllers/nav_drawer_controller.test.js
@@ -1634,7 +1710,11 @@ features:
       - e2e/turbo.spec.ts
       - e2e-visual/**
     skills: [frontend]
-    notes: Turbo hover prefetch is off app-wide on purpose (expensive GETs).
+    notes: >-
+      Turbo hover prefetch is off app-wide on purpose (expensive GETs).
+      restore_scroll.js drops the scroll events that arrive between Back or
+      Forward and the restored page, so Turbo cannot save the left page's
+      position as the restored page's place.
 
   - id: observability
     name: Production health signals

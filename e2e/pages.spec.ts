@@ -226,11 +226,43 @@ test.describe('every public page, as a guest', () => {
     await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(5);
   });
 
+  // The post's own scroll event (to its top) arrives a frame after it renders.
+  // Back before that used to save the post's 0 as the list's place. Going Back
+  // from the post's turbo:load lands in that gap every time.
+  test('going back the moment a post opens keeps the reader\'s place in the blog list', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectPage(page, '/blog', h1(/engineering blog/i));
+    const releases = page.getByRole('navigation', { name: 'Filter posts by tag' }).getByRole('link', { name: /^Releases/ });
+    await releases.scrollIntoViewIfNeeded();
+    await releases.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/tag=releases/);
+    await expect(page.locator('[data-blog-list-target="status"]')).toHaveText(/tagged Releases, sorted by Newest/);
+
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(200);
+    // Settles once the list is back: its turbo:load follows the post's.
+    const opened = await page.evaluate(() => new Promise<string>((resolve) => {
+      let post = '';
+      document.addEventListener('turbo:load', () => {
+        post = window.location.pathname;
+        document.addEventListener('turbo:load', () => resolve(post), { once: true });
+        window.history.back();
+      }, { once: true });
+      // Clicked by script: Playwright's own click would scroll first.
+      document.querySelector<HTMLElement>('.blog-list__title a[href^="/blog/"]')!.click();
+    }));
+    expect(opened).toMatch(/^\/blog\/[a-z0-9-]+$/);
+    await expect(page).toHaveURL(/tag=releases/);
+    await expect(page.locator('.blog-list')).toBeVisible();
+    await expect.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(5);
+  });
+
   test('a reader follows a learning path from the blog index', async ({ page }) => {
     await expectPage(page, '/blog', h1(/engineering blog/i));
     const card = page.locator('.blog-path-card a').first();
     const name = (await card.textContent())!.trim();
-    await card.click();
+    await page.getByRole('link', { name: `more... about ${name}` }).click();
     await expect(page).toHaveURL(/\/blog\/paths\/[a-z0-9-]+$/);
     await expect(h1(/./)(page)).toHaveText(name);
 

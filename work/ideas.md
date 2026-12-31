@@ -234,7 +234,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-021: Share a catch outside the app with a public brag link
 - Kind: feature
 - Source: brainstormer
-- Status: picked (Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
+- Status: done (every card released 2026-12-27, flag catch_share_link at admins; S2F-160 to S2F-177, 2026-12-21; picked by Scott 2026-12-19, thread "Grow users with free marketing": build it; skip gate 0)
 - Problem: catch pages need a login (`CatchesController#set_viewable_catch`), and every page shares the same logo as its preview image (`SeoHelper#og_image_url`). When an angler texts or posts a big fish, the people who see it get a login wall and no picture, so the best word-of-mouth moment brings in no signups.
 - Why anglers would use it: you land a personal best and tap "Share", and your crew chat gets a link that previews the fish photo with "24 in walleye, caught by Dan in Lake County, MN". Non-members who open it see the catch and a "Log your own catches on Spot2fish" sign-up button.
 - Evidence: creative bet. Strategy theme 5 (fit 4) growth playbook: "Share loops. Make a catch, trophy or trip worth sharing outside the app: a public share link with a good preview image and an 'open in Spot2Fish / sign up' landing". No signup-source tracking exists today (no `signup_source`/UTM in the schema).
@@ -423,6 +423,16 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Slice 1 (S): a "Light and moon" card on `spots#show` for everyone who can see the spot, showing today and tomorrow. Sun times are computed in the browser by a small Stimulus controller using the standard NOAA solar equations (about 60 lines of JS, unit-tested in Vitest against published tables), from the spot's `display_lat/display_long` and shown in the device's own time zone. The moon line comes from the existing `MoonPhase` on the server. The card also renders in bite mode's header as "Sunset in 47 min". Slice 2 (S): a 7-day strip that marks the days with the most catches in the angler's own history by moon phase (own catches only), as a light first step toward theme 7's "best time to fish this spot". No migration, no API, no new host, no gem. Flag `spot_light_times`.
 - Value: medium  ·  Effort: S
 - Risks: privacy: none leaves the browser, and it uses the same rounded coordinates the page already shows, so a non-owner learns nothing new (sun times at 1 km rounding differ by seconds). Time zone: the device zone is right at the water but wrong when planning a trip in another zone from home; label the zone shown ("times in your phone's time zone") rather than add a time-zone lookup. Polar and high-latitude edge cases (no sunset) must render "no sunset" rather than NaN. Admin metric: none moves directly; measure as share of spot-page views followed by a catch or bite-mode session at that spot the next day (a cheap count on /admin), next to weekly active anglers.
+
+## I-220: Light and moon: put today and tomorrow side by side on a phone
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: on a phone the Light and moon card stacks tomorrow under today, so it is 475px tall at 390px wide and pushes the bite report form more than half a screen further down the spot page.
+- Evidence: flag-rollout anglers review of `spot_light_times` admins -> pct:25, 2026-12-26 (approved; recommended before the flag goes to everyone). `app/views/spots/_light_times.html.erb` uses `col-6` for each day, but `app/assets/stylesheets/base/_layout.scss` only applies plain `.col-N` from the `sm` breakpoint up, so both days take the full width on a phone.
+- Proposal: show the two days side by side on phones, or a shorter tomorrow, reusing existing layout styles (application.css is near its size budget). Check at 390px and 320px wide, in light and dark: the moon line may wrap, but nothing may overflow.
+- Value: low  ·  Effort: S
+- Risks: do not change what `.col-N` does everywhere: other pages rely on it stacking.
 
 ## I-039: Invite a buddy to your trip with a link, and they land in it after signing up
 - Kind: feature
@@ -865,6 +875,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: remove `WantToTry.enabled?` and its uses: app/services/want_to_try.rb (`chip?` keeps the owner rule, `clear_for_catch!` keeps the ownership subquery), app/controllers/spots_controller.rb (the filter keeps its `@tab == 'mine'` guard; `want_to_try` is always permitted), app/views/spots/index.html.erb and app/views/spots/_form.html.erb. Drop the flag wording in the comments of app/services/want_to_try.rb and app/views/admin/dashboard/_want_to_try.html.erb and in docs/app_map.yml. Remove the flag-off examples and `FeatureFlag` stubs in spec/services/want_to_try_spec.rb and spec/requests/ (want_to_try, want_to_try_catch, bite_mode, spots, admin), and keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the feature, the column and the /admin panel.
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
+
+## I-260: Retire flag delete_confirm
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `delete_confirm` (the "are you sure?" question before deleting a catch, spot or trip, S2F-210) has been on for everyone since 2026-12-25T10:01:39Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-28 12:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main b3502a5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: always render the question: drop the `FeatureFlag.enabled?(:delete_confirm, current_user)` condition, keeping the text, in app/views/catches/edit.html.erb, app/views/spots/edit.html.erb and app/views/trips/show.html.erb. Remove the flag-off examples and the flag stubs in spec/requests/ (catches, spots, trips); keep the "on" examples, the system specs and the e2e journeys green. Drop the flag wording from docs/app_map.yml and the spec and e2e comments. Delete its `docs/feature_flags.yml` entry.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no code (the shell shows the same web question).
 
 ## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
 - Kind: polish
@@ -1856,7 +1877,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-205: S2F-220 not released: main's CI gate went red because the iPhone tests got no Mac runner
 - Kind: health
 - Source: release
-- Status: picked
+- Status: done (resolved without a fix card, 2026-12-26: PR 469's merge 904f3b9d deployed cd18eecd as v310; post-deploy gate and Sentry watch passed)
 - Fixes: S2F-220
 - Release attempt: 1
 - Problem: cd18eecd (PR 466) merged but Heroku never released it. Production stays on v309 (32adf9ac). The flag is off, so anglers see no difference.
@@ -1865,6 +1886,16 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: no app code is at fault: cd18eecd has the same tree (1f7c8832) as PR head 587f16e3, where XCUITest and CI gate passed. It needs a fresh green run on main: Scott re-runs the iOS UI run and then the CI gate run, or the next merge to main that leaves iOS UI not applicable deploys it (that release then needs its own watch). Do not build a fix card unless both fail. Any change to the CI workflows is gate_integrity, Scott's call.
 - Value: medium  ·  Effort: S
 - Risks: agents get 403 on re-running workflows.
+
+## I-206: The rollback check still boots a release from July, not the one we would roll back to
+- Kind: health
+- Source: releaser (S2F-221, 2026-12-26)
+- Status: new
+- Problem: `db/rollback_safety.yml` names `954fc19c` (schema 20260705222036) as the deployed release, but production has moved on many times since. The "Old release on the new schema" check proves the wrong pair, so a migration that breaks the release we would really roll back to could pass CI.
+- Evidence: `db/rollback_safety.yml` on f1b168de; production was v311 (f1b168de) on 2026-12-26. The file says to update both values after every deploy that stays.
+- Proposal: set both values to the live release and give one step of the loop (the release-watcher's records) the job of keeping them current.
+- Value: medium  ·  Effort: S
+- Risks: check whether the file counts as gate_integrity before carding; if so it is Scott's.
 
 ## I-186: Back shows the logbook without a catch that was just sent
 - Kind: health
@@ -1952,3 +1983,208 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - also: Heroku released 30650664 at 00:15:47Z while main's CI was still queued behind the previous merge (concurrency group), so "wait for CI" did not hold the deploy when two merges landed 18 s apart.
 - fix ideas: shard Playwright (desktop/mobile as separate jobs) or raise the timeout with a budget check; investigate the Heroku wait-for-CI gap.
 - status: new
+
+## I-240: Unticking "Share this catch with your crew" does not make a catch private
+- Kind: health
+- Source: developer (found building S2F-160, 2026-12-22)
+- Status: done (S2F-166, released)
+- Problem: on the catch edit form an angler unticks "Share this catch with your crew" and saves. The page says "Catch was successfully updated." but the catch stays public, because `md-checkbox` sends nothing when unticked and `app/views/catches/_form.html.erb` has no hidden 0 (the spot form's `want_to_try` box has one).
+- Why anglers would use it: turning a catch private has to work the first time.
+- Evidence: read on main f5ff5f3b: `md_checkbox` (app/builders/material_form_builder.rb:33) renders only the box; `CatchesController#update` keeps `public` when the param is missing. A failing request spec exists on PR 408.
+- Proposal: send `catch[public]=0` before the box, as the spot form does, with a request spec and a browser journey. Not flagged: it is a bug fix.
+- Value: high  ·  Effort: S
+- Risks: the create form must still log a private catch by default; bite mode and other partial updates must not change `public`.
+
+## I-241: The trips journey cannot say whether its Save click was lost
+- Kind: health
+- Source: qa (S2F-160, 2026-12-22)
+- Status: new
+- Problem: `e2e/journeys.spec.ts:662` [journeys-mobile] failed once on PR 408 (run 51039654242): "Trip was successfully created." never showed. The test uses a bare `click()` on Save, so it can't tell a lost click from a slow or failed request. Same journey as I-081, which stalls earlier.
+- Evidence: 15 of 15 mobile repeats, 18 of 18 throttled runs and 444 click cycles did not reproduce it. Trace and server log are in artifact 17537998905 (7 days), not downloadable from cloud sessions.
+- Proposal: use the existing `submitForm` helper for that Save so a repeat names the cause; take together with I-081.
+- Value: medium  ·  Effort: S
+
+## I-242: After logging a catch from /catches/new opened directly, the page is left with only its heading
+- Kind: health
+- Source: qa (S2F-166, 2026-12-22)
+- Status: new
+- Problem: the catch is saved and the success message shows, but there is no form or list on the page afterwards.
+- Proposal: redirect to the logbook when the form was not opened in its frame; request spec and journey.
+- Value: medium  ·  Effort: S
+
+## I-243: Check whether a doubled slash dodges the sign-in, sign-up and password-reset rate limits
+- Kind: health
+- Source: developer (S2F-160, 2026-12-22, read in the code, not tested)
+- Status: new
+- Problem: Rails squeezes `//users/sign_in` before routing, but the Rack::Attack rules compare the unsqueezed path, so the throttle may not count it.
+- Proposal: a request spec per throttle with the doubled slash; if it dodges, squeeze slashes in `route_path`.
+- Value: high  ·  Effort: S
+
+## I-244: The trophy hint on the catch form breaks into three narrow columns on phones
+- Kind: health
+- Source: visual-reviewer (S2F-166, 2026-12-22)
+- Status: new
+- Problem: the hint under "Share this catch with your crew" lays its icon, text and link out as flex columns.
+- Proposal: wrap the text and link in one element.
+- Value: low  ·  Effort: S
+
+## I-245: On phones the signed-out header squeezes the logo and wraps "Get started"
+- Kind: health
+- Source: visual-reviewer (S2F-160, 2026-12-22)
+- Status: new
+- Problem: on public pages (`/faq`, `/fish`, and soon shared catch links) the phone header draws the logo as a 34 x 40 px oval and breaks "Get started" over two lines. It is the first thing a new visitor sees.
+- Proposal: keep the logo's shape and the button on one line at 320 to 412 px; visual check on three public pages.
+- Value: medium  ·  Effort: S
+
+## I-246: A deleted catch's original photo can stay in storage for good
+- Kind: health
+- Source: reviewer (S2F-161, 2026-12-22, optional 1 and 2)
+- Status: new
+- Problem: if a catch is deleted in the milliseconds while its photo's first rendition row is being saved, the database refuses to delete the original. Active Storage swallows that error (`Blob#purge` rescues `InvalidForeignKey`) and never retries, so the original and the rendition stay in storage. HEIC photos already have this; the shared-link photo (S2F-161) adds a second way in. If the catch is deleted while the picture is being converted, that photo request answers 500 instead of 404. Nothing is shown to anyone in either case.
+- Evidence: reproduced in review: 5 of 5 with the moment held open, 6 of 150 when aimed at the first open.
+- Proposal: purge the original again after the work when nothing is attached to it any more, or sweep unattached files on a schedule (also covers a killed process). Add `ActiveRecord::InvalidForeignKey` to the rescue in `CatchSharesController#photo`. A spec for each ordering.
+- Value: medium (do it before `catch_share_link` is widened)  ·  Effort: S
+- Risks: a sweep deletes stored user files, so it is Scott's call (`user_data_deletion`); it must skip uploads not attached yet.
+
+## I-247: `bin/rails fonts:material_symbols` cannot rebuild the icon font
+- Kind: health
+- Source: developer (S2F-162, 2026-12-22)
+- Status: new
+- Problem: the task looks for a font address ending in `.woff2`, and Google's no longer does, so it aborts. Every card that adds an icon needs it; S2F-162 built its font by hand.
+- Proposal: read the address by its `format('woff2')` label, and check that the download is a WOFF2 file before writing it. Spec with a saved answer in each form, no network.
+- Value: medium  ·  Effort: S
+
+## I-248: The public stylesheet is at its size budget, and two open PRs together go over it
+- Kind: health
+- Source: developer (S2F-162, 2026-12-22), measured by the refiner
+- Status: new
+- Problem: `application.css` is 20,972 bytes of 21,000 (gzipped) with S2F-162. PR 424 (S2F-155) raises the budget to 21,100 for its own styles, but with both merged the file is about 21.2 kB, so whichever merges second fails the budget check.
+- Evidence: `script/bundle_budget.mjs` on `main` 20.8 kB, PR 415 21.0 kB, PR 424 21.1 kB, both together 21.2 kB (OVER).
+- Proposal: remove styles nothing renders, then keep the budget at 21,000 or set it once on purpose. Best done before the second of the two PRs merges.
+- Value: medium  ·  Effort: S
+- Risks: raising the budget changes a gate (`gate_integrity`); trimming needs a visual check.
+
+## I-249: Should an admin's "Allow" clear a flagged photo for the share link?
+- Kind: feature
+- Source: reviewer and judge (S2F-162, 2026-12-22)
+- Status: needs-scott (contradicts the privacy policy text in S2F-165)
+- Problem: when screening flags a catch photo and an admin allows it, the catch returns to the feed, but the shared link never shows the photo: "Allow" (`Admin::ReportsController#allow`) dismisses the reports and leaves the screening verdict at `flagged`.
+- Proposal: Scott chooses. Keep it (nothing to build), or let "Allow" clear the photo, which also means changing the policy sentence that the shared page shows a photo only after it "has passed an automated check".
+- Value: low  ·  Effort: S
+- Risks: privacy and moderation: a mistaken "Allow" would show the photo to people without an account. An "Allow" on a text report must not clear a photo.
+
+## I-250: S2F-170 never deployed because iOS UI got no macOS runner on `main`
+- Kind: health
+- Source: release
+- Status: done
+- Fixes: S2F-170
+- Release attempt: 1
+- Evidence: `CI gate` on merge `6410a451` failed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087330). The only failed job is `XCUITest (app + dev server)` (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51166087040), cancelled on attempt 2 because no hosted runner acquired it. Heroku stayed on v274 (`d7f2b7eb`). No Sentry issues (nothing was deployed).
+- Rollback: none; production never ran the change.
+- Proposal: no code fix and no revert: no defect was found, and iOS UI passed on the PR head `2d7a3a66`. Scott re-runs the failed iOS UI job, then `CI gate`, on `main` (loop sessions get 403 on re-runs), and the release watcher watches S2F-170 again. Changing how CI handles a missing runner touches the loop's gates, so it would be Scott's decision.
+
+## I-251: A saved link to a catch photo still opens after the catch is made private
+- Kind: health
+- Source: privacy-auditor (S2F-172, 2026-12-22), code read by the judge
+- Status: new
+- Problem: photos are served through Rails' standard signed file addresses. Those are not tied to the catch: they check no sign-in, do not expire, and do not ask whether the catch is still public. Someone who saved the photo's address while the catch was shared can still open it after the angler makes the catch private.
+- Evidence: from the code, not tested. No file in `config/` or `app/controllers/` changes who may open a stored file or sets an expiry (`config/initializers/active_storage_direct_uploads.rb` only closes direct uploads), and `ApplicationHelper#zoomable_image_tag` links the attachment directly. The address cannot be guessed, and the photo's GPS data is already removed.
+- Proposal: first prove it with a request spec (public catch, keep the photo address, make it private, open the address signed out). Then choose: serve catch photos through a route that asks `viewable_by?`, block and review rules on every request, as S2F-161 does for shared links, or replace the stored file when a catch goes private so that old addresses stop working.
+- Value: medium  ·  Effort: M (S for the proof)
+- Risks: every page with photos and the iOS app load these addresses, so speed and browser caching could suffer. Nothing can recall a copy somebody already downloaded.
+
+## I-252: "Find anglers" on the first-catch and first-spot note is probably too faint to read easily
+- Kind: health
+- Source: qa (S2F-172, 2026-12-22)
+- Status: new
+- Problem: `shared/_next_step` puts a text button ("Find anglers") on the same tinted background where QA measured a text button at 3.95:1 (light) and 3.77:1 (dark); 4.5:1 is needed. The note shows once, after an angler's first catch or spot, so the accessibility gate never sees it.
+- Evidence: same `m3-btn--text` class on the same `m3-next-step` background as S2F-172's note; this button itself was not measured.
+- Proposal: measure it, change it to `m3-btn--tonal` as S2F-172 does, and add an axe check of a page showing the note in both themes. Look at "Trophy Case" beside it, which is tonal already.
+- Value: low  ·  Effort: S
+- Risks: none known; no new CSS.
+
+## I-253: Sentry can receive a working shared-catch link
+- Kind: health
+- Source: privacy-auditor (PR 440, 2026-12-23), from the SDK and config, not captured
+- Status: done (S2F-175, released)
+- Problem: `scrub_event` in `config/initializers/sentry.rb` does not redact `/c/<token>` in the request URL, transaction name or span data. Traces are sampled at 10%, so about one in ten page or photo views of a shared catch would send its link.
+- Proposal: replace the token in those fields, with a spec that reads the event sent for a page view and for an error.
+- Value: medium  ·  Effort: S
+- Risks: none known. Ship before `catch_share_link` goes past `admins`.
+
+## I-254: The spot seeder spec fails when another test leaves a job behind
+- Kind: health
+- Source: reviewer (S2F-164, PR 407, 2026-12-23), reproduced on main with CI's order (seed 48286)
+- Status: new
+- Problem: `spec/lib/starter_feed/spot_seeder_spec.rb:23` expects no `GeocodeSpotJob` in the queue but lacks the `:active_job` tag, so it also counts jobs left by an earlier test. It turned the CI gate of PR 407 red and can hit any branch by chance.
+- Proposal: add `:active_job` to that `describe`. The reviewer tried it on main in the same order and all 71 tests passed.
+- Value: high  ·  Effort: S
+- Risks: none known.
+
+## I-255: The admin AI usage page fails the contrast check when its chart is empty
+- Kind: health
+- Source: qa (S2F-164, 2026-12-23), seen locally; cause not confirmed
+- Status: new
+- Problem: `/admin/ai_usage` failed the light-theme accessibility gate on `#chart-2` (contrast 2.84, needs 4.5) when run without the Skipper journey. Probably the faint "No data" text of an empty chart.
+- Proposal: confirm the cause, then give the empty state a readable colour and test the page with no data.
+- Value: low  ·  Effort: S
+- Risks: none known.
+
+## I-256: The shared catch link release never deployed because iOS UI got no macOS runner on `main`
+- Kind: health
+- Source: release
+- Status: done (2026-12-24: released with a2e98804 as v302; no card was needed)
+- Fixes: S2F-160
+- Release attempt: 1
+- Evidence: `CI gate` on `dd84b2cd` (PR 440: S2F-160, 161, 162, 167, 169) failed (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51611577506); the only failed job is `XCUITest (app + dev server)` (https://github.com/scottmascio2115/spot2fish_v7/actions/runs/51611577587), not acquired by a hosted runner on attempt 2. Production stayed on v300 (`1b987bb3`). No Sentry issues (nothing was deployed).
+- Rollback: none; production never ran the change.
+- Proposal: no code change and no revert: no defect was found. Scott re-runs the failed iOS UI job, then `CI gate`, on `main`, and the release watcher watches `dd84b2cd`.
+
+## I-173: Remove killed feature share_recheck_note
+- Kind: health
+- Source: Scott
+- Status: done (S2F-176, released)
+- Evidence: Scott saw the note on 2026-12-24 (21:08Z) and decided against it: "no don't add it, its a bug and now resolved, nothing we can do and nothing we need to share with our anglers". This replaces the 2026-12-22 yes. The flag went from admins to off at 21:10:15Z (v301). Never advance it again.
+- Proposal: delete the note, `ShareRecheck`, its helper, `SharedCatchesController`, its routes and views, specs, journey, backdoor command, app map lines and the flag's registry entry. Tell the models to ignore `users.share_recheck_done_at`; a later card drops the column (hard stop: user_data_deletion). Keep the S2F-166 fix and its tests. The registry edit is gate_integrity, so Scott merges it. Build after the open PRs are merged.
+
+## I-174: The scheduled smoke run can block a deploy that is waiting on `main`
+- Kind: health
+- Source: release
+- Status: new
+- Evidence: on 2026-12-24 `main` (`dd84b2cd`) was merged but not deployed. The daily run of `smoke.yml` (run 51633347755, 17:20Z) checked out `main` and ran its new specs against the old production release (v300), failed 3 of 76, and left a red check on `dd84b2cd`. Heroku's "wait for CI" counts it, so the commit could no longer deploy by itself.
+- Proposal: a scheduled smoke run compares the live revision with `main` first and skips, with a clear message, when they differ (or checks out the live revision). Gate change under `.github/`, so Scott merges it.
+
+## I-175: Say next to the Share button what a catch link reveals
+- Kind: feature
+- Source: release
+- Status: done (S2F-175, released)
+- Evidence: the anglers review of `catch_share_link` (off -> admins, 2026-12-24). The Share button sits on a card that shows the private spot's name, and nothing says that anyone with the link can open the catch without an account, or that the spot stays secret.
+- Proposal: one line by the button or in the "Link copied" message, such as "Anyone with the link can see this catch. Private spots stay secret." Do it before the flag goes past admins. While there, answer a photo that can't be read with the empty 404 (`MiniMagick::Error` is missing from `NO_PHOTO_ERRORS`).
+
+## I-176: The signed-out header is squeezed on phones
+- Kind: feature
+- Source: release
+- Status: new
+- Evidence: the same review, screenshots `06-shared-page-*-phone.png` in the project's flag-reviews folder. The round logo is squashed into an oval and "Get started" wraps to two lines, on the page a friend sees first.
+- Proposal: keep the logo's shape and the button on one line at 390 px and narrower, in the shared public header.
+
+## I-177: The app log can carry a working shared-catch link
+- Kind: health
+- Source: privacy-auditor (S2F-175, PR 480, 2026-12-27), seen under the test logger; the production formatter read, not run
+- Status: done (S2F-177, released)
+- Evidence: a GET to an altered share address (`/c/<token>/more`, `/<token>`) answers 404 and Rails logs `RoutingError (No route matches ...)` with the whole token. `lib/structured_log.rb` filters request paths (line 132) but not plain messages (line 59). Only people with log access see it. Heroku's router log also records full paths.
+- Proposal: run the same token filter over log messages, and over `Sentry.capture_message`, tags and extra. Check whether a log drain keeps the router log. Do it before `catch_share_link` goes past admins.
+
+## I-178: Job arguments may reach the log for mail jobs
+- Kind: health
+- Source: refiner (S2F-177, 2026-12-27), partly by reading
+- Status: new
+- Evidence: `docs/operations.md` says job arguments are never logged, but that setting is only on `ApplicationJob`. A test job outside it did log its arguments; queued mail runs in a Rails job class, so it probably does too (not run). Code comments say those arguments are record references, not email addresses.
+- Proposal: check what a queued mail logs in production mode, then turn argument logging off for every job class or correct the document.
+
+## I-179: Two specs fail when an unreachable-Redis spec makes the run's first request
+- Kind: health
+- Source: developer (S2F-177, 2026-12-27), reproduced on `7d32420a` (1 of 6 seeds) and with seed 10573 on S2F-177
+- Status: new
+- Evidence: `spec/redis/readiness_spec.rb` stubs `Rails.cache` with an unreachable Redis. If that is the first request of the run, Rack::Attack keeps that store, and later examples see an extra `Redis::CannotConnectError` in Sentry: `spec/sentry/error_context_spec.rb:84` and `spec/requests/skipper_answer_failures_spec.rb:101`. It can turn any branch's CI red by chance.
+- Proposal: set `Rack::Attack.cache.store` before the suite starts (or in that spec, and restore it after), with an example that runs the bad order. Effort S.

@@ -26,6 +26,15 @@ RSpec.describe 'Engineering blog' do
     expect(page.at_css('link[rel=canonical]')['href']).to end_with(blog_post_path(post_record.slug))
   end
 
+  it 'shows the tags of every post right after its text, not above it' do
+    BlogPost.published.each do |post|
+      get blog_post_path(post.slug)
+      page = response.parsed_body
+      expect(page.css('.blog-post__header .blog-tags')).to be_empty
+      expect(page.css('.blog-post__body + .blog-tags a').map(&:text)).to eq(BlogPost::TAGS.values_at(*post.tags))
+    end
+  end
+
   it 'answers 404 for a post that does not exist' do
     get '/blog/no-such-post'
     expect(response).to have_http_status(:not_found)
@@ -240,11 +249,19 @@ RSpec.describe 'Engineering blog' do
 
     it 'lists each path on the index' do
       get blog_path
-      links = response.parsed_body.css('.blog-path-card a').pluck('href')
+      links = response.parsed_body.css('.blog-path-card h3 a').pluck('href')
       expect(links).to eq(BlogPath.published.map { |item| blog_learning_path_path(item.slug) })
       cards = response.parsed_body.css('.blog-path-card')
       expect(cards.map { |card| card.at_css('.blog-path-icon').text }).to eq(BlogPath.published.map(&:icon))
-      expect(cards.map { |card| card.at_css('p').text }).to eq(BlogPath.published.map(&:description))
+      expect(cards.map { |card| card.at_css('p').text }).to eq(BlogPath.published.map(&:teaser))
+    end
+
+    it 'opens the page of a path, with its full description, from the "more..." button' do
+      get blog_path
+      more = response.parsed_body.css('.blog-path-card .m3-btn').first
+      expect(more.text).to eq("more... about #{path.title}")
+      get more['href']
+      expect(response.parsed_body.at_css('.blog-post__summary').text).to eq(path.description)
     end
 
     it 'shows the posts of a path in reading order, and is in the sitemap' do

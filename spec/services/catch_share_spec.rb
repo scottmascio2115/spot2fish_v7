@@ -467,6 +467,13 @@ RSpec.describe CatchShare do
       expect(share).to have_attributes(length: nil, weight: nil)
     end
 
+    it "gives the day in the catch's own zone" do
+      shared_catch.assign_attributes(caught_at: Time.utc(2026, 6, 1, 0, 30), caught_at_zone: 'America/New_York')
+
+      expect(share.caught_on).to eq('May 31, 2026')
+      expect(share.description).to end_with('on May 31, 2026.')
+    end
+
     it 'gives the day of the catch, never the time' do
       expect(share.caught_on).to eq('Jun 3, 2026')
     end

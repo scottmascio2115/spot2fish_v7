@@ -10,7 +10,7 @@ RSpec.describe BlogPath do
 
   def path(slug, posts, **meta)
     defaults = { 'slug' => slug, 'title' => slug, 'summary' => 's', 'description' => 'd', 'icon' => 'bolt',
-                 'posts' => posts }
+                 'teaser' => 'One. Two.', 'posts' => posts }
     described_class.new(defaults.merge(meta.stringify_keys))
   end
 
@@ -65,6 +65,14 @@ RSpec.describe BlogPath do
 
   it 'raises not found for an unknown path' do
     expect { described_class.find_published!('nope') }.to raise_error(ActiveRecord::RecordNotFound)
+  end
+
+  it 'takes a teaser of one or two sentences and refuses a third, a long one or none' do
+    problem = 'teaser must be one or two sentences, 200 characters at most'
+    ['One.', 'One. Two!'].each { |teaser| expect(path('p', [], teaser:).problems).to eq([]) }
+    ['', 'No full stop', 'One. Two. Three.', "#{'a' * 200}."].each do |teaser|
+      expect(path('p', [], teaser:).problems).to eq([problem]), teaser
+    end
   end
 
   it 'reports an unknown post, a post listed twice, a bad slug, an unknown icon and missing text' do

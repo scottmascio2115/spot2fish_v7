@@ -110,6 +110,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_100000) do
     t.string "logged_via"
     t.uuid "client_uuid"
     t.boolean "sent_late", default: false, null: false
+    t.string "caught_at_zone"
     t.index ["caught_at"], name: "index_catches_on_caught_at"
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"

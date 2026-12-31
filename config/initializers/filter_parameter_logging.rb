@@ -28,5 +28,7 @@ Rails.application.config.filter_parameters += [
   /\Asigned_(blob_)?id\z/,
   # The UUID a phone gives a catch: it outlives a deleted catch by 8 days
   # (DeletedCatchUuid), and every resend and undo carries it.
-  /\Aclient_uuid\z/
+  /\Aclient_uuid\z/,
+  # A catch's time zone (S2F-230) hints at where the angler is.
+  /\Acaught_at_zone\z/
 ]

@@ -871,6 +871,37 @@ RSpec.describe 'Catches', type: :request do
         expect(catch.reload.notes).to eq('new notes')
       end
 
+      # S2F-230: the form shows "When?" in the zone the catch was logged in, to
+      # the minute. All the rules are in catch_local_time_spec.rb.
+      describe 'on a catch with a time zone' do
+        include ActiveSupport::Testing::TimeHelpers
+
+        # December 19, 7:15:40 PM in Los Angeles.
+        let(:caught_at) { Time.utc(2026, 12, 20, 3, 15, 40) }
+        let(:record) { create(:catch, user: user, fish: fish, caught_at:, caught_at_zone: 'America/Los_Angeles') }
+
+        around { |example| travel_to(Time.utc(2026, 12, 21, 12)) { example.run } }
+
+        it 'saves another field and leaves the time to the second when "When?" is sent as shown' do
+          get edit_catch_path(record)
+          shown = response.parsed_body.at_css('[name="catch[caught_at]"]')['value']
+          expect(shown).to eq('2026-12-19T19:15')
+
+          patch catch_path(record), params: { catch: { caught_at: shown, notes: 'Under the dock' } }
+
+          expect(response).to redirect_to(catches_path)
+          expect(record.reload).to have_attributes(notes: 'Under the dock', caught_at:)
+        end
+
+        it 'reads a changed "When?" in the zone of the catch' do
+          patch catch_path(record), params: { catch: { caught_at: '2026-12-19T19:16' } }
+
+          expect(response).to redirect_to(catches_path)
+          expect(record.reload).to have_attributes(caught_at: Time.utc(2026, 12, 20, 3, 16),
+                                                   caught_at_zone: 'America/Los_Angeles')
+        end
+      end
+
       it 'does not update another angler\'s catch' do
         catch = create(:catch, user: create(:user), notes: 'original')
         patch catch_path(catch), params: { catch: { notes: 'hijack' } }

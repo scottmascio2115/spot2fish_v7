@@ -487,6 +487,14 @@ RSpec.describe PersonalBests do
       expect(row.best?).to be(true)
     end
 
+    it "#species_summary gives the day in the catch's own zone" do
+      log(length: 15, at: Time.utc(2026, 6, 1, 3, 30), caught_at_zone: 'America/Los_Angeles') # May 31, 8:30 PM
+      log(length: 15, at: Time.utc(2026, 6, 1, 3, 30), fish: bass)
+
+      expect(summary.map { |row| row.caught_at.to_date }).to eq([Date.new(2026, 5, 31), Date.new(2026, 6, 1)])
+      expect(summary.first.members).not_to include(:caught_at_zone)
+    end
+
     it '#species_summary uses the mixed-measures rule' do
       weighed = log(weight: 5, at: Time.zone.local(2026, 12, 2, 9, 0, 0))
       log(length: 20, weight: 4)
@@ -542,6 +550,33 @@ RSpec.describe PersonalBests do
       log(length: 10, user: create(:user))
 
       expect(summary).to eq([])
+    end
+
+    # S2F-240: the season page ranks one year's catches with it.
+    it '#species_summary ranks only the given catches, never another angler\'s' do
+      log(length: 30)
+      kept = log(length: 12)
+      unmeasured = log(fish: bass)
+      stranger = log(length: 40, user: create(:user))
+
+      rows = described_class.new(user).species_summary(within: [kept.id, unmeasured.id, stranger.id])
+
+      expect(rows.map { |row| [row.name, row.catch_count, row.best_id] })
+        .to eq([['Black Crappie', 1, kept.id], ['Largemouth Bass', 1, nil]])
+    end
+
+    it "#species_summary within some catches gives the best's day in the catch's own zone" do
+      log(length: 30)
+      kept = log(length: 12, at: Time.utc(2026, 6, 1, 3, 30), caught_at_zone: 'America/Los_Angeles')
+
+      expect(described_class.new(user).species_summary(within: [kept.id]).sole.caught_at.to_date)
+        .to eq(Date.new(2026, 5, 31))
+    end
+
+    it '#species_summary within no catches is empty without a query' do
+      log(length: 30)
+
+      expect(count_queries { expect(described_class.new(user).species_summary(within: [])).to eq([]) }).to eq(0)
     end
 
     describe '.species_summary_for' do

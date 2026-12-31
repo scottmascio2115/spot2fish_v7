@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require_relative '../../script/agent_loop/risk_score'
+require_relative '../../script/agent_loop/approved_table_drops'
 require_relative 'diff_helpers'
 
 RSpec.describe AgentLoop::RiskScore do
@@ -70,6 +71,12 @@ RSpec.describe AgentLoop::RiskScore do
         expect(score(path => { added: ['x'] })[:hard_stops].first).to include(category: :gate_integrity), path
       end
       expect(score('work/ideas.md' => { added: ['x'] })[:hard_stops]).to be_empty
+    end
+
+    it 'stops on any edit to the list of table drops Scott approved, so the loop cannot add to it' do
+      path = AgentLoop::ApprovedTableDrops::PATH
+      expect(score(path => { added: ['  - table: users'] })[:hard_stops].first)
+        .to include(category: :gate_integrity, file: path)
     end
 
     it 'stops when a test is skipped or focused' do

@@ -20,11 +20,11 @@
           <dt>Personal best here:</dt>
           <dd>
             <%= number_with_precision(size, precision: 2, strip_insignificant_zeros: true) %> <%= unit %>
-            <%= patterns.species_name(best.fish_id) %> (<%= best.caught_at.strftime('%b %-d, %Y') %>)
+            <%= patterns.species_name(best.fish_id) %> (<%= best.local_caught_at.strftime('%b %-d, %Y') %>)
           </dd>
         <% end %>
         <dt>Last catch</dt>
-        <dd><%= patterns.last_caught_at.to_date == Date.current ? 'today' : "#{time_ago_in_words(patterns.last_caught_at)} ago" %></dd>
+        <dd><%= patterns.last_caught_today? ? 'today' : "#{time_ago_in_words(patterns.last_caught_at)} ago" %></dd>
       </dl>
     </div>
   <% else %>
