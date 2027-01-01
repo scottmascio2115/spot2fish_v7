@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -222,15 +222,16 @@ Verdict: pass
 ## Risk
 Verdict: auto_merge
 
-Round 2, 2027-01-01, head `ceb2e691` against origin/main `becd75fa` (contained in the branch), PR 517.
-Earlier rounds: round 1, head `37aecab9` on `75c67b40`: auto_merge, medium, 53/53, 0 gaps.
+Round 3, 2027-01-01, head `c546a09b` (PR 512's head `2024b4dc` merged in) against base `2024b4dc235b02169e399db0682879cbd7584b70`, PR 517. PR 512 ships to main first under S2F-241.
+Earlier rounds: round 1, `37aecab9` on `75c67b40`: auto_merge, medium, 53/53, 0 gaps. Round 2, `ceb2e691` on `becd75fa`: auto_merge, medium, 53/53, 0 gaps.
 
-- Script: `bin/risk-score` exit 0, auto_merge. Tier medium, 25 structural points (+5 routes `config/routes.rb`, +20 size: 19 files, 893 lines). JSON: `/home/user/wt/S2F-250/tmp/risk-S2F-250.json`.
+- Script: `bin/risk-score --base 2024b4dc` exit 0, auto_merge. Tier medium, 25 structural points (+5 routes `config/routes.rb`, +20 size: 19 files, 893 lines). JSON: `/home/user/wt/S2F-250/tmp/risk-S2F-250.json`.
 - Changed-line coverage: 100% (53/53); medium tier needs 90%.
-- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome for system specs): 7630 examples, 0 failures, 64 pending.
-- CI on `ceb2e691`: `CI gate` success, no failed check (`RSpec (system)` and `Playwright e2e` success).
+- Against origin/main `becd75fa` (both cards together): exit 0, auto_merge, tier high, 50 points (schema +15, routes +5, admin +5, size +25: 40 files, 1803 lines), coverage 75/75 (needs 95%), 0 gaps, no hard stop. Nothing appears only there that S2F-241 would need to answer as a hard stop.
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome for system specs): 7677 examples, 0 failures, 64 pending.
+- CI on `c546a09b`: `CI gate` success, no failed check (`RSpec (system)`, `Playwright e2e` and the four mutation jobs success).
 - Hard stops: none.
-- Gaps: none (0). Nothing to raise: since round 1 the card's own app code changed only by the spacing of the two logbook links (`app/views/catches/index.html.erb`), with an e2e check.
+- Gaps: none (0). Nothing to raise: the merge keeps both new `logbook/...` routes, and neither collides with `logbook/:year` (four digits only).
 
 ## Privacy
 Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, all 19 changed files read, no specs run.

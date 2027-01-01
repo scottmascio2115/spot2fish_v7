@@ -1051,3 +1051,4 @@ the bottom. Format:
 - 2027-01-01 orchestrator: S2F-250 (PR 517, ceb2e691 on main becd75fa) passed a full second round: review, QA, privacy, visual, risk (auto_merge/medium, 100%), CI gate green. ready_to_release; slot asked from the merge-queue thread.
 - 2027-01-01 orchestrator: auto mode denied the merge of PR 517 twice (19:51Z, and again after the coordinator attached Scott's 17:20Z "work to merge all prs except for pr 501"). Nothing merged; Scott asked on a decision card.
 - 2027-01-01 orchestrator: the queue put PR 512 (S2F-241) before PR 517. To save a round, 517 takes in 512's exact head (2024b4dc) now and every check reruns on that; 517 may only merge after 512, and its title says so.
+- 2027-01-01 orchestrator: S2F-250 (PR 517, c546a09b, which contains PR 512's head 2024b4dc) passed round 3 of every check, risk auto_merge/medium, CI gate green. Waits for PR 512 on main, then a small catch-up and Scott's yes.
