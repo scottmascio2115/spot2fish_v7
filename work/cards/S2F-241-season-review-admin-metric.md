@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -122,6 +122,19 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/512, head `f25d8c954707
 - The card does not name the panel's tile labels. I chose "Anglers who opened it", "Catches from its link", "Anglers who logged from it" and "Openers who logged".
 
 **Finding 1 after the catch-up, 2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2`:** fixed. `migration_roundtrip.rb` seeds `users.season_review_seen_at` on one of its two users, lists it in `droppable_values` and reports it in `added_columns_left`; `rollback_roundtrip_spec.rb` expects 1 before, 0 after and no column left after `down`. Both outdated "today" comments corrected, and the one about "the one newer migration". `db/rollback_safety.yml` and the runbook (it points at the spec) are unchanged. Red first: `bin/rspec spec/migrations/rollback_roundtrip_spec.rb`, 7 examples, 2 failures: `expected: {"users.season_review_seen_at" => 1} got: {}` and `added_columns_left` missing. Then `spec/migrations` and `spec/upgrade_path`: 177 examples, 0 failures; `bin/rubocop`, `bin/lint`, `bin/app-map --check` passed; `bin/risk-score`: no hard stop. `CI gate` on this head: not finished at hand-off.
+
+**Risk gap 1, 2027-01-01, head `2024b4dc235b02169e399db0682879cbd7584b70`:** fixed as the judge ruled. Both season buttons open `new_season_catch_path` (`/logbook/catches/new`, `from` set by the route). No check added to the action; `FROM_LINKS`, `from_link`, the hidden field and `create` are unchanged, and so are `configurations_controller.rb`, `ios/` and the gate files. 0 commits behind main.
+- **Red first** (commit `test(S2F-241): failing specs for criterion 2, ...`, on `832dc738`'s app code; `bin/rspec` on the three request files and two sweeps: 400 examples, 10 failures):
+  - "both log buttons open as a modal without pull-to-refresh under the served iOS rules": `2026: /catches/new?from=season_review`, `-"context" => "modal", -"pull_to_refresh_enabled" => false`
+  - "marks a catch logged from the season page", "the season page's form opens unmarked with season_review off", "the season page's form is the plain form but for the marker, on the web and in the iPhone app": `expected :ok (200) but it was :not_found (404)` (the last one first failed on a missing `TimeHelpers` include; fixed and seen red again for the 404 before the code)
+  - "the season page's address decides the marker, not the query": no marker for `from=spot_patterns`
+  - the three examples that find the log buttons: `no item found` / `expected: 1 got: 0`; both sweeps: `undefined ... 'new_season_catch_path'`
+  - `bin/e2e e2e/journeys.spec.ts -g "a thin year asks"`: 2 failed, `Expected pattern: /\/logbook\/catches\/new$/ Received: ".../catches/new?from=season_review"`
+- **Changed after the code:** "links to the other year" collected every link under `/logbook/`, which now includes the log button. It leaves out that one exact address only; its expectations are the same. The QA example for a suspended angler now looks for any link to `/catches/new` and first checks that the page is there.
+- **Does anything key on the `/catches/new` path?** No. The offline queue posts to `/catches` and reads the form, not the address; the zone, prefill and bite mode scripts read no address; the active tab goes by controller and the Mark Spot button by action; `app_aware_frame_tag` by user agent; analytics sends the address as it is, so the page shows up there under its own address. An example compares the whole page with the plain form, web and iPhone app: the same, apart from the marker, per-request tokens, canonical link and `og:url`.
+- **Checks:** `bin/verify --fast` passed (4181 examples, 0 failures, 64 pending without Azurite; Vitest 325 passed); `bin/lint` and `bin/tests-accompany-code` passed; `bin/changed-lines-coverage --only ruby` 22 of 22 lines, 6 of 6 arms; the five touched spec files under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`: 400 examples, 0 failures each; `bin/risk-score`: `auto_merge`, no hard stop (now +5 for the route). `bin/e2e` journeys for the season page, the offline form, bite mode offline and spot patterns: 84 passed, desktop and phone (Chromium 1243 in place of 1260).
+- `CI gate`: success on this head. PR body updated.
+- Not run: a device or simulator. The iOS behaviour is proven against the served rules only.
 
 ## Review
 Verdict: approve
