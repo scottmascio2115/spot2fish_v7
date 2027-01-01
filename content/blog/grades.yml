@@ -5,9 +5,15 @@
 # would earn the rest. `digest` ties the answers to one version of the text.
 
 roll-back-first-debug-second:
-  digest: "0b893b969e7acc8d"
+  digest: "a38a258a2f5e8c7f"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "A post-deploy check failed overnight on a small release."}
+    first_alone: {points: 1, quote: "My agents rolled production back before anyone knew why", fix: "Nothing in the title or summary says these are AI agents. Say 'My AI agents'."}
+    first_hook: {points: 2, quote: "A post-deploy check failed overnight on a small release."}
+    first_payoff: {points: 2, quote: "the bug turned out to be in the test itself"}
+    first_true: {points: 2, quote: "My agents rolled production back before anyone knew why, and the bug turned out to be in the test itself."}
+    every_word: {points: 1, quote: "Diagram: merge is deploy, then a gate and a Sentry watch; a failure rolls back, freezes merges and sends a fix through the same loop", fix: "Redraw 02-merge-is-deploy.jpg for this post. Its words 'released sha = merge sha', 'source: release, skips gate 0' and 'Full loop' are never explained here, nor is Sentry, and the crop keeps a 'DIAGRAM 2' label and the edges of other cards. Also reword the cover description, since 'agentic flow page' isn't explained in this post."}
     takeaway:
       points: 2
       quote: "Pick the one thing people have to be able to do, like signing up, and write a browser test for it."
@@ -103,9 +109,15 @@ roll-back-first-debug-second:
       quote: "I still can't say how well the gate catches a release that's really broken"
 
 how-i-built-my-ai-agent-workflow:
-  digest: "d8e8c124b84d0b9b"
+  digest: "88bba84b1d7fa54d"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "I was still the one reading, testing and deploying everything my AI coding tools wrote."}
+    first_alone: {points: 2, quote: "So I built a team of agents to do those parts too"}
+    first_hook: {points: 2, quote: "I was still the one reading, testing and deploying everything my AI coding tools wrote."}
+    first_payoff: {points: 1, quote: "This is how it grew, and what broke along the way.", fix: "The last sentence announces the post without saying what broke or what he learned. Name one break and its lesson."}
+    first_true: {points: 2, quote: "ten days later they pick, build, ship and watch features on their own"}
+    every_word: {points: 1, quote: "The loop, end to end: discover, specify, build, prove, ship", fix: "Simplify 02-the-loop.jpg and 03-hard-stops.jpg. 'Gate 0', 'touches_schema', 'squash-merge, sha pinned' and 'needs_scott' are internal names the post never explains, and the hard stops picture says 'parked for Scott' where the post says 'me' and keeps a stray 'DIAGRAM 3' label."}
     takeaway:
       points: 2
       quote: "I'd start with one that reviews your changes before you merge them."
@@ -201,9 +213,15 @@ how-i-built-my-ai-agent-workflow:
       quote: "The two reviewers don't compare metrics between stages"
 
 less-local-compute-for-ai-agents:
-  digest: "2656640a1eefb1cc"
+  digest: "041a6116d5337a9e"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "So I moved the tests to GitHub Actions and the agents to Claude Code in the cloud"}
+    first_alone: {points: 2, quote: "Running a team of AI agents without a supercomputer"}
+    first_hook: {points: 2, quote: "I was running five or six coding agents on one laptop"}
+    first_payoff: {points: 2, quote: "now my laptop mostly just has a browser tab open"}
+    first_true: {points: 2, quote: "I moved the tests to GitHub Actions and the agents to Claude Code in the cloud"}
+    every_word: {points: 1, quote: "Before and after: where the agents and the tests run", fix: "In 01-where-the-work-runs.jpg, change '25 checks per code PR' to '25 checks on one PR', since the post says that was one change and many run fewer. Replace 'saying yes at the hard stops', because this post never says what a hard stop is."}
     takeaway:
       points: 2
       quote: "Have the agents run only the tests for what they changed, and move the full run to GitHub Actions."
@@ -301,9 +319,15 @@ less-local-compute-for-ai-agents:
       quote: "I never measured the laptop"
 
 agents-out-of-each-others-way:
-  digest: "eee750f8b30256e9"
+  digest: "ce7ee17be43d9ba6"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "they started tripping over the things there's only one of, like the test database and the main branch"}
+    first_alone: {points: 2, quote: "Keeping a team of AI agents out of each other's way"}
+    first_hook: {points: 2, quote: "they started tripping over the things there's only one of"}
+    first_payoff: {points: 2, quote: "I gave each agent its own copy where I could, and made them wait in line for the rest."}
+    first_true: {points: 1, quote: "made them wait in line for the rest", fix: "The post doesn't deliver 'the rest': the shared feature map mostly got a script that checks it, and Redis isn't fixed. Claim only the database copies and the line for main."}
+    every_word: {points: 2, quote: "Monday's releases: six merges by 5:14 AM, each followed by a 30 minute watch, then a queue of 11 approved pull requests"}
     takeaway:
       points: 2
       quote: "Give each worktree its own copy of whatever you can name after the folder."
@@ -397,9 +421,15 @@ agents-out-of-each-others-way:
       quote: "I wouldn't read much into the exact number"
 
 agents-write-github-checks:
-  digest: "018ba472ae61ae9e"
+  digest: "a1335bb45308f803"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "Claude Code writes the code, GitHub Actions checks it for free"}
+    first_alone: {points: 2, quote: "how I run so many without spending all my tokens and compute on test runs"}
+    first_hook: {points: 2, quote: "without spending all my tokens and compute on test runs"}
+    first_payoff: {points: 2, quote: "Claude only looks at the results when something fails"}
+    first_true: {points: 1, quote: "GitHub Actions checks it for free", fix: "Say it's free because the repository is public. The post says a private one gets a monthly allowance and then pays, and that Scott ran out of free minutes on the second day."}
+    every_word: {points: 1, quote: "Which steps go to Claude Code and which go to GitHub Actions", fix: "This picture description names the question but not the answer. Say which steps go where: picking, writing, reviewing and working out failures to Claude Code, the full tests, linters and scans to GitHub Actions. Inside the picture, 'A production boot and build' is jargon the text explains as starting the app with its live settings, so use those words."}
     takeaway:
       points: 2
       quote: "Start by moving your full test suite into GitHub Actions."
@@ -495,9 +525,15 @@ agents-write-github-checks:
       quote: "I haven't measured a whole session, so take that as a rough size."
 
 tdd-everything-code-agents-blog-post:
-  digest: "e77fded466d07d11"
+  digest: "1c3ff90c0a5b84ab"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "Now an agent breaks my code on purpose once a week to find out."}
+    first_alone: {points: 2, quote: "My AI agents write the code and the tests"}
+    first_hook: {points: 2, quote: "I needed to know if those tests would notice a mistake"}
+    first_payoff: {points: 2, quote: "11 of 40 breaks got past them, and eight of those were real gaps"}
+    first_true: {points: 2, quote: "On its first run, 11 of 40 breaks got past them"}
+    every_word: {points: 1, quote: "all passing means a gap", fix: "The picture says 'You may have found a gap', and three of the 11 survivors were harmless. Write 'all passing may mean a gap' in the description."}
     # Teaching
     takeaway:
       points: 2
@@ -601,9 +637,15 @@ tdd-everything-code-agents-blog-post:
       quote: "I've only broken files in my own repo so far."
 
 tdd-everything-heroku-load-testing:
-  digest: cc8b35cf166d28a3
+  digest: "4164c97fa0372415"
   graded_on: 2026-12-30
   checks:
+    first_clear: {points: 2, quote: "So I filled a copy with 5,000 made-up anglers and gave it the traffic of a busy evening."}
+    first_alone: {points: 1, quote: "Here's what fixed it", fix: "Say what the fix was. This is the 'here's what did' ending the A+ rules out, and only the post explains it."}
+    first_hook: {points: 1, quote: "My fishing app felt fast, but only a handful of people use it.", fix: "Open with the load test and the slow pages. This sentence is background, and the title already says the users aren't there yet."}
+    first_payoff: {points: 2, quote: "I found a page that loaded 5,000 spots just to show 20"}
+    first_true: {points: 2, quote: "with a short script you can run on your own app"}
+    every_word: {points: 2, quote: "Would a second server have helped?"}
     # Teaching: Can a reader name something they can now do in their own app?
     takeaway:
       points: 2
@@ -729,9 +771,15 @@ tdd-everything-heroku-load-testing:
       quote: "The load test doesn't tell me everything. The machine it runs on isn't a Heroku server"
 
 tdd-everything-azure-load-testing:
-  digest: "2a8b915df5199a3e"
+  digest: "f287231799129f66"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 1, quote: "six anglers asking the AI guide a question while Azure was slow left other people waiting 39 seconds for a page", fix: "Split it up. The verb 'left' comes so long after 'six anglers' that it takes a second read."}
+    first_alone: {points: 1, quote: "the AI guide", fix: "Say it's the AI guide in my fishing app. Nothing in the title or summary says what the app is, so 'anglers' and 'the AI guide' come from nowhere."}
+    first_hook: {points: 2, quote: "left other people waiting 39 seconds for a page"}
+    first_payoff: {points: 1, quote: "I can't make the real Azure slow, so I built a stand-in that is.", fix: "Add the cause and the fix: the questions took all three threads, and now only two can wait on Azure at a time. It stops at the problem and the tool."}
+    first_true: {points: 2, quote: "waiting 39 seconds for a page"}
+    every_word: {points: 1, quote: "Three threads before and after the fix", fix: "Say what the picture shows: before, all three threads wait on Azure and 95 of 100 other pages take up to 39 seconds. After, one thread stays free and they take 132 ms. The picture also says 39,015 ms where the text says 39 seconds, so use one unit."}
     # Teaching
     takeaway:
       points: 2
@@ -838,3 +886,43 @@ tdd-everything-azure-load-testing:
     gaps:
       points: 2
       quote: "What I still haven't done is run any of this against a real dyno."
+adversarial-agents:
+  digest: 03d99397fcb0d700
+  graded_on: 2027-01-01
+  checks:
+    first_clear: {points: 2, quote: "All six found that a catch could be shared after you'd unchecked the share box."}
+    first_alone: {points: 2, quote: "I had 12 agents review the same change to my fishing app"}
+    first_hook: {points: 2, quote: "Telling an AI agent to argue against your code isn't enough to make it find the mistake that worries you most."}
+    first_payoff: {points: 2, quote: "The other six never mentioned sharing, even the three I'd told to argue against the change."}
+    first_true: {points: 2, quote: "The prompt is in the post, so you can copy it and ask your own question."}
+    takeaway: {points: 2, quote: "Pick the one mistake you'd hate most, and write it as one question."}
+    concept: {points: 2, quote: "Its job is to find the reason not to ship a change, and it doesn't take the author's word for why it's fine."}
+    terms: {points: 2, quote: "a subagent is a helper with its own instructions that starts without your conversation"}
+    limits: {points: 2, quote: "You don't need it on every change in your app, though."}
+    opening: {points: 2, quote: "If there's one mistake you can't afford, tell your AI agent to look for it."}
+    stakes: {points: 2, quote: "If you don't notice, your second fish goes out to the whole crew too."}
+    turn: {points: 2, quote: "None of the 12 found the leftover share box, the one this all started with."}
+    thread: {points: 2, quote: "The leftover share box didn't exist until my developer agent fixed the way the form mixed up two catches."}
+    ending: {points: 2, quote: "Find yours, write it as one question, and give it to an agent that's allowed to tell you no."}
+    clear: {points: 1, quote: "Before one reaches more of them, a rollout agent proposes it and another agent asks", fix: "On a first read it isn't clear what 'one', 'them' and 'it' are, and 'the second one' comes after an aside. Say 'Before a feature is switched on for more people, one agent proposes the move and a second agent asks \"will it break?\"', then 'This is from that second agent's instructions'."}
+    flow: {points: 2, quote: "I couldn't tell if it caught the leftover box because its job is so narrow or because it got lucky."}
+    no_filler: {points: 2, quote: "So when it does report something, I read it."}
+    every_word: {points: 2, quote: "What Is an Adversarial Agent, and How Do I Use One?"}
+    tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it."}
+    standalone: {points: 2, quote: "You've caught a fish, and you're logging it in Spot2Fish, my fishing app."}
+    fair: {points: 2, quote: "Catches in Spot2Fish are private unless you share them."}
+    organised: {points: 2, quote: "Write your own"}
+    judgment: {points: 2, quote: "If the app has to guess, I'd rather it guess private, because you can always share the fish later."}
+    result: {points: 2, quote: "in place 24 minutes after the version the reviewer had approved, and now the box clears itself for the next fish"}
+    ownership: {points: 2, quote: "The other sharing problem, the one the new agents found, is still there."}
+    role: {points: 2, quote: "I split them into four groups of three."}
+    impact: {points: 2, quote: "It never shipped with the leftover box, so no angler's catch was shared that way."}
+    surprise: {points: 2, quote: "The three I'd told to argue found nothing the plain ones hadn't."}
+    depth: {points: 2, quote: "But no test shared one fish, changed only the weight and then looked at the box."}
+    weight: {points: 2, quote: "All six found that a catch could be shared after you'd unchecked the share box."}
+    fresh: {points: 2, quote: "Telling them to argue made less difference than you might think."}
+    repeatable: {points: 2, quote: "A fix is a new change, so it gets a new review."}
+    method: {points: 2, quote: "This was one change and three runs of each prompt, so I wouldn't count on the same split every time."}
+    sources: {points: 2, quote: "[self-attribution bias](https://arxiv.org/abs/2603.04582)"}
+    checkable: {points: 2, quote: "[the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)"}
+    gaps: {points: 2, quote: "I also knew about the share box when I wrote the question, so it pointed them toward sharing."}
