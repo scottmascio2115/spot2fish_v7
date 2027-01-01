@@ -66,12 +66,16 @@ module AgentLoop
     NUMBER = /\b(?:\d[\d:,.]*|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|hundred)\b/i
     SHORT_SENTENCE = 7
     LONG_WORD = 9
+    # A LinkedIn post's first line names its topic: "On load testing" (Scott, 2026-12-31).
+    TOPIC_LINE = /\A\s*On [^\n]{2,56}[^\s.!?:,;][ \t]*\n[ \t]*\n/
 
     # The words a reader sees as Scott's: no front matter, notes, headings,
-    # images, code, addresses, hashtags or the "Most viewed" list.
+    # images, code, addresses, hashtags, the "Most viewed" list or a LinkedIn
+    # post's topic line ("On load testing").
     def self.prose(markdown)
       text = markdown.sub(/\A---\s*\n.*?\n---\s*\n/m, '')
-      text = text[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1] || text
+      post = text[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1]
+      text = post.sub(TOPIC_LINE, '') if post
       text.sub(/^Most viewed Spot2Fish Engineering Blog posts\s*\n+(?:\d+\..*\n?)+/, '')
           .gsub(/^```.*?^```/m, '').gsub(/!\[[^\]]*\]\([^)]*\)/, '').gsub(/\[([^\]]*)\]\([^)]*\)/, '\1')
           .gsub(/^#+ .*$/, '').gsub(/^(?:#\w+\s*)+$/, '').gsub(/`[^`\n]*`/, 'code').gsub(%r{https?://\S+}, '')

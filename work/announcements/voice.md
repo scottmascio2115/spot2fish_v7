@@ -58,8 +58,8 @@ Scott (2026-12-21) wants the posts to build on each other. Start where the last 
 - The "X, not Y" closer used as a punchline ("a bug report, not a note"). Once in a long piece at most.
 - Lists of exactly three adjectives or three parallel clauses. Real lists are whatever length they are.
 - Every paragraph ending on a tidy one-line moral.
-- LinkedIn: no labelled lines like "Product lesson:" / "Technical lesson:", no post made of one-sentence lines, no emoji bullets, no bold. At most one question at the end, and only one Scott would actually want answers to. Two or three hashtags.
-- Openers that announce the post ("This is a short note about...", "Let's talk about..."). Start with the point.
+- LinkedIn: no labelled lines like "Product lesson:" / "Technical lesson:", no post made of one-sentence lines, no emoji bullets, no bold. At most one question at the end, and only one Scott would actually want answers to. Three hashtags, from the set in `settings.yml`.
+- Openers that announce the post ("This is a short note about...", "Let's talk about..."). Start with the point. On LinkedIn a short topic line goes above it ("On load testing", Scott, 2026-12-31).
 
 ## Never mention
 
