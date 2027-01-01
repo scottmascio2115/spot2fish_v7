@@ -43,7 +43,11 @@ Write `content/blog/<YYYY-MM-DD>-<slug>.md`. Copy the shape of the newest post t
 - `## Product lesson learned`: what it taught about the product and the people using it.
 - `## Technical lesson learned`: what it taught about the code, tests or tooling, including what Scott would do differently, and where a reader should start.
 
+Never name a specific date or holiday in the wording or in a picture (Scott, 2026-12-31): the post's own `date` is the only date a reader sees. Write "late one night" or "a few days later". This goes for the LinkedIn post too.
+
 Images go in `public/blog/<slug>/NN-<what>.jpg` and are shown with `![alt text](/blog/<slug>/NN-<what>.jpg)`. Save them as JPEG, at most 1,400 px wide and under 100 kB each (`spec/lib/asset_hygiene_spec.rb` fails otherwise); the LinkedIn copies can stay PNG. Most readers see them on a phone, about 340 px wide, so the smallest text in a diagram is at least 28 px tall in a 1,200 px wide image; make it portrait or split it if it doesn't fit. A table of words is a list in the post, not an image. Alt text says what the picture shows, with its main number. Keep the post 700 to 1,500 words, not counting code, modest, first person as Scott, no hype. The same privacy rules apply (below): the blog is public too, and so are the /agentic-flow rules (no app names, env values, hostnames, account, run or Sentry ids, emails). `bin/rspec --require rails_helper spec/models/blog_post_spec.rb` fails on a missing section, a bad slug, a missing image, a post with nothing to try or a post that is out of Scott's voice: run it, and `bin/rspec spec/blog/examples_spec.rb`.
+
+The summary is the first thing a reader sees (Scott, 2026-12-31), so write it last and make it an A+: clear, alone, hook, payoff, true, as `.claude/agents/blog-critic.md` describes them. The same goes for the first 210 characters of a LinkedIn post. Say what happened or what he found in plain words, then what the reader gets. Every sentence has to make sense to someone who hasn't read the post: no "here's what did", no "they" or "it" without a clear owner, no "changed what they found" without saying what was found, and no word that only the post explains. A reader who gets only the title and summary checks it (`.claude/skills/blog-post/cold-read.md`).
 
 ## Input
 

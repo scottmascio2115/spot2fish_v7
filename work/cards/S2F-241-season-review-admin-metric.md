@@ -1,0 +1,162 @@
+---
+id: S2F-241
+title: Admins see how many anglers opened their season page and how many catches were logged from it
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+idea: I-037
+branch: card/S2F-241-season-review-admin-metric
+depends_on: [S2F-240]   # the page, its log button and the flag must be on main
+touches_schema: true    # one additive nullable column: users.season_review_seen_at; waits for a free schema slot (S2F-230 in PR 499 holds it now)
+ios: false
+flag: season_review
+hard_stop: []           # no docs/feature_flags.yml edit; counts only
+overlaps: [S2F-074, S2F-230, S2F-231, S2F-233, S2F-240]   # db/schema.rb, verify_data.rb, catch.rb, catches_controller.rb, admin_metrics.rb, admin dashboard index, app_map, journeys
+fixes_release: null
+release_attempt: 0
+sentry_issues: []
+skills: [migration, admin, test]
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+risk: null
+pr: 512
+---
+
+## Why
+The judge picked I-037 on the condition that its number exists before `season_review` goes past
+admins: how many anglers opened the page, and how many catches were logged from its link
+(work/decisions.md, 2026-12-30). Nothing records either today, so the 4-week review would have
+nothing to read.
+
+## Acceptance criteria
+Each one is observable and has a Verify line naming the test that proves it.
+
+1. When an angler opens a season page, that is recorded for them, at most once an hour. The full page and the "log a catch" page of a thin year both count. A 404 (flag off, or another year) records nothing. The angler's `updated_at` does not change and the page looks the same.
+   Verify: integration: `spec/requests/season_reviews_spec.rb` "records the angler as having opened it", "records a thin year too", "does not record again within the hour", "records nothing on a 404 or with season_review off" · unit: `spec/services/season_review_spec.rb` "mark_shown! leaves updated_at alone and runs one UPDATE"
+2. A catch saved after pressing "Log a catch" on the season page is marked as logged from it, also when the first save failed and was corrected. With the flag off, or with any other `from` value, it is not marked. The "What works here" link keeps its own marker, and editing a catch never changes the marker.
+   Verify: e2e: `e2e/journeys.spec.ts` "season review: a thin year asks for the next catch" (extended: presses the button, saves, and the form carries `from=season_review`) · integration: `spec/requests/catches_spec.rb` "marks a catch logged from the season page", "keeps the marker through a failed save", "ignores from=season_review with season_review off", "ignores an unknown from" · unit: `spec/models/catch_spec.rb` "accepts season_review as logged_via"
+3. `/admin` has a "Season review" panel for the last 28 days: anglers who opened the page, catches logged from its link, anglers who logged one, and that last number as a whole percent of those who opened it (0 when nobody did). Test and house accounts are left out. It shows at every flag stage, with zeros while the flag is off, and holds counts only.
+   Verify: e2e: `e2e/journeys.spec.ts` "admin: dashboard, analytics, reports queue; everyone else is refused" (panel heading) · integration: `spec/requests/admin_spec.rb` "dashboard shows the season review panel", "season review panel shows zeros with season_review off", "season review panel shows counts only" · unit: `spec/services/admin_metrics_spec.rb` "season_review_stats counts openers and link catches over 28 days, excluding test and house accounts", "with nobody opening it reports 0%", "uses at most 2 queries"
+4. A member is still refused `/admin`.
+   Verify: e2e: `e2e/pages.spec.ts` "admin pages are refused to a member" (existing) · integration: `spec/requests/admin_spec.rb` (existing non-admin redirect)
+5. The migration only adds an empty column, existing rows stay NULL, and the release production runs works on the new schema.
+   Verify: `bin/migration-guard`, the `Upgrade path` and `Rollback safety` workflows · unit: `spec/migrations/add_season_review_seen_at_to_users_spec.rb` "adds only a nullable season_review_seen_at and leaves existing rows NULL" · `spec/upgrade_path/verify_data_spec.rb`
+
+## Design decisions
+Fixed choices the developer must follow. Do not invent alternatives.
+
+- **Migration:** `add_season_review_seen_at_to_users`, modelled on `20261216100000_add_spot_patterns_seen_at_to_users.rb` (`DbIntegrity::SafeConstraints`, `disable_ddl_transaction!`, `with_lock_retries`, `if_not_exists`, matching `down`). Nullable datetime, no default, index or backfill. Give it a version newer than the newest on `main` when you start. Add `'season_review_seen_at' => nil` to `users` in `NEW_COLUMNS` in `script/upgrade_path/verify_data.rb`; change nothing else there.
+- **Schema slot:** do not start while another schema card is in flight. Today that is S2F-230 (inside PR 499). S2F-074 (PR 488) is parked at `needs_scott` and does not hold the slot (judge, 2026-12-28). Never release this and another schema card in one deploy or one watch.
+- **Recording:** `SeasonReview.mark_shown!(user, now: Time.current)`, the same shape as `SpotPatterns.mark_shown!`: skip when the stored time is under 1 hour old, else `update_column`. Called only from `SeasonReviewsController#show`, after the flag and year checks.
+- **One timestamp, not a history:** a count of anglers with an opening in the last 28 days is exact with only the latest opening stored. How often they open it is not measured.
+- **The link:** both log buttons on the season page become `new_catch_path(from: 'season_review')`.
+- **`CatchesController`:** replace the `spot_patterns`-only check with one frozen list of allowed `from` values, each gated by the flag of the same name: `spot_patterns` and `season_review`. `@from` and `logged_via` are set from that list, never from the raw param. The order stays: link marker first, then the smart form's prefill marker. The link chooses no spot; `smart_catch_form` may still prefill one.
+- **`Catch::LOGGED_VIA`** gains `season_review`. There is no database constraint on the column, so no migration for it. Update the comment above the constant.
+- **`AdminMetrics#season_review_stats`** returns `{ opened_anglers:, link_catches:, link_anglers:, link_pct: }` over `AnglerActivity.anglers`, in at most 2 aggregate queries, using the catch's `created_at` (never `caught_at`, which the angler can back-date). Generalise the private `spot_patterns_link_counts` to take the marker and the window; `spot_patterns_stats` keeps its 7 days and its figures. Cap nothing: if more anglers logged than opened in the window, show the real percent.
+- **28 days, not 7:** the page is looked at once or twice a season, and the review is after 4 weeks.
+- **Panel:** `app/views/admin/dashboard/_season_review.html.erb`, same markup as `_spot_patterns.html.erb`, id `season-review`, title "Season review", rendered straight after `personal_bests`. Hint: "Anglers who opened their season page, and catches logged from its Log a catch button, in the last 28 days. A catch kept on the phone without signal is not marked. Excludes test and house accounts." No new SCSS.
+- **Do not edit `docs/feature_flags.yml`:** S2F-240's entry already names this panel, and editing an existing entry is a `gate_integrity` stop.
+- **Judge (gate 1, 2026-12-30):** the 28-day window is accepted, and so is the real percent without a cap. Both log buttons carry the marker. Development starts once S2F-240 and PR 499 are merged.
+
+## Out of scope
+- Carrying the marker through the offline queue: a catch that waited on the phone is saved without it. Accepted for a rough admin number.
+- Charts, a week-by-week table, or catches logged within 24 hours of a visit without the button.
+- Any change to what members see, or to the flag's stage.
+
+## Notes for the developer
+- `spec/requests/admin_spec.rb` checks the order of neighbouring panels; extend it without weakening it.
+- PR 499 also changes `catches_controller.rb#update`, `catch.rb`, `admin_metrics.rb`, the dashboard index and `verify_data.rb`. This card starts after it merges, so build on that version.
+- Catches marked `season_review` stay form catches in every other panel (those exclude only `bite_mode`), and like `spot_patterns` catches they are not counted as prefilled in the smart catch form panel. Leave both as they are.
+- Rollback: the previous release does not know `season_review` as a `logged_via` value, so editing such a catch there would be refused by the inclusion check. Same as when `spot_patterns` was added; accepted, and turning the flag off stops new ones.
+- Freeze time in every Ruby example, with the 28-day edge covered on both sides.
+- `docs/app_map.yml`: the migration and its spec go to `catches`; the panel goes into the `admin` notes; correct the `catches` notes on `from` and `logged_via`.
+- Invariants: N+1 (at most 2 queries on `/admin`, one `UPDATE` per hour per angler), counts only on `/admin`, `catch_params` never permits `logged_via`, `ensure_eula!` unchanged. No coordinates or spot names involved.
+- Rollout rule: `season_review` goes no wider than admins until this card is released. Target for members: about 2027-01-15, else back to the judge.
+
+## Log
+- 2026-12-30 refiner: created
+- 2026-12-30 judge: approve (gate 1 round 1): 5 observable criteria with Verify paths, one additive nullable column, counts only, no registry edit. Starts once S2F-240 and PR 499 are merged
+- 2026-12-30 orchestrator: QA of S2F-240 left three extra request examples (shared spot never named, names shown as text, admins stage); add them here: /mnt/project-files/season-review/S2F-240-extra-specs.patch
+
+<!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/512, head `f25d8c954707866f33674b7043f0d68821fff8fa` (branched from `bd096826`).
+
+**Checks, 2026-12-31, all on the head commit**
+- `bin/verify --fast`: passed (4115 examples, 0 failures, 64 pending because Azurite is not running here; Vitest 310 passed; RuboCop and app map ok)
+- `bin/lint` (with migration guard), `bin/tests-accompany-code --base origin/main`, `bundle exec brakeman`: passed
+- `bin/changed-lines-coverage --only ruby`: 22 of 22 lines, 6 of 6 branch arms
+- `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed
+- The seven Rails spec files touched, with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`: 482 examples, 0 failures each
+- `bin/e2e e2e/journeys.spec.ts -g "season review|admin: dashboard, analytics|What works here|spot patterns"`: 12 passed (desktop and mobile); `bin/e2e e2e/pages.spec.ts -g "admin pages are refused"`: passed
+- Not run here: system specs (cloud session), `bin/ci-upgrade-path` (stops at its first step: this clone is shallow, so the deployed commit can't be shown to be an ancestor) and Rollback safety. CI runs all three.
+- `CI gate`: still running at hand-off. Already green on this head: Upgrade path, Rollback safety, Runtime smoke, Lint, PR gates, Storage, Queue in Puma, Heroku build, Secret scan. Waiting on CI and Mutation testing.
+
+**Red first** (commit `test(S2F-241): failing specs for criteria 1..5`, before any app code)
+`bin/rspec` on the files below: 513 examples, 51 failures; the migration spec was run by itself.
+- `spec/migrations/add_season_review_seen_at_to_users_spec.rb` (3 examples): `LoadError: cannot load such file -- .../20261231100000_add_season_review_seen_at_to_users.rb`
+- `spec/services/season_review_spec.rb` "mark_shown! leaves updated_at alone and runs one UPDATE": `undefined method 'mark_shown!' for class SeasonReview`
+- same file, "writes again from one hour on, not a second before": `can't write unknown attribute 'season_review_seen_at'`
+- `spec/requests/season_reviews_spec.rb` "records the angler as having opened it", "records a thin year too", "does not record again within the hour", "records nothing on a 404 or with season_review off", "records only the angler who opened it, and nobody from the logbook": `undefined method 'season_review_seen_at' for an instance of User`
+- same file, the three existing examples that find the log button (full page, thin year, year without catches), now expecting the new link: `no item found` / `expected: 1 got: 0`
+- `spec/models/catch_spec.rb` "accepts season_review as logged_via": `expected #<Catch ...> to be valid`; the `LOGGED_VIA` list example: `expected [... "season_review" ...]`
+- `spec/requests/catches_spec.rb`, from the season page: "marks a catch logged from the season page" and "keeps the marker through a failed save" failed at `expect(from_field.pluck('value')).to eq(['season_review'])`; "each link goes by its own flag" and "wins over the prefill marker" on `logged_via`; "editing never changes the marker" because the marker was not a valid value
+- `spec/services/admin_metrics_spec.rb` `#season_review_stats` (5 examples): `undefined method 'season_review_stats'` or `can't write unknown attribute 'season_review_seen_at'`
+- `spec/requests/admin_spec.rb`, season review section ("dashboard shows", "shows zeros", "shows counts only", "counts a member who opened the page"): missing column, missing `from` field or missing panel; the personal bests example on panel order at `ids.index('season-review')`
+- `spec/upgrade_path/verify_data_spec.rb`: `users: unexpected new column(s) season_review_seen_at; add them to NEW_COLUMNS`
+- `bin/e2e e2e/journeys.spec.ts -g "a thin year asks|admin: dashboard, analytics"`: 4 failed: `Expected pattern: /\/catches\/new\?from=season_review$/ Received: ".../catches/new"`, and the "Season review" heading not visible
+- Never red on missing behaviour, because they guard what must stay so: "ignores an unknown from", "refuses the dashboard, season review included, to a member", and the three examples from the S2F-240 patch.
+- "ignores from=season_review with season_review off" was red both before and just after the code, for a fault in the test: it read `user.catches`, which still holds the form's unsaved build. Three more examples needed test fixes after the code: "marks a catch logged from the season page" (same cause), "records the angler as having opened it" (the sign-in itself bumps `updated_at`, so it now signs in first) and "uses at most 2 queries" (missing `QueryCounter` include). No assertion was loosened.
+
+**Files:** migration, `db/schema.rb`, `script/upgrade_path/verify_data.rb`, `season_reviews_controller.rb`, `season_review.rb`, `season_reviews/show.html.erb`, `catches_controller.rb`, `catch.rb`, `admin_metrics.rb`, `admin/dashboard/_season_review.html.erb` and `index.html.erb`, `docs/app_map.yml`, and the specs above. The S2F-240 patch applied unchanged.
+
+**For the reviewer**
+- `CatchesController#from_link` picks from `FROM_LINKS`, so the raw param never reaches `@from` or `logged_via`. `spot_patterns` behaves as before; its existing examples are unchanged.
+- The card does not name the panel's tile labels. I chose "Anglers who opened it", "Catches from its link", "Anglers who logged from it" and "Openers who logged".
+
+## Review
+Verdict: approve
+
+Round 1, 2026-12-31, `bd096826ba220119f6f39a6777201448964063c9..f25d8c954707866f33674b7043f0d68821fff8fa`. No blocking findings.
+
+What was checked:
+- `CI gate`: success on `f25d8c95`. Run by the reviewer: the eight Rails spec files the PR touches, 516 examples, 0 failures; `bin/app-map --check`, `bin/migration-guard` and RuboCop on the changed files pass. Playwright was read, not run here; its CI job is part of the gate.
+- `from`: `from_link` returns an entry of `FROM_LINKS` or nil, so arrays, hashes and unknown strings never reach `@from` or `logged_via`. For `spot_patterns` the comparison, flag check, hidden field and precedence over the prefill marker are as before. `mark_logged_via` now also assigns nil, which is harmless: only `build_catch` calls it, on a new record. `edit` and `update` never read `from`.
+- `link_counts('spot_patterns', 7.days)` builds the same scope, columns and window as the old `spot_patterns_link_counts`; its existing examples are unchanged and pass.
+- Edited existing specs, none loosened: `LOGGED_VIA` list gains the value; the personal bests order example gains two assertions; the season page's `log_links` helper follows the new href (see Optional 1); the journey's URL check is stricter; `verify_data_spec` gains the column.
+- Red first: `3386dd32` holds specs only, before `f25d8c95`. The S2F-240 patch examples are there as the card asks.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok (failed save re-renders as before), 6 n/a, 7 ok, 8 ok (no backfill), 9 ok (the guard examples that were never red are named in Dev), 10 n/a (own page and admin counts only), 11 ok (existing panel markup, journeys run on desktop and mobile), 12 ok
+
+Optional:
+1. `spec/requests/season_reviews_spec.rb:41`: `log_links` matches only the exact new href, so "no log button while posting is suspended" would miss a plain `/catches/new` link. `a[href^='/catches/new']` in the two empty checks would catch both.
+2. `app/controllers/catches_controller.rb:119`: the flag name is now read from a list, and the `season_review` registry entry does not list this file (the card forbids editing it). When either flag is retired, `FROM_LINKS` must be updated too, or `from_link` reads an unset flag as off in production and the marker stops while specs stay green. Worth a line in the retirement card.
+
+## QA
+Verdict: pass
+
+Round 1, 2027-01-01, head `f25d8c954707866f33674b7043f0d68821fff8fa`, no findings against the card. Nothing was committed or pushed.
+
+| # | Criterion | Result | Evidence |
+| :-- | :-- | :-- | :-- |
+| 1 | Opening is recorded, at most once an hour | pass | The four named request examples and the unit example pass. By hand: `season_review_seen_at` went from NULL to the time of the visit, `updated_at` did not move, and a reload wrote nothing. 2024, 2030 and 9999 gave 404 and stayed NULL; flag off gave 404 and NULL. |
+| 2 | Catch from the button is marked | pass | Named specs and the journey pass (desktop and phone). By hand: both buttons (thin year on desktop, full page on a phone) saved `season_review`, the thin one after a first save refused with 422. The plain form saved NULL. "Log a catch here" saved `spot_patterns`, flag on and off. Editing kept the marker. Flag off: no hidden field, and a forced `from=season_review` was not marked. |
+| 3 | `/admin` panel | pass | The panel matched separately written SQL at every step: 0/0/0/0%, 1/0/0/0% after opening, 1/1/1/100% after the save, 2/2/2/100% after the second angler. With planted rows on both sides of 28 days plus a house and a test account: 6/5/4/67%, also the figure worked out by hand. Flag off on cleared data: zeros, also after trying to add some. Screenshots: `/mnt/project-files/season-review/S2F-241-panel-desktop.png`, `S2F-241-panel-phone.png`. |
+| 4 | Member refused `/admin` | pass | `e2e/pages.spec.ts` "admin pages are refused to a member" and the request examples pass. By hand: a member lands on the home page, signed out on sign-in. |
+| 5 | Migration adds one empty column | pass | Migration spec, `verify_data_spec` and `bin/migration-guard` pass here. Upgrade path and Rollback safety were read as green in CI on this head, not run here. |
+
+**What ran**
+- `bin/verify --fast`: passed, with the extra spec below in place (4123 examples, 0 failures, 64 pending; Vitest 310 passed). It runs `bin/spec-for --no-system`; the two mapped browser spec files were run separately: `spec/system/catches_spec.rb` passes (18 examples); `spec/system/native_app_variant_spec.rb` has 1 failure of 6, see the notes.
+- The eight touched spec files plus the extra one under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`: 524 examples, 0 failures each.
+- `bin/e2e` on port 3043, season review, spot patterns, smart catch form and admin: 17 passed.
+- `bin/lint`, `bin/tests-accompany-code` and Brakeman: passed. `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed.
+- 17 faults put in by hand (window 27 and 29 days, no flag check, raw param, marker lost on a failed save, recording before the 404, wrong tile figure and others): every one failed a spec. The extra spec was not among the specs run for this.
+- `CI gate`: success on this head.
+
+**Extra tests, not on the branch:** `/mnt/project-files/season-review/S2F-241-extra-specs.patch` (8 request examples and the app map line; applies to this head). Covers signed out, terms not agreed, suspended angler, Turbo submit, one `client_uuid` sent twice, `logged_via` inside `catch[...]`, the admins stage, and the flag going off. Its suspended example closes the reviewer's Optional 1.
+
+**Notes, none blocking**
+- Turning the flag off does not clear the panel: openings and catches from before stay until they are 28 days old. "Zeros while the flag is off" is true only if it was never on.
+- Admins count as anglers, so at the admins stage the panel shows Scott's own visits. Start the 4-week reading from the day members get the page.
+- `spec/system/native_app_variant_spec.rb:53` (iOS variant, sign out from the More menu) fails on this machine: still on `/menu` after pressing sign out. It failed 3 of 3 runs here on this head and 3 of 3 on `origin/main`'s code, so this card did not cause it. `RSpec (system)` is green in CI on this head. Cause not found.
+- Already there, outside this card: saving a catch without a species says "Please fix the highlighted fields below." but highlights nothing. The error sits on `fish`, the field asks for `fish_id`. Shot: `S2F-241-failed-save.png`. Worth an idea.
+
+History: none (first round).

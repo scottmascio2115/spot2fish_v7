@@ -38,6 +38,11 @@ class Catch < ApplicationRecord
   # after_commit hook then re-awards the species from the surviving catches.
   has_many :trophies, dependent: :destroy
 
+  # The time zone it was logged in (S2F-230), nil when not known: an unknown name
+  # becomes nil for every writer. It hints at where the angler is, so no page,
+  # answer or log shows it, only the day it gives (#local_caught_at).
+  normalizes :caught_at_zone, with: ->(name) { CatchTime.zone_name(name) }
+
   validates :caught_at, presence: true
   validates :weight, numericality: { greater_than: 0 }, allow_nil: true
   validates :length, numericality: { greater_than: 0 }, allow_nil: true
@@ -74,6 +79,10 @@ class Catch < ApplicationRecord
   def viewable_by?(user)
     public? || (user.present? && user_id == user.id)
   end
+
+  # caught_at where the fish was caught, in UTC without a zone. Every date of a
+  # catch that anyone is shown is read from this.
+  def local_caught_at = CatchTime.local(caught_at, caught_at_zone)
 
   # A report on this catch was filed, resolved or withdrawn (Report calls
   # this). A catch under review cannot hold a trophy, so the species is

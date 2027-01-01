@@ -112,6 +112,12 @@ RSpec.describe AgentLoop::LinkedIn do
       end
     end
 
+    it 'refuses a date in the wording' do
+      text = "#{post_text}\nIt broke on Christmas night."
+      expect(poster.problems(described_class::Draft.read(draft(text: text))).join("\n"))
+        .to include('names a date in the wording: Christmas')
+    end
+
     it 'refuses phrases that read as AI-written' do
       text = "Let me delve into it \u2014 here's the thing. https://www.spot2fish.com"
       bad = poster.problems(described_class::Draft.read(draft(text: text))).join("\n")

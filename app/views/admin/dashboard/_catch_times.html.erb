@@ -1,0 +1,20 @@
+<%# Catch times (S2F-230). Counts only: never which zones, no angler names,
+    spots or species (operations rule). Admin only and shown whatever the
+    catch_local_time flag stage. %>
+<% stats = metrics.catch_time_stats %>
+<section class="admin-section" id="catch-times">
+  <h2 class="admin-section__title">Catch times</h2>
+  <p class="admin-chart__hint">Catches logged with the form in the last 7 days, and how many were saved with the angler's own time zone. Not counted: bite mode and catches sent late. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Catches from the form', number_with_delimiter(stats[:form])],
+         ['With a time zone', number_with_delimiter(stats[:form_zoned])],
+         ['Share with a time zone', "#{stats[:form_pct]}%"]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

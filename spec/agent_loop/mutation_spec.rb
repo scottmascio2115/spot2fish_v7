@@ -2,8 +2,10 @@
 
 require 'spec_helper'
 require_relative '../../script/agent_loop/mutation_runner'
+require_relative '../../script/agent_loop/voice'
 require_relative '../coverage/floor'
 require 'stringio'
+require 'tmpdir'
 
 RSpec.describe AgentLoop::Mutation do
   def mutants(source)
@@ -199,6 +201,33 @@ RSpec.describe AgentLoop::Mutation do
   end
 
   # What the weekly mutation-tester agent starts from (mutation-week skill).
+  # /admin reads the posts through script/agent_loop/voice.rb. Without them the
+  # admin specs fail in the copy before any mutant is made.
+  describe described_class::Worker do
+    def write(root, path)
+      FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+      File.write(File.join(root, path), path)
+    end
+
+    # The given paths that end up in a worker's copy of a repository of them.
+    def copied(paths)
+      Dir.mktmpdir do |root|
+        system('git', 'init', '-q', root, exception: true)
+        [*paths, 'app/assets/builds/.keep'].each { |path| write(root, path) }
+        described_class.new(AgentLoop::Mutation::Runner.new(subjects: [], root:), 0).send(:copy)
+        paths.select { |path| File.file?(File.join(root, 'tmp/mutation/sandbox-0', path)) }
+      end
+    end
+
+    it 'copies work/announcements/, which /admin reads, and nothing else from work/' do
+      needed = ['app/models/spot.rb', AgentLoop::Voice::REFERENCE, 'work/announcements/2026-12-20-post.md']
+      skipped = %w[work/ideas.md work/cards/a.md work/announcements.md work/market/announcements/a.md
+                   docs/ci.md e2e/a.ts ios/a.swift .claude/a.md .github/a.yml]
+
+      expect(copied(needed + skipped)).to eq(needed)
+    end
+  end
+
   describe 'a file that is not in the config yet' do
     def cli(*argv)
       out = StringIO.new
