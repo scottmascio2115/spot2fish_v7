@@ -1,7 +1,7 @@
 ---
 id: S2F-074
 title: The email addresses once typed into the trip form are deleted for good (trip_emails table dropped)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-074-drop-trip-emails-table
 depends_on: [S2F-072, S2F-073, S2F-062]   # S2F-072 RELEASED (production runs code that never touches trip_emails) and clean for a day; S2F-073 merged (CI accepts this one drop); S2F-062 released (one migration in flight; its migration must already be in the rollback baseline)
@@ -419,3 +419,91 @@ Earlier round: 16df603d, red (`CI gate` failed on one Playwright journey; cause 
 
 Gaps for QA: none (0).
 Noted, not a gap: the DELETE at `app/models/trip.rb:47` (unchanged line) is run by no spec, as the test schema has no such table; its removal is the card's deferred follow-up.
+
+## Privacy
+- 2027-01-01 privacy-auditor: **PASS** for PR 488 at head e6c0fe1eeaada6cea696c35b34a7112797454227 against main 75c67b40f837bb668dff958d9a466223c5163637. No new findings.
+- Compared with the PR diff passed at 493054b6 (against 7c71dc62): the only added or removed line that differs is `deployed_release` in `db/rollback_safety.yml`, now 75c67b40. It is a commit sha, with no address or personal data.
+- Earlier findings stand as recorded for 493054b6; none blocks the merge. CI results and what production runs were not checked in this pass.
+
+## Migrations (head e6c0fe1eeaada6cea696c35b34a7112797454227, main 75c67b40, 2027-01-01)
+Verdict: pass (no new findings; the drop deletes the stored rows for good, as Scott approved on 2026-12-17)
+
+History: pass at 4fc49ed8 (bd096826) and at 493054b6 (7c71dc62).
+
+- **Identical to 493054b6** (same blob ids): the migration, `db/schema.rb`, `script/rollback_safety.rb`, `script/rollback_safety/{migration_roundtrip,seed,journeys}.rb`, both migration specs, `approved_table_drops.yml`, `bin/migration-guard`. In `db/`, only `deployed_release` in `db/rollback_safety.yml` changed.
+- **Baseline:** 75c67b40f837bb668dff958d9a466223c5163637 / 20261228090000 matches main's tip (fetched about 05:03Z), that commit's `db/schema.rb`, and the live release (`bin/release-watch current`: v342, succeeded, created 04:29:06Z). The drop is the only migration newer than it. The v342 watch result and Sentry were not checked.
+- **Script:** `bin/migration-guard --base origin/main` exit 0, pass, `WARN approved_table_drop`.
+- **Round trip** (own worktree and scratch database, main's schema, 1 trip and 3 stored rows with placeholder values):
+
+| Step | Result |
+| --- | --- |
+| load main's schema, seed | pass |
+| migrate | pass; table absent, trip kept; `db/schema.rb` no diff |
+| rollback 1 | pass; dump equals main's apart from the version line; table back with 0 rows |
+| migrate again | pass; table absent, trip kept; `db/schema.rb` no diff |
+
+- A first attempt had a fault in my seed script (`trips.name` is required), so it ran over an empty table; the table above is the full rerun.
+- **Not repeated:** specs, lock measurements, old-release journeys, CI status. The earlier findings (merge order with S2F-241, not rechecked; the brief trip-delete race at deploy) still apply; read their baseline as 75c67b40.
+- Scratch database dropped, my worktree removed, `/home/user/wt/S2F-074` left clean at e6c0fe1e.
+
+## QA (head e6c0fe1eeaada6cea696c35b34a7112797454227, main 75c67b40, 2027-01-01)
+Third QA round, a confirmation: criteria 1 to 5 passed at 493054b6 (section above). Nothing committed.
+
+New since 493054b6: main's blog wording and voice check, and `deployed_release` in `db/rollback_safety.yml` (now 75c67b40). The migration, its specs, the rollback harness and the trip code are identical; `app/`, `lib/` and `config/` are the same on main and on this branch.
+
+| Criterion | Result | Ran again on this head | Carried over |
+| --- | --- | --- | --- |
+| 1. Table, indexes, foreign key gone | pass | `drop_trip_emails_spec.rb`; real migrate from main's schema with 2 stored rows: table gone, `db/schema.rb` unchanged by the dump | Search for leftover relations (4fc49ed8) |
+| 2. Safe to run twice, lock timeout, audit | pass | `drop_trip_emails_spec.rb`, `sql_audit_spec.rb`; CI "Deployed schema migrates to this commit" success | Local `bin/ci-upgrade-path` (4fc49ed8) |
+| 3. Reversible | pass | `drop_trip_emails_spec.rb`, `rollback_roundtrip_spec.rb` against the new baseline | Hand-run rollback and migrate (493054b6) |
+| 4. Other tables keep every row | pass | "keeps every row through down and up"; CI upgrade path success | Count and checksum of every table (4fc49ed8) |
+| 5. Production's release works without the table | pass | Browser runs below; trip request, model, controller and system specs; CI "Old release on the new schema" success | Browser delete of trips that had stored addresses, and of an account with such trips (493054b6) |
+| 6. Post-deploy gate and Sentry watch | not tested | For the release-watcher | |
+
+- RSpec: every file in `spec/migrations`, the trip model, request and controller specs, `spec/upgrade_path`, and the migration-guard and approved-drop specs: 289 examples, 0 failures. `spec/system/trips_spec.rb`: 12 examples, 0 failures.
+- Main's code (75c67b40), table dropped while its server was running: 14 passed (7 journeys, desktop and phone: trip create and delete, trip dates, delete confirm, the two forecast journeys, account deletion, account deletion with waiting catches). No 5xx and no database error in the server log. Two trips that had stored addresses, one without a creator, were then deleted through main's model code, not the browser.
+- This branch's code: the same 14 passed, no 5xx.
+- These used this branch's Playwright files in both runs, because main's lack the select-helper fix.
+- Ran on separate databases and a separate Redis server, so the risk agent's run was not touched.
+
+Not run, as instructed: full RSpec, `bin/verify --fast`, `spec/redis`. Also not repeated: `bin/spec-for` and the SPEC_CLOCK runs.
+
+CI at 05:06 UTC: "RSpec (non-system)", "RSpec (system)", "Playwright e2e" and `CI gate` were still running; every other check was success or skipped. `CI gate` must be green on this head before the merge.
+
+Verdict: pass
+
+## Risk (head e6c0fe1eeaada6cea696c35b34a7112797454227, main 75c67b40f837bb668dff958d9a466223c5163637, 2027-01-01)
+Verdict: hard_stop (`user_data_deletion`, approved by Scott 2026-12-17; he presses Merge). `CI gate` still running at 05:16Z, so the score is pending on it: if it fails, the verdict is red.
+Earlier rounds: 16df603d red (one Playwright journey, since fixed); 493054b6 hard_stop/medium, `CI gate` success.
+
+- Tier: medium, 27 structural points: schema 15 (`db/migrate/20261228100000_drop_trip_emails.rb`, `db/schema.rb`), size 12 (15 files, 466 lines).
+- Changed-line coverage: 100% as reported, but 0 of 0 lines measurable (no app or lib code in the diff); tier needs 90%.
+- Hard stop: `user_data_deletion`, `db/migrate/20261228100000_drop_trip_emails.rb` (drops stored user data). No other hard stop; no `gate_integrity` file in the diff.
+- `bin/migration-guard --base 75c67b40`: pass, `WARN approved_table_drop`.
+- Local `bin/rspec`, full suite including system specs, own database (`spot2fish_test_risk074`, dropped afterwards), default Redis: 7847 examples, 0 failures, 64 pending; line coverage overall 7392 of 7507 (98.46%).
+- CI at 05:16Z: `CI gate` and `RSpec (non-system)` in progress; every other check on the head success or skipped, none failed (includes Playwright e2e, RSpec system, Old release on the new schema, Deployed schema migrates).
+- Since 493054b6: the PR's added and removed lines differ only in `deployed_release` in `db/rollback_safety.yml`.
+- Baseline: `db/rollback_safety.yml` names 75c67b40, which is main and what `bin/release-watch current` shows as production (succeeded, created 04:29:06Z).
+
+Gaps for QA: none (0).
+Noted, not a gap: the DELETE at `app/models/trip.rb:47` (unchanged line) is run by no spec; its removal is the card's deferred follow-up.
+
+## Review (head e6c0fe1eeaada6cea696c35b34a7112797454227, main 75c67b40f837bb668dff958d9a466223c5163637, 2027-01-01)
+Verdict: approve
+
+Earlier rounds: approve at 4fc49ed8 on bd096826; changes at 16df603d (diff-identity rule only); approve at 493054b6 on 7c71dc62.
+
+Findings: none.
+
+- **Card's diff:** 7c71dc62..493054b6 against 75c67b40..e6c0fe1e differs in one line, `deployed_release` in `db/rollback_safety.yml:11`. `bin/catch-up-check` exits 1 for that line alone, so this is not recorded as `Diff identity: same`; the line was reviewed here, and QA, migrations, privacy and risk are being recorded for this head.
+- **Merge 4908ef93:** no hand edits. e6c0fe1e changes only that line.
+- **Main's change (PR 515):** 12 files of blog content, grading, voice tooling, its specs and agent instructions. Nothing under `app/`, `lib/`, `config/`, `db/`, `e2e/` or `script/rollback_safety*`; no mention of trips, `trip_emails` or the rollback harness in its lines.
+- **Baseline:** 75c67b40 is main's tip and the live release (v342, succeeded, still current at 05:18Z). `deployed_schema_version` 20261228090000 matches that commit's `db/schema.rb`; the drop is the only newer migration.
+- **Checks:** `CI gate` success on this head, including `Old release on the new schema`, `Deployed schema migrates to this commit`, `Playwright e2e` and both RSpec jobs. Run here: `bin/migration-guard --base 75c67b40` passes with the approved-drop warning; `bin/app-map --check` passes. No RSpec run here.
+- **PR body:** accurate for this head (baseline, schema version, S2F-230 contained, #496 on main, empty config-var list, `chooseOption`).
+
+Optional: the three notes from the 493054b6 round still stand.
+
+Before merging: production must still run 75c67b40, and main must not have moved.
+
+Review-only principles: 1 ok, 2 n/a, 3 ok (no disabled check added), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 ok, 9 ok, 10 n/a, 11 n/a (no UI change), 12 ok
