@@ -2460,3 +2460,13 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: add one or two plain sentences to that text, such as "Your spot's name and description are shown as you typed them, so leave out landmarks." This is the cheapest part of I-332 and needs no new page.
 - Value: medium  ·  Effort: S
 - Risks: the wording must match the privacy policy. Touches schema: no. iOS: the web form in the shell.
+
+## I-341: On a narrow phone the two logbook buttons touch when they wrap
+- Kind: health
+- Source: visual-reviewer (S2F-250)
+- Status: new
+- Problem: with both the season and "Your baits" links showing, at 360 and 320 px wide the buttons wrap onto two lines with no gap, so the pills touch. At 390 px they sit side by side.
+- Evidence: S2F-250 `## Visual`, 2027-01-01.
+- Proposal: `d-flex flex-wrap gap-2` on that paragraph in `app/views/catches/index.html.erb` (untested), no new CSS. Do it before `my_baits` goes past admins.
+- Value: low  ·  Effort: S
+- Risks: none. Touches schema: no. iOS: no.

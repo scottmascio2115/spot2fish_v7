@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null
+risk: auto_merge/medium
 pr: 517
 ---
 
@@ -182,3 +182,41 @@ Round 1, 2027-01-01, head `37aecab9`. No commits pushed.
 - Screenshots: `/mnt/project-files/my-baits/page-phone.png`, `/mnt/project-files/my-baits/page-desktop.png`.
 
 Verdict: pass
+
+## Visual
+Round 1, 2027-01-01, head `37aecab9` against `origin/main` `75c67b40`. Images are in `/tmp/visual-S2F-250/` (this session only).
+
+Covered, limited to the pages the diff can change:
+- Diff against main, light and dark, desktop (1280) and Pixel 7 (412), at zero pixel tolerance: `/catches` (18 catches, 1 catch, none) with `season_review` on and off, and `/logbook/2026` with it on. One run with `my_baits` off, two with it on.
+- No baseline on main, so judged by eye: `/logbook/baits` full, 73 baits, no bait, and posting suspended, in the same themes and sizes; the flag-off 404. Not every image was opened; all were measured for sideways scroll and page errors, and there were none.
+- `/catches` and `/logbook/baits` also at 390, 360 and 320 px, and at 390 px with the app's user agent, light and dark.
+- Not covered: the spot panel, whose bait list now goes through `BaitTally.fold` and `label`.
+
+Differences:
+
+| Page | Runs | Class | What |
+| --- | --- | --- | --- |
+| `/catches`, `/logbook/2026`, `my_baits` off | 1 | none | Same as main, apart from the noise row |
+| `/catches`, both flags on | 2 of 2 | intended | Criterion 6: "The logbook links to the page, next to the season link". Only the new tonal button's own box differs. `results-season-on/` |
+| `/catches`, `season_review` off | 2 of 2 | intended | Same criterion: the button stands alone and the list moves down 56 px. `results-season-off/` |
+| `/catches` without a catch, desktop light | every run | noise | 2 pixels on the "Log a Catch" icon's edge. Main compared with its own baseline shows the same 2 pixels. `results-flag-off/` |
+
+New page: the card, type, buttons and icons match the rest of the app in both themes. An 80-letter bait, a long bait name and long species names wrap inside the card down to 320 px. At the end of the page "Log a catch" and "Back to your logbook" are clear of "Mark Spot" and the bottom bar. `season-on/`, `widths-and-app/`
+
+Criterion 6 at 390 px: season link 16 to 204 px, baits link 208 to 345 px; neither is cut off and they don't overlap.
+
+Note, not blocking: at 360 and 320 px the two logbook buttons wrap onto two lines with no gap, so the pills touch (`widths-and-app/360-light_catches.png`). Both are whole and tappable, and the card sets 390 px. `d-flex flex-wrap gap-2` on that paragraph, as `/discover` uses, should fix it without new CSS.
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge
+
+Round 1, 2027-01-01, head `37aecab9` on base `75c67b40` (origin/main), PR 517. To be re-scored after a catch-up merge.
+
+- Script: `bin/risk-score` exit 0, auto_merge. Tier medium, 25 structural points (+5 routes `config/routes.rb`, +20 size: 19 files, 880 lines). JSON: `/home/user/wt/S2F-250/tmp/risk-S2F-250.json`.
+- Changed-line coverage: 100% (53/53); medium tier needs 90%.
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome for system specs): 7591 examples, 0 failures, 64 pending. An earlier run was cut off by my own 590 s `timeout`; its one failure (`season_review_spec.rb:122`) was caused by that SIGTERM, and the example passed in the full rerun.
+- CI on `37aecab9`: `CI gate` success, no failed check (system specs: `RSpec (system)` success; `Playwright e2e` success).
+- Hard stops: none.
+- Gaps: none (0). Sanity check found no reason to raise: the new page reads only `current_user.catches`, loads no spot, and has request specs for flag off, signed out and terms, plus location, ownership and native sweep entries.
