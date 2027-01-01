@@ -2374,6 +2374,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Effort: S
 - Risks: none
 
+## I-286: "Log a catch here" on the spot page doesn't open as the catch form in the iPhone app
+- Kind: health
+- Source: judge (S2F-241 risk check, 2027-01-01)
+- Status: new
+- Problem: the button in the "What works here" empty state links to `/catches/new?spot_id=<id>&from=spot_patterns`. The iOS rules end in `/catches/new$` and `/new$` and are matched against path plus query, so neither applies: the form should be pushed instead of opened as a modal, with pull-to-refresh on, and a pull would discard what was typed.
+- Why anglers would use it: a fish typed in with wet hands isn't lost to a downward swipe.
+- Evidence: `app/views/spots/_patterns.html.erb:36` on main (`becd75fa`), `app/controllers/configurations_controller.rb:10-30`, and the Hotwire Native source as read in S2F-241's `## Risk` gap 1. Not tried on a device or simulator; no angler has reported it. Only anglers with `spot_patterns` on see the button.
+- Proposal: the same web-side fix as S2F-241, so no `ios/` edit and no App Store release: `get 'spots/:spot_id/catches/new', to: 'catches#new', as: :new_spot_catch, defaults: { from: 'spot_patterns' }`, and link to `new_spot_catch_path(spot)`. `params[:spot_id]` and `from` reach the action as they do today. A spot the angler doesn't own, an unknown id, or the flag off must still give the plain form with nothing preselected. Request spec: the served iOS rules applied to the button's real `href`. Since the path now carries a spot id, add the ownership sweep rule, and check the location privacy and native variant sweeps.
+- Value: medium  ·  Effort: S
+- Risks: low. Invariant: the address must not reveal whether a spot id exists. Update the journeys that expect the old address. Touches schema: no. iOS: behaviour changes in the shell, no native code. Needs Scott: no; only changing the rules themselves (so any query is allowed) would, because the bundled copy in `ios/` must change with them.
+
 ## I-310: Offline catch form: unticking Share while Save waits still shares the catch
 - Kind: health
 - Source: review

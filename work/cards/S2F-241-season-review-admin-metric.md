@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -14,8 +14,8 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [migration, admin, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+attempts: { review: 0, qa: 0, tests: 1, conflicts: 1, refine: 0 }
+risk: more_tests/high
 pr: 512
 ---
 
@@ -30,8 +30,8 @@ Each one is observable and has a Verify line naming the test that proves it.
 
 1. When an angler opens a season page, that is recorded for them, at most once an hour. The full page and the "log a catch" page of a thin year both count. A 404 (flag off, or another year) records nothing. The angler's `updated_at` does not change and the page looks the same.
    Verify: integration: `spec/requests/season_reviews_spec.rb` "records the angler as having opened it", "records a thin year too", "does not record again within the hour", "records nothing on a 404 or with season_review off" · unit: `spec/services/season_review_spec.rb` "mark_shown! leaves updated_at alone and runs one UPDATE"
-2. A catch saved after pressing "Log a catch" on the season page is marked as logged from it, also when the first save failed and was corrected. With the flag off, or with any other `from` value, it is not marked. The "What works here" link keeps its own marker, and editing a catch never changes the marker.
-   Verify: e2e: `e2e/journeys.spec.ts` "season review: a thin year asks for the next catch" (extended: presses the button, saves, and the form carries `from=season_review`) · integration: `spec/requests/catches_spec.rb` "marks a catch logged from the season page", "keeps the marker through a failed save", "ignores from=season_review with season_review off", "ignores an unknown from" · unit: `spec/models/catch_spec.rb` "accepts season_review as logged_via"
+2. A catch saved after pressing "Log a catch" on the season page is marked as logged from it, also when the first save failed and was corrected. With the flag off, or with any other `from` value, it is not marked. The "What works here" link keeps its own marker, and editing a catch never changes the marker. In the iPhone app both season buttons fall under the same rules as the plain log button: the form opens as a modal, without pull-to-refresh.
+   Verify: e2e: `e2e/journeys.spec.ts` "season review: a thin year asks for the next catch" (extended: presses the button, lands on `/logbook/catches/new`, saves, and the form carries `from=season_review`) · integration: `spec/requests/season_reviews_spec.rb` "both log buttons open as a modal without pull-to-refresh under the served iOS rules" · `spec/requests/catches_spec.rb` "marks a catch logged from the season page", "the season page's form opens unmarked with season_review off", "the season page's address decides the marker, not the query", "keeps the marker through a failed save", "ignores from=season_review with season_review off", "ignores an unknown from" · unit: `spec/models/catch_spec.rb` "accepts season_review as logged_via"
 3. `/admin` has a "Season review" panel for the last 28 days: anglers who opened the page, catches logged from its link, anglers who logged one, and that last number as a whole percent of those who opened it (0 when nobody did). Test and house accounts are left out. It shows at every flag stage, with zeros while the flag is off, and holds counts only.
    Verify: e2e: `e2e/journeys.spec.ts` "admin: dashboard, analytics, reports queue; everyone else is refused" (panel heading) · integration: `spec/requests/admin_spec.rb` "dashboard shows the season review panel", "season review panel shows zeros with season_review off", "season review panel shows counts only" · unit: `spec/services/admin_metrics_spec.rb` "season_review_stats counts openers and link catches over 28 days, excluding test and house accounts", "with nobody opening it reports 0%", "uses at most 2 queries"
 4. A member is still refused `/admin`.
@@ -46,7 +46,12 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - **Schema slot:** do not start while another schema card is in flight. Today that is S2F-230 (inside PR 499). S2F-074 (PR 488) is parked at `needs_scott` and does not hold the slot (judge, 2026-12-28). Never release this and another schema card in one deploy or one watch.
 - **Recording:** `SeasonReview.mark_shown!(user, now: Time.current)`, the same shape as `SpotPatterns.mark_shown!`: skip when the stored time is under 1 hour old, else `update_column`. Called only from `SeasonReviewsController#show`, after the flag and year checks.
 - **One timestamp, not a history:** a count of anglers with an opening in the last 28 days is exact with only the latest opening stored. How often they open it is not measured.
-- **The link:** both log buttons on the season page become `new_catch_path(from: 'season_review')`.
+- **The link:** both log buttons on the season page become `new_season_catch_path`, a second address for the same form: `get 'logbook/catches/new', to: 'catches#new', as: :new_season_catch, defaults: { from: 'season_review' }`, next to the `logbook/:year` route. Never a query string on this link: the iOS rules are anchored at the end and matched against path plus query.
+  - **Judge (2027-01-01):** replaces `new_catch_path(from: 'season_review')`, which no iOS modal or pull-to-refresh rule matches (`## Risk` gap 1). `configurations_controller.rb` and `ios/` stay untouched, so no `app_store` stop.
+  - **Judge: no year in the address.** The form opens on today whichever season page it came from and would ignore a year, so there is nothing to validate. `/logbook/2026/catches/new` would also suggest the catch is dated 2026.
+  - **Judge: flag off:** the address answers 200 with the plain form and no marker, never a 404, so an angler with the page still open can log the fish. `from_link` already does this; add no check to the action.
+  - **Judge: the address wins:** route defaults beat the query, so `?from=` on this address changes nothing. `FROM_LINKS`, `from_link`, the hidden field and `create` stay as they are. `/catches/new?from=season_review` still marks a catch, but nothing links to it.
+  - **Judge: the iOS test** opens the full page and a thin year, takes each button's real `href` (path plus query), reads the rules from `GET /configurations/ios_v1`, applies each pattern as a regex, merges the properties of the matching rules in order, and expects `context: modal` and `pull_to_refresh_enabled: false`. It must fail on `832dc738` first. Do not compare with a hard-coded path only.
 - **`CatchesController`:** replace the `spot_patterns`-only check with one frozen list of allowed `from` values, each gated by the flag of the same name: `spot_patterns` and `season_review`. `@from` and `logged_via` are set from that list, never from the raw param. The order stays: link marker first, then the smart form's prefill marker. The link chooses no spot; `smart_catch_form` may still prefill one.
 - **`Catch::LOGGED_VIA`** gains `season_review`. There is no database constraint on the column, so no migration for it. Update the comment above the constant.
 - **`AdminMetrics#season_review_stats`** returns `{ opened_anglers:, link_catches:, link_anglers:, link_pct: }` over `AnglerActivity.anglers`, in at most 2 aggregate queries, using the catch's `created_at` (never `caught_at`, which the angler can back-date). Generalise the private `spot_patterns_link_counts` to take the marker and the window; `spot_patterns_stats` keeps its 7 days and its figures. Cap nothing: if more anglers logged than opened in the window, show the real percent.
@@ -56,6 +61,8 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - **Judge (gate 1, 2026-12-30):** the 28-day window is accepted, and so is the real percent without a cap. Both log buttons carry the marker. Development starts once S2F-240 and PR 499 are merged.
 
 ## Out of scope
+- The spot page's `from=spot_patterns` link, which has the same iPhone problem on main: I-286.
+- Any edit to `app/controllers/configurations_controller.rb` or `ios/`.
 - Carrying the marker through the offline queue: a catch that waited on the phone is saved without it. Accepted for a rough admin number.
 - Charts, a week-by-week table, or catches logged within 24 hours of a visit without the button.
 - Any change to what members see, or to the flag's stage.
@@ -68,12 +75,14 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Freeze time in every Ruby example, with the 28-day edge covered on both sides.
 - `docs/app_map.yml`: the migration and its spec go to `catches`; the panel goes into the `admin` notes; correct the `catches` notes on `from` and `logged_via`.
 - Invariants: N+1 (at most 2 queries on `/admin`, one `UPDATE` per hour per angler), counts only on `/admin`, `catch_params` never permits `logged_via`, `ensure_eula!` unchanged. No coordinates or spot names involved.
+- New address (judge, 2027-01-01): add `new_season_catch_path` to the `catches#new` entry in the native variant and location privacy sweeps in `spec/routing/` (they are keyed by action, so nothing fails if you forget), add `/logbook/catches/new` to the `catches` routes in `docs/app_map.yml` and correct its notes, and the comments in `catches_controller.rb`. Specs that expect `/catches/new?from=season_review` on the buttons move to the new address, including the journey's `toHaveURL`; `season_review_marker_qa_spec.rb:55` looks for links starting with `/catches/new` and would pass without checking anything, so point it at the new address too.
 - Rollout rule: `season_review` goes no wider than admins until this card is released. Target for members: about 2027-01-15, else back to the judge.
 
 ## Log
 - 2026-12-30 refiner: created
 - 2026-12-30 judge: approve (gate 1 round 1): 5 observable criteria with Verify paths, one additive nullable column, counts only, no registry edit. Starts once S2F-240 and PR 499 are merged
 - 2026-12-30 orchestrator: QA of S2F-240 left three extra request examples (shared spot never named, names shown as text, admins stage); add them here: /mnt/project-files/season-review/S2F-240-extra-specs.patch
+- 2027-01-01 judge: approve stands, "The link" changed: the season buttons go to `/logbook/catches/new` (no year, `from` set by the route), so the existing iOS rules match and `ios/` is not edited. Criterion 2 and its Verify line extended; the spot page's link is I-286
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
 
@@ -214,3 +223,78 @@ History: none (first round).
 
 ## Findings after the catch-up
 1. `script/rollback_safety/migration_roundtrip.rb`: its own rule says a column that a newer migration's `down` drops is set in `seed` and listed in `droppable_values`. `users.season_review_seen_at` now qualifies. Follow the rule, update the expectations in `spec/migrations/rollback_roundtrip_spec.rb` (stricter, never looser) and correct the two comments that say "None today". Leave `db/rollback_safety.yml` alone.
+
+## Visual
+Verdict: pass
+
+Round 1, 2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2` against `origin/main` `becd75fa`, same scratch database, `season_review` on for everyone, comparison run twice with the same result. No breakage.
+
+**Covered**, desktop (1280) and phone (Pixel 7, 412)
+- The default list: `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, plus `/logbook/2027`. Light only, within the config's 1% pixel tolerance.
+- In light and dark: `/admin`, `/logbook/2026` full (8 catches) and thin (1 catch), `/catches/new` plain and with `from=season_review`. The unmasked screenshots were also compared pixel by pixel.
+- The Season review panel alone at 320, 360, 768 and 1280 px, light and dark, with a five-digit figure.
+
+**Differences** (46 of 52 comparisons match; the other 6 are all `/admin`)
+- **intended**: `/admin`, both viewports, both themes: the new panel between Personal bests and Bite reports (criterion 3, "`/admin` has a "Season review" panel for the last 28 days"). It pushes the rest down by 247 px on desktop and 383 px on the phone. With the panel taken out of the page, `/admin` is pixel-identical to main in all four combinations.
+- **noise**: `/catches/new`: only the minutes in the "When?" field differ, and they differ between the two branch runs as well.
+- `/logbook/2026`, full and thin: pixel-identical to main, both viewports, both themes.
+
+**The panel itself:** same tiles, spacing (40 px above and below) and type as its neighbours; four tiles in a row on desktop, two by two on the phone, one column at 360 px and below; nothing clipped; readable in dark. "Anglers who logged from it" wraps to two lines on desktop and at 412 px, so that figure sits one line lower than the others in its row. The "Catches per angler who logged" tile in Personal bests does the same.
+
+**Already on the page without this card, not findings:** `/admin` scrolls sideways at 768 px (app bar) and by 12 px at 320 px (a table), the same with the panel removed; the Trophy Case hint on `/catches/new` breaks into three narrow columns, same on main.
+
+**Not checked:** map tiles and videos (blocked here, masked), the iOS variant, and the panel with the flag off (same markup, figures at zero). Chromium 1243 was used in place of 1260.
+
+Screenshots, in `/mnt/project-files/season-review/`: `S2F-241-visual-admin-{desktop,mobile}-expected-actual-diff.png`, `S2F-241-visual-admin-{desktop,mobile}-diff.png`, `S2F-241-visual-panel-{desktop,mobile}-{light,dark}.png`, `S2F-241-visual-panel-360-large-figures-dark.png`, `S2F-241-visual-{desktop,mobile}-{season-full,season-thin,catch-plain,catch-from}-light.png`.
+
+History: none (first round).
+
+## Risk
+Verdict: more_tests
+
+2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2`, base `becd75fa`. The script said `auto_merge` (exit 0, no gaps). Raised by the risk scorer for gap 1.
+
+- Tier high, 45 structural points: +15 schema (the migration, `db/schema.rb`), +5 admin (`admin_metrics.rb`, the panel, the dashboard index), +25 size (24 files, 812 lines)
+- Changed-line coverage 100.0% (22/22); the tier needs 95%
+- Hard stops: none
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 7619 examples, 0 failures, 64 pending. System specs rest on CI
+- `CI gate`: success on `832dc738` (RSpec system, Playwright, mutants, Upgrade path, Rollback safety included; no failed check run)
+
+Gaps:
+1. iOS: the season page's new link is not presented as the catch form. `app/views/season_reviews/show.html.erb:78` and `:99` now link to `/catches/new?from=season_review`. The modal rule is `'/catches/new$'` and the no-pull-to-refresh rule is `'/new$'` (`app/controllers/configurations_controller.rb:16` and `:29`; bundled copy `ios/Spot2fish/Spot2fish/Resources/path-configuration.json:5` and `:14`). Hotwire Native iOS at the pinned revision (`595dba37`, 1.2.2) has `matchQueryStrings = true` by default and matches path plus query; the app does not change it. So neither rule matches: in the app the form should be pushed instead of opened as a modal, with pull-to-refresh on, where a pull would discard what was typed. Before this card both buttons linked to plain `/catches/new`, which matched. Read from the library source, not run on a device or simulator.
+   - Test to write: a request spec that takes the `href` of both season page buttons (full page and thin year), fetches `/configurations/ios_v1.json`, and asserts that path plus query matches a `context: modal` rule and a `pull_to_refresh_enabled: false` rule, applying the patterns as regexes. Expect it to fail: that is a product bug for the developer (server rules and the bundled JSON), not something a test can close.
+   - The same applies on main today to the spot page's `new_catch_path(spot_id:, from: 'spot_patterns')` (`app/views/spots/_patterns.html.erb:36`). Cover it in the same spec and fix.
+
+For the releaser (not a gap): `deployed_schema_version` is 20261228090000, so confirm S2F-074's `trip_emails` drop is released and its watch is over before this schema card merges.
+
+History: none (first round).
+
+## Migrations
+Verdict: pass
+
+2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2`, base `origin/main` `becd75fa`. One migration: `db/migrate/20261231100000_add_season_review_seen_at_to_users.rb`.
+
+Script: `bin/migration-guard --base origin/main`: "Migration guard: pass (1 migration(s))", exit 0.
+
+Own findings: none. Adds one nullable `users.season_review_seen_at` with no default, index or backfill. Uses `disable_ddl_transaction!`, `with_lock_retries`, `if_not_exists` / `if_exists`, and has a matching `down`. Its version is newer than main's newest (20261228100000).
+
+Round trip (scratch DB `spot2fish_guard_s2f_241`, dropped afterwards):
+| Step | Result |
+| :-- | :-- |
+| load main's schema, `db:migrate` | pass |
+| `db/schema.rb` matches the committed one | pass, no diff |
+| `db:rollback STEP=1`, dump, compare with main's schema | pass, empty diff |
+| migrate again, schema diff | pass, no diff |
+| extra: column present but version not recorded (half-done release), migrate | pass |
+| extra: another session holding a lock on `users` for 14 s, migrate | pass after retries (12 s) |
+
+Production code on the new schema (old checkout with this branch's `db/schema.rb`; all specs except system, migrations and upgrade_path):
+- `becd75fa`: 7404 examples, 0 failures, 64 pending.
+- `589b1e78`: 7375 examples, 0 failures, 64 pending.
+- A first `becd75fa` run was stopped by my shell's time limit and was rerun in full; only the full run is counted.
+- `prepared_statements` is on. A repeated `User.find_by` outside a transaction, with the column added underneath it, succeeded. The inside-a-transaction case was not tested (a running dyno can raise `PreparedStatementCacheExpired` once there, as with any added column).
+
+Note for the releaser, not a finding: `db/rollback_safety.yml` still names `3155ec72`, older than either production candidate, so the green `Rollback safety` run on this head booted that release. The suite runs above cover `589b1e78` and `becd75fa`, but do not replace that workflow's production-mode boot.
+
+## Privacy
+Verdict: pass (privacy-auditor, 832dc738 vs becd75fa, static read). No findings (0 high, 0 medium, 0 low): only the signed-in angler's own row is written, `from` is matched against a fixed list, /admin shows counts only.
