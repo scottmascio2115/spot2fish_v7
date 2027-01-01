@@ -117,20 +117,27 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/512, head `f25d8c954707
 ## Review
 Verdict: approve
 
-Round 1, 2026-12-31, `bd096826ba220119f6f39a6777201448964063c9..f25d8c954707866f33674b7043f0d68821fff8fa`. No blocking findings.
+Round 2 (after the catch-up), 2027-01-01, `becd75faf9e3623eaf127a1aae477fe7a149c8e4..832dc738c8c8b35917099d5977527ffca57301f2`. No blocking findings.
+
+Diff identity: not the same, so the differences were reviewed. Old `bd096826ba220119f6f39a6777201448964063c9..f25d8c954707866f33674b7043f0d68821fff8fa`, new as above. `bin/catch-up-check` says not clean; comparing the two diffs line by line leaves only:
+- moved line numbers and `index` lines in `admin_metrics.rb`, `app_map.yml` and `journeys.spec.ts`, and the old version line in `db/schema.rb`. The card's own added and removed lines there are the same.
+- new: `spec/requests/season_review_marker_qa_spec.rb` with its app map line, `script/rollback_safety/migration_roundtrip.rb` and `spec/migrations/rollback_roundtrip_spec.rb`.
 
 What was checked:
-- `CI gate`: success on `f25d8c95`. Run by the reviewer: the eight Rails spec files the PR touches, 516 examples, 0 failures; `bin/app-map --check`, `bin/migration-guard` and RuboCop on the changed files pass. Playwright was read, not run here; its CI job is part of the gate.
-- `from`: `from_link` returns an entry of `FROM_LINKS` or nil, so arrays, hashes and unknown strings never reach `@from` or `logged_via`. For `spot_patterns` the comparison, flag check, hidden field and precedence over the prefill marker are as before. `mark_logged_via` now also assigns nil, which is harmless: only `build_catch` calls it, on a new record. `edit` and `update` never read `from`.
-- `link_counts('spot_patterns', 7.days)` builds the same scope, columns and window as the old `spot_patterns_link_counts`; its existing examples are unchanged and pass.
-- Edited existing specs, none loosened: `LOGGED_VIA` list gains the value; the personal bests order example gains two assertions; the season page's `log_links` helper follows the new href (see Optional 1); the journey's URL check is stricter; `verify_data_spec` gains the column.
-- Red first: `3386dd32` holds specs only, before `f25d8c95`. The S2F-240 patch examples are there as the card asks.
+- Merge `5d447967`: the only hand edit is the `db/schema.rb` version line (git's own merge replayed and compared). Nothing of main is lost: the final `db/schema.rb` is main's plus the column and the version, with `trip_emails` gone; S2F-231's catch time groups and figures, bite mode and offline queue code are main's unchanged. S2F-231 did not touch `catches_controller.rb` or `catch.rb`. Season catches are not bite mode, so they count as form catches in its panel, as the card says.
+- Round trip (`d4a0039a` spec first, then `832dc738`): one of two users gets a value, so the count is of values, not rows; 1 before, 0 after, and no column left after `down`. Both expectations are stricter than before. The runbook points at this spec and stays true. `db/rollback_safety.yml` is untouched.
+- QA's 8 examples (`f51f0a06`): each asserts on a saved marker, a recorded angler or the panel's figures, with time frozen. The suspended angler example closes round 1's Optional 1.
+- Run by the reviewer on this head: `spec/migrations`, `spec/upgrade_path` and the seven touched Rails spec files, 666 examples, 0 failures; `bin/app-map --check`, `bin/migration-guard` and RuboCop on the new files pass; `bin/risk-score`: no hard stop. Playwright and system specs were not run here.
+- `CI gate`: success on `832dc738`, with Upgrade path, Rollback safety, Playwright and Mutation testing green.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok (failed save re-renders as before), 6 n/a, 7 ok, 8 ok (no backfill), 9 ok (the guard examples that were never red are named in Dev), 10 n/a (own page and admin counts only), 11 ok (existing panel markup, journeys run on desktop and mobile), 12 ok
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok, 6 n/a, 7 ok, 8 ok (no backfill), 9 ok (QA's examples were written after the code, as extra guards), 10 n/a (own page and admin counts only), 11 ok, 12 ok
 
 Optional:
-1. `spec/requests/season_reviews_spec.rb:41`: `log_links` matches only the exact new href, so "no log button while posting is suspended" would miss a plain `/catches/new` link. `a[href^='/catches/new']` in the two empty checks would catch both.
-2. `app/controllers/catches_controller.rb:119`: the flag name is now read from a list, and the `season_review` registry entry does not list this file (the card forbids editing it). When either flag is retired, `FROM_LINKS` must be updated too, or `from_link` reads an unset flag as off in production and the marker stops while specs stay green. Worth a line in the retirement card.
+1. From round 1, still open: when `spot_patterns` or `season_review` is retired, `FROM_LINKS` in `app/controllers/catches_controller.rb` must be updated too, or the marker stops in production while specs stay green. Worth a line in the retirement card.
+
+For the releaser: main's `trip_emails` drop (S2F-074) is also newer than `deployed_schema_version` in `db/rollback_safety.yml`. The card says never to release two schema cards in one deploy or one watch, so confirm that drop is released and its watch is over before merging this.
+
+History: round 1, 2026-12-31, `bd096826..f25d8c95`: approve, no blocking findings, two optional notes.
 
 ## QA
 Verdict: pass
