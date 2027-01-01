@@ -160,3 +160,33 @@ Round 1, 2027-01-01, head `f25d8c954707866f33674b7043f0d68821fff8fa`, no finding
 - Already there, outside this card: saving a catch without a species says "Please fix the highlighted fields below." but highlights nothing. The error sits on `fish`, the field asks for `fish_id`. Shot: `S2F-241-failed-save.png`. Worth an idea.
 
 History: none (first round).
+
+## Conflicts
+Verdict: resolved
+
+Round 1, 2027-01-01: merged `origin/main` (`becd75fa`), merge commit `5d4479672b7b1df3e0d85028e91da5481c23d557`, then QA's extra examples as `f51f0a06fcc31773ae06939b57411886564eef09` (new head, pushed).
+
+**Conflicted file: `db/schema.rb` only** (the version line)
+- main (S2F-074, PR 488): drops `trip_emails`, version 20261228100000.
+- this card: adds `users.season_review_seen_at`, version 20261231100000.
+- Combined: main's file, loaded into a recreated test database, with this card's migration run on top. `trip_emails` and its foreign key are gone, the column is there, version 20261231100000. The card's migration is still the newest.
+
+Merged without conflict, both sides changed: `admin_metrics.rb`, `docs/app_map.yml`, `e2e/journeys.spec.ts`, `admin_spec.rb`, `admin_metrics_spec.rb`. `S2F-241-extra-specs.patch` applied unchanged.
+
+**Checks on the new head**
+- `bin/verify --fast`: passed (4173 examples, 0 failures, 64 pending; Vitest 325 passed)
+- `spec/migrations` and `spec/upgrade_path`: 177 examples, 0 failures, rollback round trip included
+- `bin/migration-guard` and `bin/lint`: passed
+- `bin/e2e` journeys for season review, spot patterns, bite mode, zones and the admin dashboard: 72 passed, desktop and phone. Run on the machine's Chromium 1243, because Playwright 1.66.1 wants build 1260, which is not installed here. The first run failed for that reason alone.
+- Not run here: system specs, `bin/ci-upgrade-path`, Rollback safety. CI runs them.
+
+Catch-up: not clean
+- old base `bd096826ba220119f6f39a6777201448964063c9`, old head `f25d8c954707866f33674b7043f0d68821fff8fa`, new main `becd75faf9e3623eaf127a1aae477fe7a149c8e4`, new head `f51f0a06fcc31773ae06939b57411886564eef09`
+- merging the old head with the new main conflicts
+- main changed `app/services/admin_metrics.rb`, `db/schema.rb`, `e2e/journeys.spec.ts`, `spec/requests/admin_spec.rb` and `spec/services/admin_metrics_spec.rb`, which the card's diff touches
+- the card's diff differs after the catch-up in `app/services/admin_metrics.rb`, `db/schema.rb`, `docs/app_map.yml`, `e2e/journeys.spec.ts` and `spec/requests/season_review_marker_qa_spec.rb` (the last is the added QA file)
+
+**For the orchestrator, not changed**
+- `script/rollback_safety/migration_roundtrip.rb` asks that a column dropped by a newer migration's `down` be seeded and listed in `droppable_values`. `users.season_review_seen_at` now qualifies (`deployed_schema_version` is 20261228090000) and is not listed. Nothing fails; the comments there and in `rollback_roundtrip_spec.rb` ("the one newer migration") are out of date.
+
+History: none (first round).
