@@ -771,120 +771,81 @@ tdd-everything-heroku-load-testing:
       quote: "The load test doesn't tell me everything. The machine it runs on isn't a Heroku server"
 
 tdd-everything-azure-load-testing:
-  digest: "e18c4a4c8c7b2ad0"
-  graded_on: 2026-12-31
+  digest: 45c4a89ec1ee53c5
+  graded_on: 2027-01-01
   checks:
-    first_clear:
-      points: 2
-      quote: "The fix, built with test-driven development (TDD), lets two questions wait and tells the rest to try again, so the other pages load right away."
-    first_alone:
-      points: 2
-      quote: "The AI runs on Azure, Microsoft's cloud, and for the test I'd swapped in a fake Azure that's slow on purpose."
-    first_hook:
-      points: 2
-      quote: "In a test, six questions to my fishing app's AI kept everybody else from opening a page for 40 seconds."
-    first_payoff:
-      points: 2
-      quote: "a timeout only limits how long each question waits, not how many can wait at once"
-    first_true:
-      points: 2
-      quote: "You can copy a small fake service from the post, to see if a slow service would lock up your app too."
-    takeaway:
-      points: 2
-      quote: "Divide the people who might ask at once by your web threads, round up, and multiply by the timeout."
-    concept:
-      points: 2
-      quote: "Three threads work like a store with three registers open. Each one helps one person at a time, and everybody else stands in line."
-    terms:
-      points: 2
-      quote: "A web worker here is a thread, the part of the app that builds your page and sends it to you."
-    limits:
-      points: 2
-      quote: "The fix has a cost, and it's the anglers asking Skipper who pay it. Four of the six were turned away."
-    opening:
-      points: 2
-      quote: "Six anglers asked Skipper a question. Somebody else only wanted to open the feed, and waited 39 seconds for it."
-    stakes:
-      points: 2
-      quote: "Three of the saves failed, because my script gives up on a save 30 seconds after sending it."
-    turn:
-      points: 2
-      quote: "So the timeout did its job six times, and the app was still stuck."
-    thread:
-      points: 2
-      quote: "Six questions don't keep anybody from opening the feed anymore."
-    ending:
-      points: 2
-      quote: "If you only try one thing, look up one timeout and do the math in step 3."
-    clear:
-      points: 1
-      quote: "95 out of 100 pages took up to 39 seconds, not half a second."
-      fix: "\"Took up to 39 seconds\" can be read as 95 pages being slow and 5 being fine. Say it the way the goal and the second run do, for example: \"To get 95 out of 100 pages back took 39 seconds, not half a second.\" Also say what a slot is before \"gives the slot back\", for example \"a slot is permission to wait on Azure, and there are two\"."
-    flow:
-      points: 2
-      quote: "### How 20 seconds turned into 39"
-    no_filler:
-      points: 2
-      quote: "The limit also covers a gap in the timeout."
-    every_word:
-      points: 1
-      quote: "95 of 100 pages went from 39 seconds to 0.13"
-      fix: "Both pictures end with \"95 of 100 pages took up to\" a time, which doesn't say what happened to the other 5 and doesn't match the post's clearer \"came back within 0.13 seconds\". Change the last line of each picture to \"95 of 100 pages came back within 39 seconds\" and \"within 0.13 seconds\", or label it \"Time to get 95 of 100 pages back\"."
-    tone:
-      points: 2
-      quote: "(That page is from Microsoft, so Azure's own guide had the answer.)"
-    standalone:
-      points: 2
-      quote: "Skipper is the AI fishing guide in Spot2Fish, my fishing app, and its answers come from Azure, Microsoft's cloud."
-    fair:
-      points: 2
-      quote: "Being turned away doesn't use up one of their questions for the day."
-    organised:
-      points: 2
-      quote: "### Try it on your own app"
-    judgment:
-      points: 2
-      quote: "I'd rather have a few people try again than stop the app for everybody."
-    result:
-      points: 2
-      quote: "95 out of 100 pages came back within 0.13 seconds, and none failed."
-    ownership:
-      points: 2
-      quote: "nobody ever set a timeout for those, so on a bad day the app could wait a minute or more. That isn't part of the limit yet."
-    role:
-      points: 2
-      quote: "So I built a fake one, or really, I had one of my AI agents build it."
-    impact:
-      points: 2
-      quote: "Two of the questions still waited 20 seconds for nothing, but nobody else had to wait with them."
-    surprise:
-      points: 1
-      quote: "The 20 seconds start over every time a piece of the answer arrives, so an answer that trickles in could hold a thread a lot longer."
-      fix: "An experienced engineer already knows that slow calls use up threads and that a bulkhead fixes it. The restarting timeout is the least expected finding, but it's one short paragraph after the result. Run it on the real evening (an answer that trickles in past 20 seconds) and give how long a thread was really held, before and after."
-    depth:
-      points: 2
-      quote: "A timeout limits how long each person waits. It doesn't limit how many can be waiting at once."
-    weight:
-      points: 2
-      quote: "95 of 100 pages went from 39 seconds to 0.13"
-    fresh:
-      points: 2
-      quote: "It still works on pages nobody is waiting for anymore."
-    repeatable:
-      points: 2
-      quote: "Down turned out to be the easy one, because you get an error quickly and can handle it."
-    method:
-      points: 2
-      quote: "The app has to serve 10 pages a second for 40 seconds, and about one in 20 of those is somebody saving a catch."
-    sources:
-      points: 2
-      quote: "Heroku [gives up on a page after 30 seconds](https://devcenter.heroku.com/articles/request-timeout) and shows an error instead."
-    checkable:
-      points: 2
-      quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/skipper_slots.rb)"
-    gaps:
-      points: 2
-      quote: "I also haven't run any of this on a real Heroku server, so I don't know yet how many people that one free thread can keep up with."
+    # First impression: Does every sentence of the title and summary make sense on the first read?
+    first_clear: {points: 2, quote: "A timeout alone won't keep a slow service from locking up your app.", fix: ""}
+    # First impression: Can someone who hasn't read the post follow it, with no word or idea only the post explains?
+    first_alone: {points: 2, quote: "Mine has an AI that runs on Azure, Microsoft's cloud, and the app gives up on a question after 20 seconds.", fix: ""}
+    # First impression: Does the summary's first sentence make a clear point, or hold something that happened, a surprise or a problem the reader has?
+    first_hook: {points: 2, quote: "A timeout alone won't keep a slow service from locking up your app.", fix: ""}
+    # First impression: Does it say what the post found or what the reader takes away, in concrete words?
+    first_payoff: {points: 2, quote: "Now only two questions can wait at a time and the rest are told to try again, so every other page loads right away.", fix: ""}
+    # First impression: Does the post deliver every part of it?
+    first_true: {points: 2, quote: "You can copy a short version of that limit, built with test-driven development (TDD).", fix: ""}
+    # Teaching: Can a reader name something they can now do in their own app?
+    takeaway: {points: 2, quote: "Work out your worst case. Divide the people who might ask at once by your web threads, round up, and multiply by the timeout.", fix: ""}
+    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
+    concept: {points: 2, quote: "Three threads work like a store with three registers open. Each one helps one person at a time, and everybody else stands in line.", fix: ""}
+    # Teaching: Is every word a newer developer may not know explained the first time?
+    terms: {points: 2, quote: "A web worker here is a thread, the part of the app that builds your page and sends it to you.", fix: ""}
+    # Teaching: Does it say when the advice doesn't apply, or what it costs?
+    limits: {points: 2, quote: "Even on a good day, the third person to ask at the same moment hears that Skipper is busy.", fix: ""}
+    # Storytelling: Does the post open with a clear point of its own or inside something that happened, with the story under way by the third paragraph?
+    opening: {points: 2, quote: "If your app calls a service you don't control, limit how many people can wait on it at once.", fix: ""}
+    # Storytelling: Is it clear what would be lost if the problem stayed?
+    stakes: {points: 2, quote: "That's 40 seconds when nobody could open anything else.", fix: ""}
+    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
+    turn: {points: 2, quote: "The timeout did its job six times, and the app was still stuck.", fix: ""}
+    # Storytelling: Is there one idea, told through one story, from the first paragraph to the last?
+    thread: {points: 2, quote: "I learned that from a made-up angler who only wanted to open the feed in Spot2Fish, my fishing app, and waited 39 seconds for it.", fix: ""}
+    # Storytelling: Does the post come back to its point and leave the reader one thing to do?
+    ending: {points: 2, quote: "If you only try one thing from it today, pick one service your app waits on, look up its timeout, and do the math in step 3 with a pencil.", fix: ""}
+    # Writing: Does every sentence make sense on the first read?
+    clear: {points: 1, quote: "The app serves 10 pages a second for 40 seconds, and about one in 20 of those is somebody saving a catch.", fix: "Right after \"I wrote down what should be true\", \"The app serves 10 pages a second\" reads as a goal the app then misses, not as the traffic sent to it. Say people ask for it, e.g. \"People ask for 10 pages a second for 40 seconds, and about one in 20 of them is saving a catch.\""}
+    # Writing: Does each paragraph hold one idea and follow from the one before it?
+    flow: {points: 2, quote: "The timeout did its job six times, and the app was still stuck. Nothing limited how many questions could wait at once.", fix: ""}
+    # Writing: Would the post lose something if any paragraph were cut?
+    no_filler: {points: 2, quote: "Two of the questions still waited 20 seconds and got no answer, but nobody else had to wait with them.", fix: ""}
+    # Writing: Do the words outside the paragraphs (title, headings, pictures and their descriptions, code and its comments) read as clearly as the rest, and match it?
+    every_word: {points: 2, quote: "After: two questions wait on Azure, four are told to try again, and the third thread keeps sending pages.", fix: ""}
+    # Professionalism: Is it free of boasting, hype and blame?
+    tone: {points: 2, quote: "That page is from Microsoft, so Azure's own guide had the answer.", fix: ""}
+    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
+    standalone: {points: 2, quote: "A few others had just asked a question to Skipper, the app's AI fishing guide.", fix: ""}
+    # Professionalism: Does it treat users, their data and other people's products with care?
+    fair: {points: 2, quote: "Azure isn't mine, and when it has a bad day I only control what my app does while it waits.", fix: ""}
+    # Professionalism: Is it laid out so a reader can find their place?
+    organised: {points: 2, quote: "### How 20 seconds turned into 39", fix: ""}
+    # Hireability: Does it show a choice, what was given up and why?
+    judgment: {points: 2, quote: "I'd rather have a few people try again than stop the app for everybody.", fix: ""}
+    # Hireability: Is there a result with a before and an after?
+    result: {points: 2, quote: "I ran the same evening again, with Azure as slow as before. 95 out of 100 pages came back within 0.13 seconds, and none failed.", fix: ""}
+    # Hireability: Does he own what went wrong or isn't done?
+    ownership: {points: 2, quote: "The photos people upload are on Azure too, and nobody ever set a timeout for those, so on a bad day the app could wait a minute or more.", fix: ""}
+    # Hireability: Is it clear what he decided and what the agents did?
+    role: {points: 2, quote: "So I had one of my AI agents build a fake one.", fix: ""}
+    # Hireability: Does it tie the work to users or money?
+    impact: {points: 2, quote: "The limit has a cost, and it's the anglers asking Skipper who pay it. Four of the six were turned away.", fix: ""}
+    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
+    surprise: {points: 1, quote: "The timeout did its job six times, and the app was still stuck.", fix: "An experienced engineer already knows slow calls can use up every thread and that a bulkhead fixes it. Bring out the part they'd guess wrong, that the trouble outlasts the slow calls: give the measured number of seconds after the last timeout before pages were quick again, next to the 276 of 400 that took over 30 seconds."}
+    # Impress: Does it get to the real cause, under the symptom?
+    depth: {points: 2, quote: "Nothing limited how many questions could wait at once.", fix: ""}
+    # Impress: Is there a number or an outcome big enough to remember?
+    weight: {points: 2, quote: "In my test, 276 of the 400 pages took longer than that, counting the time they spent standing in line.", fix: ""}
+    # Impress: Does it say something most posts on the topic don't?
+    fresh: {points: 2, quote: "A couple of them faked a timeout, but the fake error came back instantly, so nothing in the test ever had to wait.", fix: ""}
+    # Impress: Is there a line worth repeating to a colleague?
+    repeatable: {points: 2, quote: "A service that's down is easier to handle than one that's slow.", fix: ""}
+    # Proof: Does it say how its results were measured?
+    method: {points: 1, quote: "Right at the start, six anglers ask Skipper one question each, and Azure takes 25 seconds to answer.", fix: "The traffic is clear, but not where the app ran or what sent the traffic. Add a sentence before the results saying which machine the copy of the app ran on, with the same three threads as the real one, and link the load test script."}
+    # Proof: Do outside tools and facts link to where they come from?
+    sources: {points: 2, quote: "Heroku [gives up on a page after 30 seconds](https://devcenter.heroku.com/articles/request-timeout) and shows an error instead.", fix: ""}
+    # Proof: Can a reader open the code or the change it talks about?
+    checkable: {points: 2, quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/blob/main/lib/skipper_slots.rb)", fix: ""}
+    # Proof: Does it say what its results don't show, and answer the fairest objection?
+    gaps: {points: 2, quote: "You could say a shorter timeout would fix this without turning anybody away. It would help, but enough people asking at once would still take every thread.", fix: ""}
 
 adversarial-agents:
   digest: 03d99397fcb0d700

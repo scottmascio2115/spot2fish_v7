@@ -13,11 +13,17 @@ images:
 
 On testing for a slow AI
 
-In a test, six questions to my fishing app's slow AI locked up the app for 40 seconds. Each question had a timeout, but that limits how long one waits, not how many can wait at once.
+A timeout alone won't keep a slow service from locking up your app. My app had a timeout, and six questions to a slow AI still locked it up for 40 seconds.
 
-The AI runs on Azure, Microsoft's cloud, and the app gives up on a question after 20 seconds. It gave up on all six, but it can only work on three things at once. So the first three questions held everything up for 20 seconds, and the next three did it again. Somebody else, who only wanted to open the feed, waited 39 seconds for it.
+It was a test. The AI in my fishing app runs on Azure, Microsoft's cloud, and the app gives up on a question after 20 seconds. It gave up on all six, just as it was told to.
 
-I can't ask Microsoft for a bad evening, so one of my AI agents wrote a small fake Azure that's slow on purpose. The fix was a limit, so only two questions can wait at a time. Four of the six anglers were told to try again in a moment, and 95 out of 100 pages came back within 0.13 seconds on the same bad evening. The blog post has a fake slow service you can copy, and a way to work out your own worst case with a pencil.
+But the app can only work on three things at once. The first three questions held everything up for 20 seconds, and the next three did it again. Somebody else, who only wanted to open the feed, waited 39 seconds for it.
+
+I can't ask Microsoft for a bad evening, so one of my AI agents wrote a small fake Azure that's slow on purpose.
+
+The fix was a limit on how many questions can wait at once. Two can, and the rest are told to try again in a moment. On the same bad evening, 95 out of 100 pages came back within 0.13 seconds.
+
+My blog post has a fake slow service you can copy, and a way to work out your own worst case with a pencil.
 
 TDD Everything Part 4: I Built a Fake Azure to See What Breaks When It's Slow
 https://www.spot2fish.com/blog/tdd-everything-azure-load-testing
