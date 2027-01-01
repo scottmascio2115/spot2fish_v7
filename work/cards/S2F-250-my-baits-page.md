@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -156,64 +156,66 @@ Round 2, 2027-01-01, head `ceb2e691`, on top of the catch-up merge `4e78dfd5` (a
 ## Review
 Verdict: approve
 
-Round 2, 2027-01-01, `becd75faf9e3623eaf127a1aae477fe7a149c8e4..ceb2e691b8bff25e86c5e20188f6f02bbf4be7dc`, full diff read. No blocking findings.
-Earlier: round 1, approve, 0 findings, `75c67b40..37aecab9`.
+Round 3, 2027-01-01, `2024b4dc235b02169e399db0682879cbd7584b70..c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5`, full diff read. No blocking findings.
+Earlier: round 1, approve, 0 findings, `75c67b40..37aecab9`; round 2, approve, 0 findings, `becd75fa..ceb2e691`.
 
-`CI gate` was still running on `ceb2e691` at the time of review (also `Playwright e2e`, both RSpec jobs and others; nothing had failed). This verdict does not replace it: it must be green before merge.
+Conditions: the base `2024b4dc` is PR 512's head, not main (main is `becd75fa`), so this verdict holds only if PR 512 reaches main first, with that content. `CI gate` was not looked at on `c546a09b`; it must be green before merge.
 
 What was checked:
-- Since round 1: `bin/catch-up-check` is not clean, as expected. Merge `4e78dfd5` has no hand edits, and its `e2e/journeys.spec.ts` change is exactly main's. After it, only that file and `app/views/catches/index.html.erb` changed.
-- Button gap: `d-flex flex-wrap gap-2` is already used the same way on `/discover` and `/spots`; no new CSS. The check at 360 and 320 px is its own commit (`ab4fb0e1`) before the fix (`ceb2e691`), with a `Red first:` entry in Dev (0 px received). No earlier assertion was loosened.
-- PR 513: zones now stored for bite-mode and late catches reach `MyBaits` through `caught_at_zone` and `CatchTime.local`, as on the logbook card. An unknown or missing zone reads as UTC in both places.
-- PR 488: nothing in the card touches `trip_emails`; the card has no migration.
-- Whole diff: reads only `current_user.catches`, no params, sign-in and terms gates inherited, 404 with the flag off, bait text escaped, spots only counted, at most two queries. The flag entry, app map and scope match the card.
-- Run by the reviewer on `ceb2e691`: the card's service and request specs, season review, spot patterns, catches requests and the ownership, location, native and e2e-coverage sweeps: 844 examples, 0 failures. `bin/app-map --check` ok. Playwright was read, not run.
-- Round 1 deviations still accepted: the plain `it` in the ownership sweep and the `/logbook/2` link finder in `season_reviews_spec.rb`.
+- Same card diff as approved in round 2: every line it adds or removes matches `becd75fa..ceb2e691`, except the shared `routes` line in `docs/app_map.yml`, which now lists `/logbook/catches/new` and `/logbook/baits`. The rest is moved context.
+- Merge `c546a09b`: hand edits only in `config/routes.rb` and `docs/app_map.yml`, both sides kept, nothing lost or doubled. S2F-241's comment ("Its Log a catch buttons") still follows the season route.
+- Routes, resolved by running them: `/logbook/2026` goes to the season page, `/logbook/catches/new` to `catches#new` with `from: season_review`, `/logbook/baits` to `my_baits#show`. `logbook/:year` takes four digits only, so order does not matter.
+- Logbook paragraph: S2F-241 does not touch `catches/index` or `CatchesHelper`; it is as approved.
+- `FROM_LINKS`: still `spot_patterns` and `season_review`. The baits page logs through plain `/catches/new`, so its catches are not counted for the season page; its own marker is S2F-251.
+- `season_reviews_spec.rb`: the card's `/logbook/2` finder and S2F-241's `year_links` and `log_links` work side by side; no expectation loosened.
+- Run by the reviewer on `c546a09b`: the card's specs, season review (marker spec included), spot patterns, catches requests, flag specs and `spec/routing`: 1,449 examples, 0 failures. `bin/app-map --check` ok. Playwright was not run.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form), 6 n/a, 7 n/a, 8 n/a, 9 ok (the one guard example that was never red is named in Dev), 10 n/a (own catches only), 11 ok (journeys on desktop and mobile, links checked at 390, 360 and 320 px; no new system spec), 12 ok
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form), 6 n/a, 7 n/a, 8 n/a (the migration is S2F-241's), 9 ok (the one guard example that was never red is named in Dev), 10 n/a (own catches only), 11 ok (journeys on desktop and mobile, links checked at 390, 360 and 320 px; no new system spec), 12 ok
 
 ## QA
-Round 2, 2027-01-01, head `ceb2e691`. No commits pushed.
-Earlier: round 1, pass on all six criteria, head `37aecab9` (fault injection and the `SPEC_CLOCK` sweep were done then, not repeated).
+Round 3, 2027-01-01, head `c546a09b` (PR 512's head `2024b4dc` merged in; the card's own code unchanged). No commits pushed.
+Earlier: round 1, pass, head `37aecab9`; round 2, pass, head `ceb2e691` (best months across time zones, and the two links at 320, 360 and 390 px, were checked by hand then, not repeated).
 
 | # | Result | Evidence |
 | --- | --- | --- |
 | 1 | pass | `my_baits_spec` (service, request) and the journey "my baits: what each bait has caught, from the logbook", desktop and mobile |
 | 2 | pass | `bait_tally_spec`, `my_baits_spec` (service, request); the same journey (two casings, one row) |
-| 3 | pass | Named specs. By hand, 3 bite-mode taps per zone, phone clock near midnight at the month's end: Los Angeles and Chicago, already Jan in UTC: cards "Dec 31, 2026", "Best month: Dec". Tokyo, still Dec in UTC: cards "Jan 1, 2027", "Best month: Jan" |
+| 3 | pass | `my_baits_spec` (service, request): best months, biggest fish, "no size logged yet" |
 | 4 | pass | `my_baits_spec` "holds no spot name, place, coordinate or zone"; `location_privacy_sweep_spec` |
 | 5 | pass | `my_baits_spec` (service, request); the journey "my baits: no bait yet, says where to add one" |
-| 6 | pass | `my_baits_spec` (link rules, flag-off 404, sign-in, terms), `ownership_sweep_spec`, the journey. By hand at 320, 360 and 390 px: 8 px between the buttons, neither cut off, no sideways scroll, both open their page |
+| 6 | pass | `my_baits_spec` (link rules, flag-off 404, sign-in, terms), `ownership_sweep_spec`, the journey (links at 390, 360 and 320 px) |
 
-- Ran on this head: the card's service and request specs, season review, spot patterns, catch local time, offline queue and `spec/routing` (1,331 examples, 0 failures); `bin/e2e` "my baits", "season review" and "catch times" (28 of 28, desktop and mobile); `bin/verify --fast` and `bin/spec-for --no-system` (3,784 examples, 0 failures, 64 pending, no Azurite here). `CI gate` is green on the head.
-- The hand checks were a temporary Playwright script, removed afterwards. They used Dec 31 / Jan 1 only: bite mode refuses a catch sent more than 7 days late.
-- Note, not a failure: at 320 and 360 px the buttons now sit side by side with each label on two lines inside its pill, rather than stacking. At 390 px both labels are on one line.
-- Screenshots: `/mnt/project-files/my-baits/logbook-buttons-{320,360,390}.png`.
+Where S2F-241 and this card meet, in a browser, desktop and mobile, by clicks from the logbook, one angler going season, baits, season, baits:
+- Both links show together and open their own page.
+- "Log a catch" on the baits page opens `/catches/new` with no marker; both catches were saved with `logged_via` NULL, also straight after a season one.
+- "Log a catch" on the season page opens `/logbook/catches/new`; both catches were saved with `logged_via` `season_review`.
+- It was a temporary Playwright script, removed afterwards. Screenshots: `/mnt/project-files/my-baits/round3-journeys-{desktop,mobile}.png` (a full-page capture draws the floating "Mark Spot" over the button; the button was clicked normally).
+
+Ran on this head:
+- The card's specs, season review, spot patterns, catches requests and `spec/routing`: 1,442 examples, 0 failures.
+- The card's and season review specs with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`: 82 examples each, 0 failures.
+- `bin/e2e` "my baits" and "season review": 10 of 10, desktop and mobile.
+- `bin/verify --fast`, which runs `bin/spec-for --no-system`: 4,231 examples, 0 failures, 64 pending; Vitest 325.
+- `CI gate`: green on the head, mutation checks included. No card file is in `config/mutation.yml`.
 
 Verdict: pass
 
 ## Visual
-Round 2, 2027-01-01, head `ceb2e691` against main `becd75fa`. Images are in `/tmp/visual-S2F-250-r2/` (this session only).
-Earlier: round 1, pass, head `37aecab9` against `75c67b40`; it noted the touching pills (I-341), fixed since.
+Round 3, 2027-01-01, head `c546a09b` against PR 512's head `2024b4dc` (not main; PR 512 ships first). Images are in `/tmp/visual-S2F-250-r3/` (this session only).
+Earlier: round 1, pass, `37aecab9` against `75c67b40`; round 2, pass, `ceb2e691` against `becd75fa`: also 390, 360 and 320 px, the page without a bait, `season_review` off and the default page list.
 
-Covered:
-- Diff against main at zero pixel count tolerance, light and dark, desktop (1280) and Pixel 7 (412): `/catches` with 20 catches, 1 catch and none, in all four combinations of `my_baits` and `season_review`. Twice with `my_baits` on, once with it off.
-- The default page list, desktop and phone, both flags on, usual 1% tolerance: 20 of 20, twice.
-- No baseline on main, so judged by eye: `/logbook/baits` full and without a bait, both themes. `/catches` and `/logbook/baits` also at 390, 360 and 320 px. Not every image was opened; all were measured: no sideways scroll, no page errors.
-- Not repeated from round 1: 73 baits, posting suspended, the flag-off 404, the app's user agent, `/logbook/2026`.
+Covered, `season_review` on, desktop (1280) and Pixel 7 (412), an angler with 20 catches: `/catches` light and dark, `/logbook/2026` light, `/logbook/baits` light and dark. Compared with `my_baits` on twice, off once; the base against itself was identical first. No sideways scroll and no page errors on any of them.
 
 | Page | Runs | Class | What |
 | --- | --- | --- | --- |
-| `/catches`, `my_baits` off | 1 | none | Pixel-identical to main, season link on or off |
-| `/catches`, both flags on | 2 of 2 | intended | Criterion 6: "The logbook links to the page, next to the season link". Only the new button's own box differs; the season button and the list have not moved. `results-br-on-on-*/` |
-| `/catches`, `season_review` off | 2 of 2 | intended | Same criterion: the button stands alone and the list moves down 56 px. `results-br-off-on-*/` |
+| `/catches`, `my_baits` off | 1 | none | Pixel-identical to the base |
+| `/catches`, `my_baits` on | 2 of 2 | intended | Criterion 6: "The logbook links to the page, next to the season link". Only the new button's own box differs, 8 px right of the season button; nothing else moved. `sheet-catches-phone.png`, `sheet-catches-desktop.png`, `results-on1/`, `results-on2/` |
+| `/logbook/2026`, `my_baits` off and on | 3 of 3 | none | Pixel-identical; its "Log a catch" still goes to PR 512's `/logbook/catches/new` |
+| `/logbook/baits` | 2 | new page | No baseline, judged by eye: matches the season page's cards, type and buttons, readable in dark; a 68-letter bait wraps inside the card on the phone. `sheet-baits-phone.png`, `sheet-baits-desktop.png`, `baits-phone-bottom.png` |
 
-Two-line labels at 320 and 360 px: acceptable, not breakage (`logbook-light-320-360-390-412.png`).
-- Both labels are whole and centred beside their icon, breaking between words ("Your 2026 / season", "Your / baits"). The pills are the same height (52 px), 8 px apart, and stay inside the page edge.
-- `/discover` already does this with the same classes: "Find Anglers" and "Find spots near me" take two lines at 320, 360 and even 390 px (`discover-320-360-390.png`).
-- It is better than round 1's stacked, touching pills. At 390 and 412 px both labels are on one line, 8 px apart; with the season link off, "Your baits" is on one line at every width.
+"Mark Spot" lying over a row is the floating button in a full-page capture; the season page shows the same on the base.
 
-`/logbook/baits` still matches the rest of the app in both themes; a 68-letter bait wraps inside the card at 320 px. `baits-page-phone.png`, `desktop.png` (the floating "Mark Spot" over a row is only the full-page capture; it scrolls clear).
+Not repeated from round 2, as the card's views are unchanged: the narrower widths, the page without a bait, `season_review` off, the default page list.
 
 Verdict: pass
 
@@ -238,6 +240,8 @@ Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, al
 - User data: private and under-review catches reach only their owner; bait text is escaped; nothing new goes to Sentry, analytics or AI.
 
 Round 2, head ceb2e691 on main becd75fa: pass, 0 findings. Same 19 files; only a layout class and a Playwright check are new; PR 513 and PR 488 change nothing here.
+
+Round 3, head c546a09b (card diff 2024b4dc..c546a09b): pass, 0 findings. App and config changes identical to round 2; the two new logbook routes both need sign-in and accepted terms and do not overlap.
 
 ## Conflicts
 Round 2, 2027-01-01. PR 512's head (S2F-241, `2024b4dc`, which contains main `becd75fa`) merged as `c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5` and pushed. PR 517 may reach main only after PR 512.
