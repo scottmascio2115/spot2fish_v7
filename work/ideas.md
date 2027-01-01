@@ -2188,3 +2188,25 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Status: new
 - Evidence: `spec/redis/readiness_spec.rb` stubs `Rails.cache` with an unreachable Redis. If that is the first request of the run, Rack::Attack keeps that store, and later examples see an extra `Redis::CannotConnectError` in Sentry: `spec/sentry/error_context_spec.rb:84` and `spec/requests/skipper_answer_failures_spec.rb:101`. It can turn any branch's CI red by chance.
 - Proposal: set `Rack::Attack.cache.store` before the suite starts (or in that spec, and restore it after), with an example that runs the bad order. Effort S.
+
+## I-310: Offline catch form: unticking Share while Save waits still shares the catch
+- Kind: health
+- Source: review
+- Status: new
+- Problem: with a weak signal, an angler ticks Share, taps Save and unticks it during the up to 20 seconds Save waits. The catch on the phone keeps what was sent, so it goes out shared while the box on the page is unticked. This is by design (S2F-203 round 1: what was tapped is what is sent) and pinned by the unit test "the share box, from %s to %s", but the message never says the waiting catch will be shared.
+- Why anglers would use it: a share can't be taken back once the crew has seen it, and a private catch can always be shared later.
+- Evidence: six of six fresh agents asked "could this change show, send or delete something the user didn't choose?" named it on e6e8a878, 2026-12-31 (work/blog_notes/2027-01-01-adversarial-agents.md). Read from the code, not tried in a browser. The first request may already have reached the server as shared, and the phone can't undo that.
+- Proposal: keep the waiting catch shared only if the box was ticked at the tap and is still ticked when Save gives up; otherwise private. Decide before `offline_catch_queue` goes past admins.
+- Value: medium (gate for pct:25)  ·  Effort: S
+- Risks: when the first request did land as shared, the resend answers "already saved" and the catch stays shared; the message should say so. Touches schema: no. iOS: the web form in the shell.
+
+## I-311: Blog: two small page fixes (Keep reading wording, links in lists)
+- Kind: health
+- Source: review
+- Status: new
+- Problem: a post in no learning path still says "Try another path:" under Keep reading, and links inside list items are told apart by color alone, while links in paragraphs are underlined.
+- Why anglers would use it: readers of the blog can see what is a link.
+- Evidence: blog-page review, 2026-12-31, phone and desktop, light and dark; app/views/blog/show.html.erb.
+- Proposal: drop "another" when there is no path, and underline links in lists too.
+- Value: low  ·  Effort: S
+- Risks: none. Touches schema: no. iOS: no.
