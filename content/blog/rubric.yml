@@ -25,6 +25,10 @@
     - {key: first_hook, question: "Does the summary's first sentence hold something that happened, a surprise or a problem the reader has?"}
     - {key: first_payoff, question: "Does it say what the post found or what the reader takes away, in concrete words?"}
     - {key: first_true, question: "Does the post deliver every part of it?"}
+#
+# Since 2027 Scott's posts open with the point and then tell the story (his
+# choice, 2026-12-31: "The tone" in work/announcements/voice.md), so `opening`
+# takes either one.
 - key: teaching
   name: Teaching
   about: The reader leaves able to do something new in their own app.
@@ -38,7 +42,7 @@
   name: Storytelling
   about: Something happens, it matters, and it changes.
   checks:
-    - {key: opening, question: "Does the first paragraph start inside something that happened?"}
+    - {key: opening, question: "Does the post open with a clear point of its own or inside something that happened, with the story under way by the third paragraph?"}
     - {key: stakes, question: "Is it clear what would be lost if the problem stayed?"}
     - {key: turn, question: "Is there a surprise, a wrong guess or a mistake that changes the direction?"}
     - {key: thread, question: "Does one story run from the first paragraph to the last?"}
