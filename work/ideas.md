@@ -2286,3 +2286,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: the July release (954fc19) made an account for each address typed into the trip form, with the terms marked as agreed. Dropping `trip_emails` (S2F-074) does not touch such accounts, so the address of someone who never signed up may still be stored, and the Anglers directory may list them under a name taken from it. Nobody has checked whether production has any.
 - Proposal: first count them (accounts that never signed in and have no content), counts only; then Scott decides whether to delete them.
 - Risks: user_data_deletion, so Scott approves it. A wrong rule could catch real members who never came back.
+
+## I-292: Test tidy-up after the select menu race
+- Date: 2027-01-01 · Kind: health · Source: reviewer and qa (PR 488) · Status: new
+- Problem: the browser test helper now waits for a select's menu to close, so the journey "spots: Save straight after choosing a visibility ... even when the menu is still closing" no longer tests what its title says. `docs/test_reliability.md` has no row for the race (CI run 53062472263). Two RSpec runs at once on one machine also fail each other's `spec/redis` examples, because both flush the same Redis database, and Ruby crashed once in `spec/support/self_signed_tls_relay.rb:63` (not reproduced).
+- Proposal: make that journey press Save while the menu closes, add the row, and give each worktree its own Redis test database.
+- Risks: tests only.

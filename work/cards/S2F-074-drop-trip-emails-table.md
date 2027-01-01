@@ -1,7 +1,7 @@
 ---
 id: S2F-074
 title: The email addresses once typed into the trip form are deleted for good (trip_emails table dropped)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-074-drop-trip-emails-table
 depends_on: [S2F-072, S2F-073, S2F-062]   # S2F-072 RELEASED (production runs code that never touches trip_emails) and clean for a day; S2F-073 merged (CI accepts this one drop); S2F-062 released (one migration in flight; its migration must already be in the rollback baseline)
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, test, privacy-audit]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: red/medium
+risk: hard_stop/medium
 pr: 488
 ---
 
@@ -312,3 +312,110 @@ Noted, not a gap: the DELETE at `app/models/trip.rb:47` (unchanged line) is run 
 - Also passed: ESLint, tsc, `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`. Not run: `bin/verify --fast` (no Ruby changed).
 - For the orchestrator: main is now 7c71dc62, past the baseline 4f38f388 in `db/rollback_safety.yml`. Check what production runs before merging. Gate results recorded for 16df603d are for the older head.
 - Note on the second guess: in this journey the trip form opens in a frame on a page whose scripts already run, so delaying application.js only slowed the page before it.
+
+## Privacy
+- 2027-01-01 privacy-auditor: **PASS** for PR 488 at head 493054b6c9f690612b152679cac8c9b3fdfc124e against main 7c71dc6288d1444d2cefc1a05d61cf04685a354b. No new findings.
+- Compared with the PR diff passed at 4fc49ed8 (against bd096826): only `e2e/support/journey.ts` (new in the PR) and the `deployed_release` line of `db/rollback_safety.yml` differ in added or removed lines; the merge commit 8216a701 shows no hand resolution.
+- Neither adds an address or personal data: `journey.ts` only makes `chooseOption` wait for the select's `opened` and `closed` events (no logging, no stored or sent data); the yml line is a commit sha.
+- Earlier findings stand: 0 high, 1 medium (accounts made from invites, now idea I-291, needs-scott), 3 low. None blocks the merge. CI results and what production runs were not checked in this pass.
+
+## Migrations (head 493054b6c9f690612b152679cac8c9b3fdfc124e, main 7c71dc62, 2027-01-01)
+Verdict: pass (no new findings; the drop deletes the stored rows for good, as Scott approved on 2026-12-17)
+
+History: pass at 4fc49ed8 on main bd096826 (2026-12-31, section above).
+
+- **Identical to 4fc49ed8** (same blob ids): `db/migrate/20261228100000_drop_trip_emails.rb`, `db/schema.rb`, `script/rollback_safety.rb`, `script/rollback_safety/{migration_roundtrip,seed,journeys}.rb`. `spec/migrations` and `approved_table_drops.yml` show no difference either. Within `db/`, only `deployed_release` in `db/rollback_safety.yml` changed.
+- **Baseline:** 7c71dc6288d1444d2cefc1a05d61cf04685a354b / 20261228090000 matches main's tip (fetched 02:31Z), that commit's `db/schema.rb`, and the live release (`bin/release-watch current`: v341, succeeded, created 01:33:27Z). The drop is the only migration newer than it. Sentry and the v341 watch result were not checked.
+- **Script:** `bin/migration-guard --base 7c71dc62` exit 0, pass, `WARN approved_table_drop`.
+- **Round trip** (own worktree and scratch database, main's schema, 1 trip and 3 stored rows):
+
+| Step | Result |
+| --- | --- |
+| load main's schema, seed | pass |
+| migrate | pass; table absent, trip kept; `db/schema.rb` no diff |
+| rollback 1 | pass; dump equals main's apart from the version line; table back with 0 rows |
+| migrate again | pass; table absent, trip kept; `db/schema.rb` no diff |
+
+- **Not repeated:** the lock measurements and the old-release journeys. The migration and schema are unchanged. The findings above still apply, including the merge order with S2F-241 (its branch was not rechecked) and the brief trip-delete race at deploy; read their bd096826 baseline as 7c71dc62.
+- Scratch database dropped, my worktree removed, `/home/user/wt/S2F-074` left clean at 493054b6.
+
+## Review (head 493054b6c9f690612b152679cac8c9b3fdfc124e, main 7c71dc6288d1444d2cefc1a05d61cf04685a354b, 2027-01-01)
+Verdict: approve
+
+Earlier rounds: 2026-12-31 approve at 4fc49ed8 on bd096826; 2027-01-01 changes at 16df603d (diff-identity rule only).
+
+Findings: none.
+
+**What changed since 4fc49ed8**
+- The card's diff (bd096826..4fc49ed8 against 7c71dc62..493054b6) differs in two places only: `deployed_release` in `db/rollback_safety.yml`, and `e2e/support/journey.ts`. Everything else is line for line the same.
+- Both catch-up merges (cdf219ff, 8216a701) have no hand edits. Main's part is blog content, grading and voice tooling, then `work/` files.
+- Baseline (`db/rollback_safety.yml:11`): main's tip and the live release (v341, succeeded, created 01:33:27Z, still current at 02:45Z). `deployed_schema_version` 20261228090000 matches that commit's `db/schema.rb`.
+- `CI gate` success on this head, including `Playwright e2e`, `Old release on the new schema` and `Deployed schema migrates to this commit`. `bin/migration-guard --base 7c71dc62` exits 0 with the approved-drop warning.
+
+**`chooseOption` (`e2e/support/journey.ts:156-169`)**
+- It listens for `closed` before the click, so the event cannot be missed. The installed select fires it when its close animation finishes; only reopening the menu during the close would cancel it, and no caller does that.
+- Cannot hang for good: with the option click deliberately blocked, the test failed at its 120 s limit, pointing at `journey.ts` line 169 (168 in the committed file) and the calling line. A menu that never closes is a failure, never a pass.
+- All 11 journeys that call it passed here, desktop and phone (22 of 22, one run).
+- Hidden faults: one caller is affected in principle, Optional 1. No assertion was removed or loosened.
+
+Optional:
+1. `e2e/journeys.spec.ts:504` "Save straight after choosing a visibility submits the form even when the menu is still closing": Save is now always pressed after the menu has closed, so the title, its comment (500-503) and the comment at 437-442 are no longer true. Not blocking, because no coverage was lost where measured: with the old helper Save was also pressed after `closed` in 16 of 16 runs (at least 126 ms after). Follow-up: reword them, or make that journey press Save during the close on purpose.
+2. `docs/test_reliability.md` has no row for this flake (CI run 53062472263); add one in the same follow-up.
+3. The runbook and workflow wording notes from the first round still stand.
+
+Before merging: production must still run 7c71dc62.
+
+Review-only principles: 1 ok, 2 n/a, 3 ok (no disabled check added), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 ok, 9 ok (the helper change adds no test; its cause is recorded in Dev), 10 n/a, 11 n/a (no UI change), 12 ok
+
+## QA (head 493054b6c9f690612b152679cac8c9b3fdfc124e, main 7c71dc62, 2027-01-01)
+Second QA round; the first passed criteria 1 to 5 at 4fc49ed8 (section above). Nothing committed.
+
+| Criterion | Result | Ran again on this head | Carried over from 4fc49ed8 |
+| --- | --- | --- | --- |
+| 1. Table, indexes, foreign key gone | pass | `drop_trip_emails_spec.rb`; real migrate from main's schema with stored rows: table gone, `db/schema.rb` unchanged by the dump | Search for leftover relations and constraints |
+| 2. Safe to run twice, lock timeout, audit | pass | `drop_trip_emails_spec.rb`, SQL audit specs; CI "Deployed schema migrates to this commit" success | Local `bin/ci-upgrade-path` |
+| 3. Reversible | pass | `drop_trip_emails_spec.rb`, `rollback_roundtrip_spec.rb`; real rollback and migrate twice | Schema dump compared with main's after rollback |
+| 4. Other tables keep every row | pass | "keeps every row through down and up"; CI upgrade path success | Count and checksum of every table |
+| 5. Production's release works without the table | pass | Browser runs below; CI "Old release on the new schema" success | The same trips and accounts on this branch's code; iOS shell pages; sharing a trip's spot |
+| 6. Post-deploy gate and Sentry watch | not tested | For the release-watcher | |
+
+The migration, its specs and the rollback harness are identical to 4fc49ed8; only `deployed_release` moved.
+
+**Criterion 5, main's code (7c71dc62), desktop and phone**
+- Server running while the table was dropped: open and delete trips that had stored addresses (with and without a creator), create with two spots, delete; delete an account that had such trips, and its shared trip still opens and deletes for the other member. 4 passed.
+- Repeated on the same process after it had served trip and account deletes with the table present: the repo's trip create, trip dates, trip delete and account deletion journeys, 8 passed; again after a restart, 8 passed. In this repeat my own trip script deleted the stored-address trips, then stopped on a name clash in the script (it matched three links), not on the app.
+- No 5xx after the drop and no database error in the server log.
+- Before the drop, the first warm-up on main's freshly started server had 3 of 4 fail: three 500s "Asset material-symbols-outlined.woff2 was not declared to be precompiled", in the first simultaneous page loads. Not seen again. Probably a cold asset cache in the test environment; cause not proven.
+
+**Browser helper fix**
+- Every journey that picks from a select (19, desktop and phone): 38 passed.
+- Trip create journey: 10 of 10 desktop, 10 of 10 phone. No 5xx from the server in either run. Other agents' test runs kept the machine busy during these.
+
+**`bin/verify --fast`: passed on the third run** (3132 examples, 0 failures, 64 pending; rubocop and app map ok).
+- Run 1: 2 failures in `spec/redis/rack_attack_spec.rb`. Another agent's full RSpec run was using the same Redis test database, which these specs flush.
+- Run 2: 1 failure in `spec/redis/tls_spec.rb`, caused by me: I moved the specs to another Redis database and that spec has number 15 written in.
+- `bin/spec-for` ran inside it, without browser specs.
+
+Not run again: the SPEC_CLOCK runs and `spec/system/trips_spec.rb` (CI's system RSpec job is green). `CI gate` is success on this head.
+
+Optional: "spots: Save straight after choosing a visibility ... even when the menu is still closing" now waits for the menu to close first, so its title no longer describes what it does.
+
+Screenshots (this machine only): `/tmp/qa074b/s/shots/`
+
+Verdict: pass
+
+## Risk (head 493054b6c9f690612b152679cac8c9b3fdfc124e, main 7c71dc6288d1444d2cefc1a05d61cf04685a354b, 2027-01-01)
+Verdict: hard_stop (`user_data_deletion`, approved by Scott 2026-12-17; he presses Merge). Not red: `CI gate` is success on this head.
+Earlier round: 16df603d, red (`CI gate` failed on one Playwright journey; cause since fixed in `e2e/support/journey.ts`).
+
+- Tier: medium, 27 structural points: schema 15 (`db/migrate/20261228100000_drop_trip_emails.rb`, `db/schema.rb`), size 12 (15 files, 466 lines).
+- Changed-line coverage: 100% as reported, but 0 of 0 lines measurable (no app or lib code in the diff); tier needs 90%.
+- Hard stop: `user_data_deletion`, `db/migrate/20261228100000_drop_trip_emails.rb` (drops stored user data). No other hard stop; no `gate_integrity` file in the diff.
+- `bin/migration-guard --base 7c71dc62`: pass, `WARN approved_table_drop`.
+- Local `bin/rspec`, full suite including system specs, own database: 7838 examples, 0 failures, 64 pending. The first attempt did not finish: the Ruby interpreter segfaulted (exit 139) in `spec/support/self_signed_tls_relay.rb:63`, a file this PR does not change. One rerun completed. The crash is not explained.
+- CI: `CI gate` success; every check on the head is success or skipped (Playwright e2e, both RSpec jobs, Old release on the new schema, Deployed schema migrates).
+- `e2e/support/journey.ts` (new since 16df603d): adds a wait for the select's `closed` event; no assertion, timeout or retry changed.
+- Baseline: `db/rollback_safety.yml` names 7c71dc62, which is main and what `bin/release-watch current` shows as production (v341, succeeded).
+
+Gaps for QA: none (0).
+Noted, not a gap: the DELETE at `app/models/trip.rb:47` (unchanged line) is run by no spec, as the test schema has no such table; its removal is the card's deferred follow-up.
