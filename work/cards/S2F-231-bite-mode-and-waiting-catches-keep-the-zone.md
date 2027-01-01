@@ -242,3 +242,7 @@ Rollback:
 - Entries waiting on a phone with a `zone`: by the diff, the old sender and waiting card don't read the field, so they are still sent, without a zone, and shown in the phone's time. A page still running the new script may send `caught_at_zone` to the old server, which ignores it for a bite mode tap and already accepts it from the form. Read from the code, not run.
 - Flag `catch_local_time`: turning it off removes the bite page's zone fields, and also returns the S2F-230 form to UTC. Catches already waiting are still sent with their zone.
 - Not a merge blocker: I-262 (privacy policy sentence) is open before the flag goes past admins.
+
+## Catch-up (head c718ae920e6ced9f272da312c88f2e6724ea0b6c, main 589b1e78, 2027-01-01)
+
+Diff identity: same. `bin/catch-up-check --old-base 75c67b40 --old-head 528e6c09 --new-main 589b1e78 --new-head c718ae92` says clean (only the docs/app_map.yml registry changed on both sides). Review, QA, visual and privacy carry over; CI gate and the risk score are read again on this head.
