@@ -5279,6 +5279,17 @@ test.describe('my baits (S2F-250)', () => {
     const [season, own] = boxes;
     expect(season.x + season.width <= own.x || season.y + season.height <= own.y, 'the links do not overlap').toBe(true);
 
+    // Narrower phones wrap them onto two lines: still a gap between the two.
+    for (const width of [360, 320]) {
+      await angler.setViewportSize({ width, height: 844 });
+      await expectFitsScreen(angler);
+      const first = (await angler.getByRole('link', { name: /Your \d{4} season/ }).boundingBox())!;
+      const second = (await baitsLink(angler).boundingBox())!;
+      const gap = Math.max(second.x - (first.x + first.width), second.y - (first.y + first.height));
+      expect(gap, `the links do not touch at ${width} px`).toBeGreaterThanOrEqual(4);
+    }
+    await angler.setViewportSize({ width: 390, height: 844 });
+
     await baitsLink(angler).click();
     await expect(angler).toHaveURL(/\/logbook\/baits$/);
     await expect(angler.getByRole('heading', { level: 1 })).toHaveText('Your baits');
