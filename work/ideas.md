@@ -1494,7 +1494,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-113: My baits: what each lure has caught for you, and a way to tidy up the spellings
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: picked
 - Problem: `catches.bait_used` is free text, so one angler's logbook holds "jig", "Jig & minnow", "jig n minnow" and "pink jig" for the same thing, and the stats built on it (What works here, smart catch form, bite mode bait) split. There's no place that answers "which of my baits actually catches fish, of what, and when?"
 - Why anglers would use it: winter is when anglers reorganize the tackle box and restock for spring. Opening "My baits" shows "Pink tungsten jig: 41 fish, 4 species, best Jan-Feb" and "Crankbait: 3 fish in 2 years", which is what to buy more of and what to stop carrying. On the water, the cleaner bait names make the smart catch form's suggestions right more often.
 - Evidence: market 2026-12-17 section 3 (BassResource journal thread: anglers keep logs to learn what works; "keep it simple or you'll stop"). I-018 (What works here) and I-025 (smart catch form, S2F-100) already fold bait names per spot; this gives the same folding a home across all spots.
@@ -2395,3 +2395,68 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: drop "another" when there is no path, and underline links in lists too.
 - Value: low  ·  Effort: S
 - Risks: none. Touches schema: no. iOS: no.
+
+## I-330: "Does the moon matter for you?": test fishing folklore against your own logbook
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: every angler has heard that fish bite best around the new and full moon, and many fishing apps offer a score built on it. Nobody tells you whether it holds for your fish on your water. Spot2fish holds the dates of your catches and can work out the moon for each, but never puts the two together.
+- Why anglers would use it: on a January evening you open "Does the moon matter for you?" and read: "You logged fish on 41 days. 20 were within 3 days of a new or full moon; chance alone would give about 19. So far, no sign the moon matters for you." You send it to the buddy who won't fish a half moon. Next time you choose a Saturday, you go when you can.
+- Evidence: creative bet (bold: a fishing app willing to say "no pattern"). A USGS-published study of 341,959 muskellunge catches put the moon's largest overall effect at about 5% (https://www.usgs.gov/publications/muskie-lunacy-does-lunar-cycle-influence-angler-catch-muskellunge-esox-masquinongy), so an honest answer is usually "not much". work/market/2026-12-25.md: FishAngler reviewers complain of forecasts that miss on the day. Own code: `MoonPhase` works out any date's phase offline, and our best-times page repeats the folklore.
+- Proposal: Slice 1 (S): an owner-only page linked from the logbook. It counts the different days with a catch, not the fish, so one hot afternoon can't decide it. It compares the share within 3 days of a new or full moon with the share chance would give, and prints both counts. Under 20 days it shows "12 of 20 days logged" and no verdict. The verdict has three plain wordings (no sign, a hint, a clear lean), with the cut-offs fixed in the service and its spec. Slice 2 (S): the same test for weekend against weekday and, for catches with a time zone, morning against evening. No migration, JavaScript, API or AI. Flag `folklore_test`.
+- Value: medium  ·  Effort: S
+- Risks: honesty is the feature. Blank days aren't logged and some anglers go out because of the moon, so the page must say it shows when you logged fish, not when fish bite. Few members may have 20 catch days: count them before carding. Days use `Catch#local_caught_at`; old catches without a zone fall back to UTC, which can shift a day by one but hardly matters in a 7-day window. Private to the owner, and it names no spot. Theme 7 bet (one a month). Overlap: I-018 and I-153 show what happened at spots, I-038 shows tonight's moon; none tests a belief. Admin metric: anglers who opened it with 20 or more days, and the share who logged a catch in the next 14 days.
+
+## I-331: Season bingo: a card of small fishing dares that your logbook stamps for you
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: trophies go to the biggest fish and personal bests get rarer every year, so an ordinary perch on an ordinary Tuesday earns nothing. Anglers settle into the same spot, lure and species, and the app gives them no playful reason to try something else or to log the small ones.
+- Why anglers would use it: your winter card has 16 squares: "a species you've never logged", "fish at two spots in one week", "three species in a day", "a bait you haven't used before", "a fish from a Want to try spot". You need one more for a line, so on Saturday you tie on the spoon that has sat in the box for two years. You log the bluegill, open the card and the square is stamped.
+- Evidence: creative bet (bold: a game against your own habits, not against other anglers). Behaviour 1: every square is filled by a logged catch. work/market/2026-12-17.md: journal keepers stop when logging feels like effort with no payoff. No app in work/market/*.md is described as offering it.
+- Proposal: Slice 1 (M): an owner-only page linked from the logbook, with a 4 by 4 card for the current quarter. Squares are drawn from a committed list of about 25 rules, seeded by angler and quarter, so the card stays the same with nothing stored. Each rule is a small check over the angler's own catches, private ones included, worked out when the page opens. A stamped square links to the catch that filled it. Slice 2 (S): "Your crew's cards", showing only how many squares each mutual follow has stamped, for those who opt in (that needs a column). No migration, JavaScript, API or AI in slice 1. Flag `season_bingo`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: no square may reward something unsafe or illegal: nothing about ice, night, storms, going alone or keeping fish. Every square must be possible in any state that quarter, so name no species. Changing the rule list changes cards in play, so version it by quarter. Load the catches once and check them in Ruby, as `SeasonReview` does. Deleting a catch unstamps its square. The stylesheet budget is tight: use existing classes or a small file of its own. Overlap: I-110 is goals you set, I-064 a weekly streak, I-060 a contest. Admin metric: anglers who opened a card in 7 days, and their catches per week against the four weeks before.
+
+## I-332: See your spot as a stranger sees it
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: an angler who makes a spot public or shares it has to trust us about what others see. The pin is rounded for strangers, but the name and description are shown exactly as typed. "Culvert pool, 200 yards north of the Hwy 12 bridge" gives the spot away whatever we do to the pin, and nothing ever shows the owner that.
+- Why anglers would use it: before telling anyone about your crappie hole, you tap "See what others see". The page shows a stranger's view: the rounded pin sitting a quarter mile off in the trees, the name, the description. You notice that the description mentions the bridge, tap Edit and take it out. Now you're happy to leave the spot public.
+- Evidence: creative bet, backed by work/market/2026-12-15.md: exact locations shown by default are a repeated complaint about the biggest app, and spot burning is a loud worry. Own code: `Spot#display_lat/display_long` round for non-owners, while `spots/_spot.html.erb` prints `spot.name`, `spot.text` and `spot.strategy` unchanged to everyone who can open the spot.
+- Proposal: Slice 1 (S): an owner-only page off the spot page, `GET /spots/:id/seen-by`, with two plain sections. "Any angler" shows the card with the rounded pin, or "Nobody else can open this spot" when it isn't public. "Anglers you shared it with" lists their names and says they get the exact pin. Above it: "We round the pin. We can't round your words, so check the name and description for landmarks", with an Edit link. It uses the existing mini-map controller. Slice 2 (S): the same view linked beside the visibility choice on the spot form. No migration, new JavaScript, API or AI. Flag `spot_seen_by`.
+- Value: high  ·  Effort: S
+- Risks: the preview must match what strangers really get, or it is worse than nothing. Render it through the same partial and the same `display_*` methods with a viewer who has no access, and add a request spec comparing it with a real stranger's page. The card partial reads `current_user` today, so it needs a viewer passed in; that touches a card used on many pages. Only an owner may open the page; anyone else gets the same answer as for a missing spot. A verified house spot shows its exact pin to all, and the text must say so. Some owners will make spots private after looking, which is the right outcome. Overlap: I-024 is public marketing copy and I-175 is about catch links. Admin metric: owners who opened it in 7 days, and how many edited that spot within a day.
+
+## I-333: Put the trip in your phone's calendar
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: a trip in Spot2fish lives only in Spot2fish. The calendar that decides whether Saturday is free, the one the family looks at, knows nothing about it, so the angler types the trip in twice or double-books it. Nothing brings them back to the trip page, with its forecast, as the day gets close.
+- Why anglers would use it: you make "Opening weekend" in March for a weekend in May, tap "Add to calendar", and it sits on your phone beside the dentist and the school play. Two days before, the phone reminds you. You tap the link in the event and land on the trip page with the forecast and your spots.
+- Evidence: creative bet. Behaviour 2 (a reason to come back between trips) without sending an email or push. Own code: `Trip` has a name, `start_date` and `end_date`, and the forecast card only appears within 7 days of the trip, when nothing prompts the angler to look. Calendar files follow an open standard, iCalendar (RFC 5545), and need no outside service.
+- Proposal: Slice 1 (S): an "Add to calendar" button on the trip page for its members, linking to `GET /trips/:id/calendar`, which returns a one-event `.ics` file: trip name, all-day dates, a link to the trip page and a reminder two days before. Small enough to write by hand in a service with a spec, so no new gem. Slice 2 (S): the same button in the message shown after creating a trip. No migration, JavaScript, API or AI. Flag `trip_calendar`.
+- Value: medium  ·  Effort: S
+- Risks: calendars are often shared with family or work, so leave out spot names, places and coordinates, and say so beside the button. The trip name goes in as typed. Members only; anyone else gets a 404. Escape and fold the trip name as the standard asks, so a comma or line break can't add fields to the event. All-day events end on the day after the last day, an easy off-by-one. The file is a copy: deleting the trip doesn't remove the event. The iOS shell may not open a downloaded calendar file, so hide the button in the app until it is tested there. Reach is limited to anglers who make trips: check how many were created in the last 30 days. Overlap: I-061 is an email reminder about a spot and I-202 a safety message. Admin metric: calendar files downloaded in 7 days against trips created, and trip pages opened in the two days before a trip.
+
+## I-334: Free fishing days: when you can take a friend fishing without a licence, state by state
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: most states have a few days a year when no licence is needed. It is the cheapest way to bring a friend or a kid along, and people find out the week after. The dates are spread over 50 agency sites, and Take Me Fishing, a big beginner site, is closing. We have a public page for each state with spots and say nothing about it.
+- Why anglers would use it: you search "free fishing day Wisconsin 2027" and land on a page that says January 16-17 and June 5-6, links the DNR's own page, and lists public spots in Wisconsin. You text it to your brother-in-law, who has been asking to come. He saves the pier you'll meet at, and that is his first spot.
+- Evidence: creative bet on the search demand (no volume checked). Wisconsin gives January 16-17 and June 5-6, 2027, for residents and visitors (https://dnr.wisconsin.gov/topic/Fishing/AnglerEducation/FreeFishingWeekend.html). North Dakota lists December 26-27, 2027, for residents only (https://gf.nd.gov/calendar/2027-ice-fishing-free-fishing-days). A 2026 roundup by a charter-booking company covers nearly every state but disagrees with itself on two of them (https://fishingbooker.com/blog/free-fishing-days/), so there is room for a careful one. work/market/2026-12-25.md section 4: Take Me Fishing is closing.
+- Proposal: Slice 1 (S): a public page, `/free-fishing-days`, built from a committed `db/data/free_fishing_days.yml`: state, dates, who they cover, one line of exceptions, the agency's page and a `checked_on` date. Start with 10 to 15 states whose 2027 dates are on the agency's own page; the rest say "not announced yet" with a link. Coming dates are listed first and each state links to its `/fishing-spots/state/:state` page. Slice 2 (S): one line on each state page ("Next free fishing days: June 5-6") and a mention in the FAQ's licence answer. No migration, JavaScript, API or AI. Flag `free_fishing_days`.
+- Value: medium  ·  Effort: S
+- Risks: a wrong date could get someone a ticket. Every entry needs a person to check it against the agency page, never a roundup, and the page must say that size, bag and trout rules still apply and the agency has the last word. Hide past dates automatically, and add the yearly check to `/seo-refresh`, since stale dates are worse than none. Nothing is fetched at run time. Logged-out visitors see nothing until the flag is fully on, so add the sitemap entry then. Use existing styles: the public stylesheet is near its budget. Many readers will be beginners, who aren't this quarter's target, so aim the copy at the angler bringing them. Overlap: I-030 links each state's rules; if both ship, use one file per state. Admin metric: signups that start on this page in 7 days, and the share who save a spot or log a catch within 7 days.
+
+## I-340: The spot form doesn't say that a public spot's name and description are shown as typed
+- Kind: health
+- Source: judge (2027-01-01, from scoring I-332)
+- Status: new
+- Problem: the spot form says public spots show "approximate coordinates (about a kilometer)". It doesn't say that the name and description are shown word for word, or that public spots also have a page anyone can open without an account. A landmark in the description can give away the spot.
+- Evidence: read in the code: app/views/spots/_form.html.erb (the text under "Who can see this spot?"), app/views/spots/_spot.html.erb, app/views/public_spots/show.html.erb. No angler has reported it.
+- Proposal: add one or two plain sentences to that text, such as "Your spot's name and description are shown as you typed them, so leave out landmarks." This is the cheapest part of I-332 and needs no new page.
+- Value: medium  ·  Effort: S
+- Risks: the wording must match the privacy policy. Touches schema: no. iOS: the web form in the shell.
