@@ -1494,7 +1494,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-113: My baits: what each lure has caught for you, and a way to tidy up the spellings
 - Kind: feature
 - Source: brainstormer
-- Status: picked
+- Status: carded
 - Problem: `catches.bait_used` is free text, so one angler's logbook holds "jig", "Jig & minnow", "jig n minnow" and "pink jig" for the same thing, and the stats built on it (What works here, smart catch form, bite mode bait) split. There's no place that answers "which of my baits actually catches fish, of what, and when?"
 - Why anglers would use it: winter is when anglers reorganize the tackle box and restock for spring. Opening "My baits" shows "Pink tungsten jig: 41 fish, 4 species, best Jan-Feb" and "Crankbait: 3 fish in 2 years", which is what to buy more of and what to stop carrying. On the water, the cleaner bait names make the smart catch form's suggestions right more often.
 - Evidence: market 2026-12-17 section 3 (BassResource journal thread: anglers keep logs to learn what works; "keep it simple or you'll stop"). I-018 (What works here) and I-025 (smart catch form, S2F-100) already fold bait names per spot; this gives the same folding a home across all spots.
