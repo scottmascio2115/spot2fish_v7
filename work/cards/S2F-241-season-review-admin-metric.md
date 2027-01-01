@@ -129,3 +129,34 @@ Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok (fai
 Optional:
 1. `spec/requests/season_reviews_spec.rb:41`: `log_links` matches only the exact new href, so "no log button while posting is suspended" would miss a plain `/catches/new` link. `a[href^='/catches/new']` in the two empty checks would catch both.
 2. `app/controllers/catches_controller.rb:119`: the flag name is now read from a list, and the `season_review` registry entry does not list this file (the card forbids editing it). When either flag is retired, `FROM_LINKS` must be updated too, or `from_link` reads an unset flag as off in production and the marker stops while specs stay green. Worth a line in the retirement card.
+
+## QA
+Verdict: pass
+
+Round 1, 2027-01-01, head `f25d8c954707866f33674b7043f0d68821fff8fa`, no findings against the card. Nothing was committed or pushed.
+
+| # | Criterion | Result | Evidence |
+| :-- | :-- | :-- | :-- |
+| 1 | Opening is recorded, at most once an hour | pass | The four named request examples and the unit example pass. By hand: `season_review_seen_at` went from NULL to the time of the visit, `updated_at` did not move, and a reload wrote nothing. 2024, 2030 and 9999 gave 404 and stayed NULL; flag off gave 404 and NULL. |
+| 2 | Catch from the button is marked | pass | Named specs and the journey pass (desktop and phone). By hand: both buttons (thin year on desktop, full page on a phone) saved `season_review`, the thin one after a first save refused with 422. The plain form saved NULL. "Log a catch here" saved `spot_patterns`, flag on and off. Editing kept the marker. Flag off: no hidden field, and a forced `from=season_review` was not marked. |
+| 3 | `/admin` panel | pass | The panel matched separately written SQL at every step: 0/0/0/0%, 1/0/0/0% after opening, 1/1/1/100% after the save, 2/2/2/100% after the second angler. With planted rows on both sides of 28 days plus a house and a test account: 6/5/4/67%, also the figure worked out by hand. Flag off on cleared data: zeros, also after trying to add some. Screenshots: `/mnt/project-files/season-review/S2F-241-panel-desktop.png`, `S2F-241-panel-phone.png`. |
+| 4 | Member refused `/admin` | pass | `e2e/pages.spec.ts` "admin pages are refused to a member" and the request examples pass. By hand: a member lands on the home page, signed out on sign-in. |
+| 5 | Migration adds one empty column | pass | Migration spec, `verify_data_spec` and `bin/migration-guard` pass here. Upgrade path and Rollback safety were read as green in CI on this head, not run here. |
+
+**What ran**
+- `bin/verify --fast`: passed, with the extra spec below in place (4123 examples, 0 failures, 64 pending; Vitest 310 passed). It runs `bin/spec-for --no-system`; the two mapped browser spec files were run separately: `spec/system/catches_spec.rb` passes (18 examples); `spec/system/native_app_variant_spec.rb` has 1 failure of 6, see the notes.
+- The eight touched spec files plus the extra one under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`: 524 examples, 0 failures each.
+- `bin/e2e` on port 3043, season review, spot patterns, smart catch form and admin: 17 passed.
+- `bin/lint`, `bin/tests-accompany-code` and Brakeman: passed. `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed.
+- 17 faults put in by hand (window 27 and 29 days, no flag check, raw param, marker lost on a failed save, recording before the 404, wrong tile figure and others): every one failed a spec. The extra spec was not among the specs run for this.
+- `CI gate`: success on this head.
+
+**Extra tests, not on the branch:** `/mnt/project-files/season-review/S2F-241-extra-specs.patch` (8 request examples and the app map line; applies to this head). Covers signed out, terms not agreed, suspended angler, Turbo submit, one `client_uuid` sent twice, `logged_via` inside `catch[...]`, the admins stage, and the flag going off. Its suspended example closes the reviewer's Optional 1.
+
+**Notes, none blocking**
+- Turning the flag off does not clear the panel: openings and catches from before stay until they are 28 days old. "Zeros while the flag is off" is true only if it was never on.
+- Admins count as anglers, so at the admins stage the panel shows Scott's own visits. Start the 4-week reading from the day members get the page.
+- `spec/system/native_app_variant_spec.rb:53` (iOS variant, sign out from the More menu) fails on this machine: still on `/menu` after pressing sign out. It failed 3 of 3 runs here on this head and 3 of 3 on `origin/main`'s code, so this card did not cause it. `RSpec (system)` is green in CI on this head. Cause not found.
+- Already there, outside this card: saving a catch without a species says "Please fix the highlighted fields below." but highlights nothing. The error sits on `fish`, the field asks for `fish_id`. Shot: `S2F-241-failed-save.png`. Worth an idea.
+
+History: none (first round).

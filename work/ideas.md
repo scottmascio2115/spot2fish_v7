@@ -2340,3 +2340,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: Slice 1 (M): two additive tables, `trip_calls` (user_id, day, part of day, trip_id nullable, timestamps) and `trip_call_replies` (call, user, answer nullable, timestamps, unique on call and user). The angler picks a day in the next 7 and morning, afternoon or all day, then ticks up to 8 anglers who follow each other with them. No place and no free text. Those anglers see a small card above the "All" feed until they answer or the day passes; the asker sees the answers. "Make it a trip" opens the trip form with the day filled in, and saving adds those who said "I'm in". One open call per angler. Slice 2 (S): "Thinking of going again?" on an ended trip, with the same crew ticked. Flag `whos_in`.
 - Value: medium  ·  Effort: M (slice 1)
 - Risks: it tells people when someone won't be home, so only the anglers ticked may see it: never the feed at large, a profile or a public page, and delete calls after the day passes. Being added to a trip shows its spot cards, and today those give a member even a private spot's name and rounded location (`spots/_spot.html.erb`), so the asker must be told that before saving, and the privacy-auditor must check it. Blocks both ways end a call for that pair, and unfollowing removes it. With no push or email, a Wednesday question may be read on Sunday; if slice 1 shows late answers, an opt-in push is its own idea. The card sits outside the feed's seed and paging, like `WelcomeBackCard`. It needs buddies already in the app, so check how many anglers have two or more mutual follows before carding. Answering isn't "active" by the strategy's definition. Overlap: I-039 invites people who aren't members by link and I-112 is the gear list. Admin metric: calls in 7 days, the share with a yes, and how many of those anglers logged a catch within 3 days of the day.
+
+## I-285: Saving a catch without a species says to fix the highlighted fields, but highlights nothing
+- Kind: health
+- Source: qa (S2F-241, 2026-12-31)
+- Status: new
+- Problem: on the catch form, a save without a species shows "Please fix the highlighted fields below." and no field is marked. The angler has to guess what is missing. The error is stored on `fish`, while the form field asks for errors on `fish_id`.
+- Proposal: show the species error on the species field, with a request spec and the e2e journey for a refused save.
+- Evidence: seen by QA on `bd096826` code; screenshot `/mnt/project-files/season-review/S2F-241-failed-save.png`.
+- Value: medium
+- Effort: S
+- Risks: none
