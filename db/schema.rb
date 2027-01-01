@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "cube"
   enable_extension "earthdistance"
@@ -110,6 +110,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_100000) do
     t.string "logged_via"
     t.uuid "client_uuid"
     t.boolean "sent_late", default: false, null: false
+    t.string "caught_at_zone"
     t.index ["caught_at"], name: "index_catches_on_caught_at"
     t.index ["fish_id"], name: "index_catches_on_fish_id"
     t.index ["spot_id"], name: "index_catches_on_spot_id"
@@ -515,15 +516,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_100000) do
     t.index ["user_id", "timestamp"], name: "index_throttle_logs_on_user_id_and_timestamp"
   end
 
-  create_table "trip_emails", force: :cascade do |t|
-    t.string "email", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.bigint "trip_id"
-    t.index ["email"], name: "index_trip_emails_on_email"
-    t.index ["trip_id"], name: "index_trip_emails_on_trip_id"
-  end
-
   create_table "trip_users", id: false, force: :cascade do |t|
     t.bigint "trip_id", null: false
     t.bigint "user_id", null: false
@@ -650,7 +642,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_100000) do
   add_foreign_key "spot_shares", "users"
   add_foreign_key "spot_trips", "spots", on_delete: :cascade
   add_foreign_key "spot_trips", "trips", on_delete: :cascade
-  add_foreign_key "trip_emails", "trips"
   add_foreign_key "trip_users", "trips", on_delete: :cascade
   add_foreign_key "trip_users", "users", on_delete: :cascade
   add_foreign_key "trips", "users", column: "creator_id", on_delete: :nullify

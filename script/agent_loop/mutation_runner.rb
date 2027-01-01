@@ -16,7 +16,9 @@ module AgentLoop
     class Runner
       WORKER = File.expand_path('mutation_worker.rb', __dir__)
       # Not needed to run the specs; left out of the copies to keep them small.
-      SKIPPED = %r{\A(?:ios|e2e|docs|work|\.claude|\.github|node_modules|vendor/bundle|tmp|log|coverage)/}
+      # work/announcements/ stays: /admin reads the posts in it (voice.rb).
+      SKIPPED = %r{\A(?:ios|e2e|docs|work(?!/announcements/)|\.claude|\.github|
+                      node_modules|vendor/bundle|tmp|log|coverage)/}x
       # Git-ignored, but the app or its specs need them: linked, not copied.
       LINKED = %w[node_modules config/master.key].freeze
       LINKED_CONTENTS = %w[app/assets/builds].freeze
@@ -281,11 +283,12 @@ module AgentLoop
 
     def cli(argv, out: $stdout, err: $stderr)
       options = { config: 'config/mutation.yml', jobs: 4, budget: 780, subjects: [], mutant: nil, shard: nil,
-                  list: false }
+                  list: false, unlisted: false, try: nil, specs: [] }
       parser(options).parse!(argv)
       subjects = Config.load(options[:config])
-      subjects = subjects.select { |subject| options[:subjects].include?(subject.file) } if options[:subjects].any?
-      raise ArgumentError, 'no such subject in the config' if subjects.empty?
+      return unlisted(subjects, out) if options[:unlisted]
+
+      subjects = chosen(subjects, options)
       return list(subjects, out) if options[:list]
 
       report = Runner.new(subjects:, log: err, **options.slice(:jobs, :budget, :mutant, :shard)).call
@@ -294,6 +297,44 @@ module AgentLoop
     rescue ArgumentError, Errno::ENOENT, RuntimeError => e # OptionParser errors are RuntimeErrors
       err.puts "mutation-test: #{e.message}"
       2
+    end
+
+    def chosen(subjects, options)
+      return [tried(subjects, options)] if options[:try]
+
+      picked = subjects
+      picked = subjects.select { |s| options[:subjects].include?(s.file) } if options[:subjects].any?
+      raise ArgumentError, 'no such subject in the config' if picked.empty?
+
+      picked
+    end
+
+    # A file that is not in the config, mutated against the named specs, so its
+    # survivors are known before it is added.
+    def tried(subjects, options)
+      file = options[:try]
+      raise ArgumentError, "#{file} is not a file of this repository" unless repository_file?(file)
+      raise ArgumentError, "#{file} is already in config: use --subject" if subjects.any? { |s| s.file == file }
+      raise ArgumentError, '--try needs at least one --spec' if options[:specs].empty?
+
+      Subject.new(name: file, file:, specs: options[:specs], only: [], equivalent: {})
+    end
+
+    # Listed by git under exactly this name: the worker writes the mutants to
+    # this path in its copy, so `..` or a linked file could reach a real one.
+    def repository_file?(file)
+      files, status = Open3.capture2('git', 'ls-files', '-co', '--exclude-standard', '-z')
+      raise 'git ls-files failed' unless status.success?
+
+      files.split("\0").include?(file) && File.file?(file) && !File.symlink?(file)
+    end
+
+    # The critical files (spec/coverage/floor.rb) no subject covers yet: what
+    # the weekly mutation-tester agent picks from.
+    def unlisted(subjects, out)
+      require_relative '../../spec/coverage/floor'
+      out.puts CoverageFloor::CRITICAL_FILES.keys - subjects.map(&:file)
+      0
     end
 
     def list(subjects, out)
@@ -307,11 +348,14 @@ module AgentLoop
 
     def parser(options)
       OptionParser.new do |opts|
-        opts.banner = 'usage: bin/mutation-test [--subject FILE ...] [--mutant ID] [--shard K/N] ' \
-                      '[--jobs N] [--budget SECONDS] [--list]'
+        opts.banner = 'usage: bin/mutation-test [--subject FILE ... | --try FILE --spec FILE ...] ' \
+                      '[--mutant ID] [--shard K/N] [--unlisted] [--jobs N] [--budget SECONDS] [--list]'
         opts.on('--subject FILE', 'only this file from config/mutation.yml (repeatable)') do |v|
           options[:subjects] << v
         end
+        opts.on('--try FILE', 'a file that is not in the config, with --spec') { |v| options[:try] = v }
+        opts.on('--spec FILE', 'a spec that must kill the mutants of --try (repeatable)') { |v| options[:specs] << v }
+        opts.on('--unlisted', 'print the critical files that are not in the config') { options[:unlisted] = true }
         opts.on('--mutant ID', 'only the mutant with this id') { |v| options[:mutant] = v }
         opts.on('--shard K/N', %r{\A([1-9]\d*)/([1-9]\d*)\z}, 'run the K-th of N equal parts') do |_, index, of|
           raise OptionParser::InvalidArgument, 'K must be between 1 and N' if index.to_i > of.to_i

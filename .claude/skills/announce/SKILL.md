@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 1. Spawn the `announcer` subagent with the source in its prompt.
 2. When it returns, check the images yourself, do the blind read in `work/announcements/voice.md`, then show Scott the path, the full `## Post` section and the images.
-3. Offer edits (tone, length, hook). Apply them to the same file and re-run `bin/linkedin-post check <draft>`.
+3. Offer edits (topic line, tone, length, hook). Apply them to the same file and re-run `bin/linkedin-post check <draft>`.
 4. Only if Scott says to post it: set `status: approved` and `approved_by: scott`, then `bin/linkedin-post publish <draft> --scott-approved` and show him the post URL. Pacing (two a week) still applies; ask him before going past it.
 
 Hard rule: never post without Scott's own words asking for it in this conversation. Blog posts and their LinkedIn posts follow the `blog-post` skill. The feature loop never drafts or posts.

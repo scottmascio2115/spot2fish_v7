@@ -190,6 +190,36 @@ RSpec.describe 'Admin::Dashboard', type: :request do
       end
     end
 
+    # Scott, 2026-12-29: a score from A to F for each blog post on the admin page.
+    context 'with the blog post grades' do
+      let(:panel) { response.parsed_body.at_css('#blog-grades') }
+
+      before { sign_in admin }
+
+      it 'shows a letter for every category of each graded post, and what would raise it' do
+        get admin_root_path
+
+        graded = BlogGrade.for_all_posts.find(&:graded?)
+        row = panel.css('tbody tr').find { |tr| tr.at_css('th').text.include?(graded.post.title) }
+        expect(panel.css('thead th').map(&:text))
+          .to eq(['Post', 'Overall', 'First impression', 'Teaching', 'Storytelling', 'Writing', 'Professionalism',
+                  'Hireability', 'Impress', 'Proof', 'Easy to read'])
+        expect(row.css('td').map { |td| td.text.strip })
+          .to eq([graded, *graded.categories].map { |part| "#{part.letter}\u00A0#{part.score.floor}" })
+        expect(panel.text).to include(graded.categories.flat_map(&:to_improve).first.fix)
+        expect(panel.css('tbody tr').size).to eq(BlogPost.all.size)
+      end
+
+      it 'says so when a post has no grade for its current text' do
+        allow(BlogGrade).to receive(:answers).and_return({})
+
+        get admin_root_path
+
+        expect(panel.css('tbody tr').map { |tr| tr.at_css('td').text }).to all(include('Not graded yet'))
+        expect(panel.css('.m3-chip')).to be_empty
+      end
+    end
+
     it 'a member is refused /admin' do
       post_bite_report(create(:user), at: now - 1.day)
       sign_in create(:user)

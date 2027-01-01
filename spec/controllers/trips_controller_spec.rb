@@ -173,7 +173,7 @@ RSpec.describe TripsController, type: :controller do
         post :create, params: valid_params
       end.to change(Trip, :count).by(1)
 
-      expect(ActiveRecord::Base.connection.select_value('SELECT COUNT(*) FROM trip_emails')).to eq(0)
+      expect(ActiveRecord::Base.connection.table_exists?('trip_emails')).to be(false)
       expect(response).to redirect_to(trips_path)
     end
 

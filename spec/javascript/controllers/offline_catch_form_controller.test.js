@@ -23,7 +23,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 // catches/_form.html.erb with native fields. The parts the controller needs
 // are checked on the real one in spec/requests/offline_catch_queue_spec.rb.
 const FORM = "[data-controller~=offline-catch-form]"
-const page = ({ prefill = true } = {}) => `
+const page = ({ prefill = true, zone = null, opened = OPENED } = {}) => `
   <div id="spinner"></div><div id="flash"></div>
   <div id="new_catch"><form method="post" action="/catches" enctype="multipart/form-data"
       data-controller="file-preview offline-catch-form${prefill ? " catch-prefill" : ""}"
@@ -44,7 +44,8 @@ const page = ({ prefill = true } = {}) => `
         <li role="option" data-value="2" data-label="Walleye" data-action="click->combobox#select">Walleye</li></ul></div>
     ${prefill ? `<p data-catch-prefill-target="note"><span data-catch-prefill-target="spotNote">Spot from your last catch: Secret Cove.</span>
       <span data-catch-prefill-target="baitNote">Bait from your last catch there: Worm.</span></p>` : ""}
-    <input label="x" type="datetime-local" name="catch[caught_at]" value="${OPENED}">
+    <input label="x" type="datetime-local" name="catch[caught_at]" value="${opened}">
+    ${zone === null ? "" : `<input type="hidden" name="catch[caught_at_zone]" value="${zone}">`}
     <input label="x" name="catch[weight]"><input label="x" name="catch[length]">
     <input label="x" name="catch[bait_used]" ${prefill ? 'value="Worm" data-catch-prefill-target="bait"' : ""}>
     <input label="x" name="catch[weather_conditions]"><textarea label="x" name="catch[notes]"></textarea>
@@ -580,6 +581,74 @@ describe("offline_catch_form_controller", () => {
       expect(posts[1]).toMatchObject({ "catch[notes]": "By the dock" })
       expect(posts[1]).not.toHaveProperty("late")
       expect(localStorage).toHaveLength(0)
+    })
+  })
+
+  // S2F-230: catch_zone_controller.js opened "When?" in the phone's own time.
+  describe("\"When?\" is the phone's time when the form has a zone", () => {
+    const openIn = async (zone, opened, now) => {
+      process.env.TZ = zone
+      expect(new Date().getTimezoneOffset()).not.toBe(0)
+      if (now) vi.setSystemTime(new Date(now))
+      await open({ zone, opened })
+    }
+
+    it("a local time is queued as its moment", async () => {
+      await openIn("America/Los_Angeles", "2026-05-31T23:00")
+      fill()
+      noAnswer()
+      await tapSave(noSignal)
+      // With its zone since S2F-231.
+      expect(waiting()).toMatchObject([{ caught_at: "2026-06-01T06:00:00.000Z", zone: "America/Los_Angeles" }])
+      expect(server.calls[0].body.catch).toMatchObject({ caught_at: "2026-06-01T06:00:00.000Z", caught_at_zone: "America/Los_Angeles" })
+    })
+
+    it("the cleared form shows the phone's time", async () => {
+      await openIn("America/Los_Angeles", "2026-05-31T23:00")
+      fill()
+      vi.setSystemTime(new Date("2026-06-01T09:41:59Z"))
+      noAnswer()
+      await tapSave(noSignal)
+      expect([field("caught_at").value, field("caught_at").getAttribute("value")]).toEqual(["2026-06-01T02:41", "2026-06-01T02:41"])
+      expect(field("caught_at_zone").value).toBe("America/Los_Angeles")
+    })
+
+    it.each([
+      ["America/New_York", "2026-11-01T01:30", "2026-11-01T05:30:00.000Z", "2026-11-01T12:00Z"],
+      ["America/Los_Angeles", "2026-11-01T01:30", "2026-11-01T08:30:00.000Z", "2026-11-01T12:00Z"],
+      ["America/New_York", "2026-03-08T02:30", "2026-03-08T07:30:00.000Z", "2026-03-08T12:00Z"],
+      ["America/Los_Angeles", "2026-03-08T02:30", "2026-03-08T10:30:00.000Z", "2026-03-08T12:00Z"],
+    ])("reads both clock changes as the server does: %s, %s", async (zone, typed, moment, now) => {
+      await openIn(zone, typed, now)
+      fill()
+      noAnswer()
+      await tapSave(noSignal)
+      expect(waiting()).toMatchObject([{ caught_at: moment }])
+    })
+
+    it("an empty When? is still not queued", async () => {
+      await openIn("America/Los_Angeles", "2026-05-31T23:00")
+      fill({ caught_at: "" })
+      await tapSave(noSignal)
+      expect([status(), waiting()]).toEqual([NOT_SAVED, []])
+    })
+
+    it.each([["the future", "2026-05-31T23:06"], ["over 7 days ago", "2026-05-24T22:59"]])("a time in %s is not queued", async (_when, time) => {
+      await openIn("America/Los_Angeles", "2026-05-31T23:00")
+      fill({ caught_at: time })
+      await tapSave(noSignal)
+      expect([status(), waiting()]).toEqual([NOT_SAVED, []])
+    })
+
+    it("a blank zone (none from the browser) leaves the time in UTC", async () => {
+      process.env.TZ = "America/Los_Angeles"
+      await open({ zone: "" })
+      fill()
+      noAnswer()
+      await tapSave(noSignal)
+      expect(waiting()).toMatchObject([{ caught_at: OPENED }])
+      expect(waiting()[0]).not.toHaveProperty("zone")
+      expect(field("caught_at").value).toBe(OPENED)
     })
   })
 

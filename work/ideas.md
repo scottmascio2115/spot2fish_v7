@@ -405,7 +405,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-037: Your season on the water: a private year-in-review from your own logbook
 - Kind: feature
 - Source: brainstormer
-- Status: new
+- Status: carded (S2F-240, S2F-241; judge 2026-12-30, 3.7; slice 1 without the feed card, streak and cache, conditions in work/decisions.md)
 - Problem: a season of logging ends with nothing to show for it. The logbook is a list, the Trophy Case belongs to a handful of anglers, and nobody looks back at what the year taught them. The BassResource "do you keep a log" thread in the market report says loggers stop when the effort doesn't pay off.
 - Why anglers would use it: in late December or a January cabin-fever evening, you open "Your 2026 on the water": 63 catches, 9 species, best month September, your most-fished spot and what worked there, your top three baits, your biggest fish of each species, your longest run of weeks with a catch, and the first and last fish of the year. At the bottom: "Missing a fish? Log it" and "Start your 2027 log". It turns a year of taps into a story you want to keep adding to.
 - Evidence: creative bet, timed to the calendar (today is 2026-12-16, and Q1 is when anglers plan the new season). work/market/2026-12-16.md section 3 (logging motivation fades; the anglers who keep going say it helps them compare seasons) and section 4 (ASA/OIA 2026: fishing is becoming occasional, 68% fish 11 times a year or fewer, so the log needs a payoff and a reason to return between trips). Catches carry everything needed (`caught_at`, `fish_id`, `spot_id`, `bait_used`, `length`, `weight`, indexed on `[user_id, caught_at]`).
@@ -876,6 +876,28 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: low  ·  Effort: S
 - Risks: none for anglers (already on for everyone); only a spot's owners may ever see the mark. Touches schema: no. iOS: no.
 
+## I-260: Retire flag delete_confirm
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `delete_confirm` (the "are you sure?" question before deleting a catch, spot or trip, S2F-210) has been on for everyone since 2026-12-25T10:01:39Z, more than 3 days, and its pct:25 -> on watch was healthy. `bin/flag cleanup` (run 2026-12-28 12:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main b3502a5: stage on, cleanup "on for everyone for 3 days".
+- Proposal: always render the question: drop the `FeatureFlag.enabled?(:delete_confirm, current_user)` condition, keeping the text, in app/views/catches/edit.html.erb, app/views/spots/edit.html.erb and app/views/trips/show.html.erb. Remove the flag-off examples and the flag stubs in spec/requests/ (catches, spots, trips); keep the "on" examples, the system specs and the e2e journeys green. Drop the flag wording from docs/app_map.yml and the spec and e2e comments. Delete its `docs/feature_flags.yml` entry.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone). Touches schema: no. iOS: no code (the shell shows the same web question).
+
+## I-300: Retire flag spot_light_times
+- Kind: health
+- Source: flag-rollout
+- Status: new
+- Problem: `spot_light_times` (the "Light and moon" card on a spot's page, S2F-220) has been on for everyone since 2026-12-27T18:54:29Z, more than 3 days, and the Sentry check over its pct:25 -> on watch window was healthy. `bin/flag cleanup` (run 2026-12-30 21:44Z) lists it as `retire`. A flag that never changes again is dead code.
+- Why anglers would use it: they don't see it; fewer flags keep the code simpler, so features ship faster.
+- Evidence: `bin/flag cleanup` on origin/main c0485d9: stage on, cleanup "on for everyone for 3 days".
+- Proposal: in app/services/light_times.rb, `visible_to?` keeps only the usable-position check; `mark_shown!` still records owners only. Drop the flag wording in its comments, in app/views/admin/dashboard/_light_times.html.erb, docs/app_map.yml and the e2e/journeys.spec.ts comments. Remove the flag-off examples and the `FeatureFlag` stubs for it in spec/services/light_times_spec.rb, spec/requests/spot_light_times_spec.rb and spec/requests/admin_spec.rb; keep the "on" examples and e2e journeys green. Delete its `docs/feature_flags.yml` entry. Keep the card, the column and the /admin panel. I-220 (phone layout) is separate.
+- Value: low  ·  Effort: S
+- Risks: none for anglers (already on for everyone); the card must keep using the position the viewer may see. Touches schema: no. iOS: no.
+
 ## I-172: "Delete catch" sits half under the bottom nav on phones, and a delete leaves you on a page for something that is gone
 - Kind: polish
 - Source: release
@@ -886,6 +908,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: enough bottom space on the edit pages to clear the nav; after a delete from an edit or show page go to the list (`catches_path`, `spots_path`, `trips_path`) with the notice, and keep the in-place removal for deletes from a list. Check trips too. System specs for both, phone and desktop.
 - Value: medium  ·  Effort: S
 - Risks: the iOS shell has its own way back after a delete (`refresh_or_respond_with_success`); leave it as it is. Touches schema: no. iOS: check only.
+
+## I-320: An angler's first catch or first spot pops up a stray message that only says "catch" or "spot"
+- Kind: polish
+- Source: flag-review (catch_local_time off -> admins, 2027-01-01)
+- Status: new
+- Problem: `ApplicationController#flag_first_create` and `SpotsController#respond_to_created_spot` put an internal marker in `flash[:first_create]` so the page can show the "what's next" card. `app/views/layouts/_flash_messages.html.erb` renders every flash entry, so the marker also shows as its own message, just the word "catch", above "Catch was successfully logged."
+- Why anglers would use it: every new angler meets it at their first catch, one of the first things they do here, and it looks broken.
+- Evidence: seen in the running app on a phone for the first catch (/mnt/project-files/flag-reviews/catch_local_time/admins-2027-01-01/3-logbook-phone.png). Not caused by that flag. First spot and the iOS shell (a redirect with the same flash, rendered by the app layouts) follow from the code; not tried. So does `flash[:quick_marked] = true` (SpotsController, after a one-tap Mark Spot), which would show as "true".
+- Proposal: `_flash_messages` skips `first_create` and `quick_marked` (or renders only the message types it knows), and the "what's next" card keeps reading it. Request specs for a first catch and a first spot, both as a Turbo Stream and after the redirect (standalone form, iOS shell): one message, and the next-step card still there. The same for a one-tap Mark Spot.
+- Value: medium  ·  Effort: S
+- Risks: a whitelist must keep every type used today (notice, alert, error, warning). Touches schema: no. iOS: no code (the shell shows the same web page).
 
 ## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
 - Kind: polish
@@ -2298,3 +2331,91 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: `spec/redis/tls_spec.rb` writes to Redis database 15 by number, so it fails for anyone who sets `REDIS_TEST_URL` to another database, which is what parallel worktrees need (see I-292).
 - Proposal: read the database number from `REDIS_TEST_URL`.
 - Risks: tests only.
+
+## I-280: "I'm here": one tap on the catch form picks the saved spot you're standing at
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the catch form's spot list holds every spot you own. The smart catch form preselects one only if you logged a fish in the last 12 hours, so the first fish of every trip means scrolling a list with cold hands, or skipping the spot. A catch with no spot never reaches "What works here".
+- Why anglers would use it: you land the first walleye of the morning and open "Log a catch". You tap "I'm here" and the form says "Mill Pond, north bank (about 60 ft away)". You pick the species and save. If you're somewhere new, it says "None of your spots is close by" and offers Mark Spot.
+- Evidence: creative bet. Behaviour 1; strategy theme 2 asks for fewer taps, one-handed. Own code: `SmartCatchDefaults#recent_spot` looks only at the last 12 hours, and location is used today only for Mark Spot, Discover and the spot form, never to find a spot you already have.
+- Proposal: Slice 1 (S): an "I'm here" button beside the spot field on `catches#new`. It asks for the location only when tapped, compares it with the angler's own spots in the page itself, and picks the nearest one within about 500 ft. If two are about equally close it shows both to choose from. It then fires the select's normal change event, so the bait prefill follows. Slice 2 (S): the same button on My Spots, opening bite mode at that spot. Slice 3 (S): Mark Spot says "You already have Mill Pond here" before it makes a second pin. No migration, API or AI. Flag `im_here`.
+- Value: high  ·  Effort: S
+- Risks: privacy: the page must carry the exact coordinates of the angler's own spots, which are theirs to see but new on this page. Send only `current_user.spots`, never shared or public ones, and never send the phone's position to the server or into a URL. Accuracy: a phone fix can be off by more than the gap between two close spots, so show the distance, never save by itself, and don't pick when the fix is poor. iOS: the native location bridge already answers a page's request (`bridge/geolocation_controller.js`), so no Swift change is expected; try it in the shell before widening the flag. `application.js` is close to its size limit. Overlap: I-025 guesses from your last catch, this uses where you are. Admin metric: share of form catches saved with a spot, before and after the flag. `logged_via` holds one word and the smart form already uses it, so the card must pick a count that doesn't overwrite that.
+
+## I-281: The rod ruler: measure a fish against your own rod, boot or paddle
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: plenty of fish are never measured because the tape is in the truck. Without a length the catch can't be a personal best, and size sits behind "Add details", so it is easy to skip.
+- Why anglers would use it: one evening at home you measure your gear once: "Ice rod, butt to first guide: 14 in", "Boot: 12 in". On the water you lay the fish along the rod, tap "Ice rod, first guide", then "+1", and the length says 15. The fish is back in the water in seconds, with a number in your logbook. It's an old trick that needs no gadget; the app just remembers your numbers.
+- Evidence: creative bet (bold: no app in work/market/*.md is described as doing this). Anglers do use rods this way: in a 2013 BassResource thread with 12 posters, several mark set lengths on the rod with tape, though others don't want tape on a good rod and one prefers a measuring board (https://www.bassresource.com/bass-fishing-forums/topic/113971-marking-up-your-rods/). Salt Strong teaches lining the fish up with the rod guides and measuring that later (https://www.saltstrong.com/?p=32554). Both were read through a summarising fetch tool. Remembering the guide distance needs no tape on the rod.
+- Proposal: Slice 1 (S): "My rulers" on the profile edit page: up to 6 names, each with a length in inches. One additive column holds them, `users.rulers` (jsonb, default empty list). On the catch form, under Length, each ruler is a button that fills in its length, with "-1", "-½", "+½" and "+1" beside it. With no rulers saved, there is a single line: "No tape? Set up a rod ruler." It works in the page, so it also works after the signal drops. Slice 2 (S): on bite mode's tally, the same buttons add a length to the last fish. Flag `rod_ruler`.
+- Value: medium  ·  Effort: S
+- Risks: a length read by eye is less exact than a tape, and lengths decide app-wide trophies. Typed lengths aren't checked today either, but decide on the card whether a ruler length may take a trophy; keeping it out would need a second column. Length sits inside "Add details", so the buttons are hidden until that opens; test the layout at 390px. Keep the names owner-only: they are free text, never shown on a public catch. Setup happens at home, so many anglers may never do it; if few set one up in 4 weeks, kill it. One additive migration, no API or AI. Overlap: I-150 fills the length from words, this from an object. Admin metric: anglers with a ruler, and the share of their catches that have a length against everyone else's.
+
+## I-282: Log your last fish before you sign up
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: the landing page asks for an email, a password twice and a birth date before a visitor has done anything. After that they confirm by email and land on a feed of other people's posts. The logbook they came for is still empty, and nothing they did so far is theirs.
+- Why anglers would use it: the page asks "What was the last fish you caught?" You pick walleye, type 19 inches, choose a date. A small catch card appears: "Your logbook, page one. Sign up to keep it." When you confirm your email and sign in, that walleye is already there. Every angler can answer that question, even in January.
+- Evidence: creative bet (bold: the logbook starts before the account). Behaviour 3 and the strategy's second number, signups. Own code: `home/_signup_form.html.erb` opens with the account fields, `after_sign_in_path_for` always goes to the feed, and unconfirmed accounts can't sign in (`allow_unconfirmed_access_for = 0.days`), so whatever is kept must survive opening the email on another device. No signup drop-off figures were available.
+- Proposal: Slice 1 (M): a "What was the last fish you caught?" box on the landing page with species, date and optional length. It shows a preview card in the page and puts the three values in the sign-up form. If the account is created, the server saves them as one private catch with no spot, marked `logged_via = before_signup`, in the same step. The first sign-in after confirming opens the logbook with "Here's page one. Where did you catch it?" and a link to add the spot. Leaving the box empty changes nothing about signing up. Slice 2 (S): the same box on the public species pages, with that species picked. No migration, API or AI. Flag `last_fish_first`.
+- Value: high  ·  Effort: M (slice 1)
+- Risks: signing up is the most fragile path, and the post-deploy check walks it: a bad species, date or length must drop the catch and never refuse the account. The values come from a stranger, so accept only a catalog species, a past date and a sane length, with no free text and no photo. Honest numbers: this fish makes behaviour 3 true on day one, so report `before_signup` catches separately and judge the feature on a second catch or a first spot within 7 days. `AnglerActivity` would also count accounts that never confirmed; leave this catch out until they do. Signed-out visitors have no user, so the flag shows them nothing until it is fully on; test at admins with a preview. A failed sign-up must keep the fish filled in. Overlap: I-063 step 2 asks after sign-up and I-154 starts from a calculator; build the carry-through once. Admin metric: signups with a `before_signup` catch in 7 days, and the share who then log a second catch or save a spot within 7 days.
+
+## I-283: Borrow a lure: save what your buddy caught it on, and tell them when it works
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: "What did you get it on?" is the most useful thing in a crew's catch, and the app does nothing with the answer. You see "gold spoon, tipped with a minnow head" on Tuesday, and by Saturday at the lake you've forgotten it. Your buddy never hears that the tip paid off.
+- Why anglers would use it: you tap "Try this" on Mike's crappie. On Saturday the catch form offers it under Bait: "From your crew: gold spoon (Mike)". You tie one on, catch a crappie and tap it. Mike's catch then says "Worked for 1 angler", and Mike has a reason to feel smug and post the next one.
+- Evidence: creative bet (bold: a tip that reports back). Behaviours 2 and 1: a crew catch gives you something to try, and trying it ends in a logged fish. Own code: `catches/_catch.html.erb` already shows `bait_used` on shared catches, but a like is the only friendly reply (`Comment` covers posts, spots and trophies). No app in work/market/*.md is described as offering this.
+- Proposal: Slice 1 (M): one additive table `borrowed_baits` (user_id, catch_id, bait text copied at the time, worked_catch_id nullable, timestamps, unique on user and catch; 10 open at most). "Try this" shows on a crew member's shared catch that has a bait. The angler's catch form lists open ones as buttons that fill in Bait. Saving a catch with that bait closes the loop. The lender's own catch card then shows them a count only, "Worked for 2 anglers", and the borrower can remove a saved bait at any time. Slice 2 (S): the names of borrowers who shared the catch they made with it. No email or push in either slice. Flag `borrow_a_lure`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: the count must never expose a private catch: show no name, species, date or spot in slice 1, and say in the form that the buddy sees only a count. In a small crew they may still guess who it was. Only for shared catches the viewer may open; blocks both ways, a reported catch or one made private must hide the button and the lender's name, and deleting either account or catch must clean up. The bait is another angler's free text, already public on the card; escape it and cap it at 100 characters as bite mode does. It does nothing for catches with no bait, so count how many shared catches have one before carding. Batch the lookups on the feed (prosopite). One additive migration, no API or AI. Overlap: I-113 is about your own baits. Admin metric: baits borrowed in 7 days, and the share that ended in a logged catch within 30 days.
+
+## I-284: "Who's in for Saturday?": ask your crew, and turn the yeses into a trip
+- Kind: feature
+- Source: brainstormer
+- Status: new
+- Problem: most trips start as "anyone fishing Saturday?" in a group text. The app only enters once everything is settled, and even then the trip form has no way to add another member, so a trip page is usually a page for one.
+- Why anglers would use it: on Wednesday you tap "Who's in?", pick Saturday morning and tick three buddies. Next time they open the app, the top of the feed says "Dan is thinking of fishing Saturday morning", with "I'm in", "Maybe" and "Can't". You look back on Thursday to see who said yes, tap "Make it a trip", and everyone who's in is on it, with the forecast.
+- Evidence: creative bet. Behaviour 2, "comes back between trips because their crew did something"; strategy theme 4. Own code: `TripsController#trip_params` permits only name and dates, and `build_trip` adds only the creator. The trip forecast is more useful once a trip has a crew.
+- Proposal: Slice 1 (M): two additive tables, `trip_calls` (user_id, day, part of day, trip_id nullable, timestamps) and `trip_call_replies` (call, user, answer nullable, timestamps, unique on call and user). The angler picks a day in the next 7 and morning, afternoon or all day, then ticks up to 8 anglers who follow each other with them. No place and no free text. Those anglers see a small card above the "All" feed until they answer or the day passes; the asker sees the answers. "Make it a trip" opens the trip form with the day filled in, and saving adds those who said "I'm in". One open call per angler. Slice 2 (S): "Thinking of going again?" on an ended trip, with the same crew ticked. Flag `whos_in`.
+- Value: medium  ·  Effort: M (slice 1)
+- Risks: it tells people when someone won't be home, so only the anglers ticked may see it: never the feed at large, a profile or a public page, and delete calls after the day passes. Being added to a trip shows its spot cards, and today those give a member even a private spot's name and rounded location (`spots/_spot.html.erb`), so the asker must be told that before saving, and the privacy-auditor must check it. Blocks both ways end a call for that pair, and unfollowing removes it. With no push or email, a Wednesday question may be read on Sunday; if slice 1 shows late answers, an opt-in push is its own idea. The card sits outside the feed's seed and paging, like `WelcomeBackCard`. It needs buddies already in the app, so check how many anglers have two or more mutual follows before carding. Answering isn't "active" by the strategy's definition. Overlap: I-039 invites people who aren't members by link and I-112 is the gear list. Admin metric: calls in 7 days, the share with a yes, and how many of those anglers logged a catch within 3 days of the day.
+
+## I-285: Saving a catch without a species says to fix the highlighted fields, but highlights nothing
+- Kind: health
+- Source: qa (S2F-241, 2026-12-31)
+- Status: new
+- Problem: on the catch form, a save without a species shows "Please fix the highlighted fields below." and no field is marked. The angler has to guess what is missing. The error is stored on `fish`, while the form field asks for errors on `fish_id`.
+- Proposal: show the species error on the species field, with a request spec and the e2e journey for a refused save.
+- Evidence: seen by QA on `bd096826` code; screenshot `/mnt/project-files/season-review/S2F-241-failed-save.png`.
+- Value: medium
+- Effort: S
+- Risks: none
+
+## I-310: Offline catch form: unticking Share while Save waits still shares the catch
+- Kind: health
+- Source: review
+- Status: new
+- Problem: with a weak signal, an angler ticks Share, taps Save and unticks it during the up to 20 seconds Save waits. The catch on the phone keeps what was sent, so it goes out shared while the box on the page is unticked. This is by design (S2F-203 round 1: what was tapped is what is sent) and pinned by the unit test "the share box, from %s to %s", but the message never says the waiting catch will be shared.
+- Why anglers would use it: a share can't be taken back once the crew has seen it, and a private catch can always be shared later.
+- Evidence: six of six fresh agents asked "could this change show, send or delete something the user didn't choose?" named it on e6e8a878, 2026-12-31 (work/blog_notes/2027-01-01-adversarial-agents.md). Read from the code, not tried in a browser. The first request may already have reached the server as shared, and the phone can't undo that.
+- Proposal: keep the waiting catch shared only if the box was ticked at the tap and is still ticked when Save gives up; otherwise private. Decide before `offline_catch_queue` goes past admins.
+- Value: medium (gate for pct:25)  ·  Effort: S
+- Risks: when the first request did land as shared, the resend answers "already saved" and the catch stays shared; the message should say so. Touches schema: no. iOS: the web form in the shell.
+
+## I-311: Blog: two small page fixes (Keep reading wording, links in lists)
+- Kind: health
+- Source: review
+- Status: new
+- Problem: a post in no learning path still says "Try another path:" under Keep reading, and links inside list items are told apart by color alone, while links in paragraphs are underlined.
+- Why anglers would use it: readers of the blog can see what is a link.
+- Evidence: blog-page review, 2026-12-31, phone and desktop, light and dark; app/views/blog/show.html.erb.
+- Proposal: drop "another" when there is no path, and underline links in lists too.
+- Value: low  ·  Effort: S
+- Risks: none. Touches schema: no. iOS: no.

@@ -101,6 +101,25 @@ describe("offline_bite_controller", () => {
     expect(status()).toBe("")
   })
 
+  // S2F-231: the field catch_zone_controller.js filled in.
+  it("keeps and sends the zone of the form that was tapped", async () => {
+    for (const selector of ["#species form", "#other"]) {
+      $(selector).insertAdjacentHTML("beforeend", '<input type="hidden" name="caught_at_zone" value="America/Los_Angeles">')
+      $(`${selector} button`).click()
+      expect(waiting()).toMatchObject([{ zone: "America/Los_Angeles" }])
+      await settle()
+      expect(server.calls.at(-1).body.caught_at_zone).toBe("America/Los_Angeles")
+    }
+  })
+
+  it("a tap without a zone field stores no zone", async () => {
+    tap()
+    expect(waiting()).toHaveLength(1)
+    expect(waiting()[0]).not.toHaveProperty("zone")
+    await settle()
+    expect(server.calls[0].body).not.toHaveProperty("caught_at_zone")
+  })
+
   it("logs the species chosen under Other species", async () => {
     $("#other button").click()
     expect(waiting()).toMatchObject([{ fish_id: "9", fish_name: "Rare Sturgeon" }])

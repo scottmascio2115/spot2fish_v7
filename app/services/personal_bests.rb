@@ -144,12 +144,12 @@ class PersonalBests
   def pb_for(fish_id) = best_for(fish_id)&.then { |winner| winner if winner.measured >= MIN_MEASURED }
 
   # S2F-151: one row of the logbook's "Your species" list. best_id, length,
-  # weight and caught_at are the ranking winner's, all nil when no catch of
-  # the species has a length or weight. No spot field, ever.
+  # weight and caught_at (where it was caught) are the ranking winner's, all nil
+  # when no catch of the species has a length or weight. No spot or zone, ever.
   SpeciesRow = Data.define(:fish_id, :name, :catch_count, :best_id, :length, :weight, :caught_at) do
     def initialize(best_id:, length:, weight:, caught_at:, **rest)
       measured = !(length.nil? && weight.nil?)
-      super(best_id: (best_id if measured), length:, weight:, caught_at: (caught_at.in_time_zone if measured), **rest)
+      super(best_id: (best_id if measured), length:, weight:, caught_at: (caught_at if measured), **rest)
     end
 
     def best? = !best_id.nil?
@@ -167,12 +167,19 @@ class PersonalBests
   # last in either measure (and it never makes a species rank by weight), so
   # the winner is unmeasured only when the whole species is, and the
   # winners' `measured` count is then every catch of the species.
-  def species_summary
-    self.class.winners(Catch.where(user_id: @user.id))
+  #
+  # `within`: catch ids to count and rank among instead of all of them (a year
+  # of catches, SeasonReview); no ids, no rows and no query.
+  def species_summary(within: nil)
+    return [] if within == []
+
+    scope = Catch.where(user_id: @user.id)
+    scope = scope.where(id: within) if within
+    self.class.winners(scope)
         .joins('INNER JOIN fishes ON fishes.id = ranked.fish_id')
         .order(Arel.sql('LOWER(fishes.name), fishes.name, ranked.fish_id'))
         .pluck('ranked.fish_id', 'fishes.name', 'ranked.measured', 'ranked.id', 'ranked.length', 'ranked.weight',
-               'ranked.caught_at')
-        .map { |values| SpeciesRow.new(*values) }
+               'ranked.caught_at', 'ranked.caught_at_zone')
+        .map { |*values, caught_at, zone| SpeciesRow.new(*values, CatchTime.local(caught_at, zone)) }
   end
 end

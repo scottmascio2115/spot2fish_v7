@@ -68,6 +68,18 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     'COUNT(DISTINCT catches.user_id) FILTER (WHERE catches.sent_late)'
   ].freeze
 
+  # Catch times (S2F-230, S2F-231): the counts catch_time_stats reads, in order:
+  # for each group its catches and those with a time zone. A catch is in one
+  # group only: one sent late counts as late, however it was logged.
+  CATCH_TIME_GROUPS_SQL = {
+    form: "NOT catches.sent_late AND catches.logged_via IS DISTINCT FROM 'bite_mode'",
+    bite: "NOT catches.sent_late AND catches.logged_via = 'bite_mode'",
+    late: 'catches.sent_late'
+  }.freeze
+  CATCH_TIME_COUNTS_SQL = CATCH_TIME_GROUPS_SQL.values.flat_map do |group|
+    ["COUNT(*) FILTER (WHERE #{group})", "COUNT(catches.caught_at_zone) FILTER (WHERE #{group})"]
+  end.freeze
+
   # Smart catch form (S2F-101): the five counts smart_catch_form_stats reads,
   # in order: all catches, form catches (all but bite mode), prefilled form
   # catches, those saved with the prefill unchanged, anglers who logged.
@@ -391,6 +403,18 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     by_week.count.to_h { |week, all| [week, { late: late[week], all_catches: all }] }
   end
 
+  # Catch times (S2F-230), last 7 days by created_at, real non-official anglers:
+  # catches from the form, how many have a time zone, and that share as a whole
+  # percent (0 with none); then catches from bite mode and catches sent late,
+  # and how many of each have one (S2F-231). Counts only, never which zones; one
+  # aggregate query.
+  def catch_time_stats
+    form, form_zoned, bite, bite_zoned, late, late_zoned =
+      personal_bests_catches.where(created_at: 7.days.ago..).pick(*CATCH_TIME_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+    { form:, form_zoned:, form_pct: form.zero? ? 0 : (form_zoned * 100.0 / form).round,
+      bite:, bite_zoned:, late:, late_zoned: }
+  end
+
   # What works here (S2F-062), last 7 days, real non-official anglers (the
   # bite mode exclusion): anglers shown the panel (users.spot_patterns_seen_at),
   # catches logged from its link (logged_via) and the anglers who logged them,
@@ -584,6 +608,9 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
       { label:, total:, last_7d: recent.fetch(page, 0), shown: }
     end
   end
+
+  # The A to F grades of every blog post, newest first (BlogGrade; no queries).
+  def blog_grades = BlogGrade.for_all_posts
 
   # [page key, label, can show publicly] for each counted page.
   def blog_view_pages

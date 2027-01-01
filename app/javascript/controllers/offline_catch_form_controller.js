@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import { currentQueue, newItem, timeOf, uuid } from "../offline_queue/queue"
 import { sender } from "../offline_queue/sender"
+import { fieldTime } from "./catch_zone_controller"
 
 const PATIENCE = 20_000
 const SLOW_CLOCK = 300_000 // 5 minutes: how far ahead of this phone's clock "When?" may be
@@ -85,8 +86,8 @@ export default class extends Controller {
     if (!edited) for (const outlet of [this.comboboxOutlet, ...this.catchPrefillOutlets]) outlet.clear()
     // Each text field, the species box included.
     for (const field of this.element.querySelectorAll("[label]:not([name*=spot])")) {
-      const { value, type } = field
-      const blank = type === "datetime-local" ? new Date().toISOString().slice(0, 16) : ""
+      const { value } = field
+      const blank = field.type === "datetime-local" ? fieldTime(new Date(), sent.caught_at_zone) : ""
       field.setAttribute("value", blank) // changes a field nobody typed in
       field.value = edited ? value : blank
     }
@@ -103,7 +104,10 @@ export default class extends Controller {
 
   // The catch as the queue keeps it, or nothing when it has more than that, or
   // when the server would refuse it later, with the form long empty.
-  simpleCatch({ client_uuid, fish_id, spot_id, bait_used, length, weight, caught_at, notes, weather_conditions, photo, public: share }) {
+  // With a zone "When?" is the phone's time (S2F-230), kept as its moment, and
+  // the zone beside it.
+  simpleCatch({ client_uuid, fish_id, spot_id, bait_used, length, weight, caught_at, caught_at_zone, notes, weather_conditions, photo, public: share }) {
+    if (caught_at_zone && caught_at) caught_at = new Date(caught_at).toISOString()
     const age = Date.now() - timeOf({ caught_at })
     if (!fish_id || photo || notes || weather_conditions || (length && !(length > 0)) || (weight && !(weight > 0))
       || !(age >= -SLOW_CLOCK && age <= MAX_AGE)) return
@@ -111,7 +115,7 @@ export default class extends Controller {
     // From the list: the box may hold anything the angler typed since.
     const { label } = this.element.querySelector(`[data-value="${fish_id}"]`).dataset
     return {
-      ...newItem({ fishId: fish_id, fishName: label, spotId: spot_id, bait: bait_used }),
+      ...newItem({ fishId: fish_id, fishName: label, spotId: spot_id, bait: bait_used, zone: caught_at_zone }),
       uuid: client_uuid, size: { length, weight }, caught_at, share: share === "1", attempted: true,
     }
   }

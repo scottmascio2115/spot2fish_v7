@@ -120,7 +120,8 @@ module AgentLoop
       {
         'per_day' => raw.fetch('posts_per_day', 1).to_i,
         'per_week' => raw.fetch('posts_per_week', 1).to_i,
-        'token_expires' => raw['token_expires']&.to_s
+        'token_expires' => raw['token_expires']&.to_s,
+        'hashtags' => raw['hashtags'] || {}
       }
     end
 
@@ -155,6 +156,10 @@ module AgentLoop
       out << "status #{draft.status.inspect} unknown" unless STATUSES.include?(draft.status)
       out << 'no source in front matter' if draft.source.empty?
       out << '## Post is empty' if text.empty?
+      unless text.empty? || Voice::TOPIC_LINE.match?(text)
+        out << 'must open with its topic on a line of its own, like "On load testing" ' \
+               '(60 characters at most, no period, then a blank line)'
+      end
       out << "post is #{text.size} characters (max #{MAX_CHARS})" if text.size > MAX_CHARS
       out << 'post must link a https://www.spot2fish.com page' unless SITE.match?(text)
       out << 'post must mention spot2fish' unless text.match?(/spot2fish/i)
@@ -163,10 +168,12 @@ module AgentLoop
       tells = AiTells.found(text, titles: AiTells.blog_titles(root))
       tells.each { |tell| out << "reads as AI-written (work/announcements/voice.md): #{tell}" }
       voice.problems("## Post\n\n#{text}").each { |p| out << "does not match Scott's voice (bin/voice-check): #{p}" }
+      out.concat([Voice.long_paragraphs("## Post\n\n#{text}")].compact)
+      dates = Voice.dates(text)
+      out << "names a date in the wording: #{dates.join(', ')}" if dates.any?
       suspects = UntrustedText.suspects(text)
       out << "untrusted-text tripwire: #{suspects.join(', ')}" if suspects.any?
-      hashtags = text.scan(/(?<![[:alnum:]])#[[:alnum:]]+/).size
-      out << "#{hashtags} hashtags (max 5)" if hashtags > 5
+      out.concat(hashtag_problems(text))
       out.concat(image_problems(draft))
     end
 
@@ -271,6 +278,16 @@ module AgentLoop
     def posted_path = File.join(root, 'work/announcements/posted.yml')
 
     def posted_source?(source) = posted.any? { |p| p['source'] == source }
+
+    # One topic, then the tags every post carries, on the last line and nowhere else.
+    def hashtag_problems(text)
+      always, topics = settings['hashtags'].values_at('always', 'topics').map { |tags| Array(tags) }
+      tags = text.scan(/(?<![[:alnum:]])#[[:alnum:]]+/)
+      return [] if topics.include?(tags.first) && tags.drop(1) == always && text.lines.last.split == tags
+
+      ["must end with one topic hashtag and then #{always.join(' ')} on the last line, and no other hashtags " \
+       "(topics in work/announcements/settings.yml: #{topics.join(' ')})"]
+    end
 
     def image_problems(draft)
       imgs = draft.images

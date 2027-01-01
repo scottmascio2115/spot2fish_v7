@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { test, expect, type Browser, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
   NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFitsScreen, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
@@ -1592,6 +1592,11 @@ test.describe('angler journeys', () => {
     await expect(lateCatches.getByRole('heading', { name: 'Catches sent late', exact: true })).toBeVisible();
     await expect(lateCatches).toContainText('Anglers who sent one');
     await expect(lateCatches.getByRole('heading', { name: 'By week', exact: true })).toBeVisible();
+    // S2F-230: the catch times panel (counts only) shows whatever the catch_local_time flag stage.
+    const catchTimes = admin.locator('#catch-times');
+    await expect(catchTimes.getByRole('heading', { name: 'Catch times', exact: true })).toBeVisible();
+    for (const group of ['Bite mode catches', 'Catches sent late']) await expect(catchTimes).toContainText(group);
+    await expect(catchTimes).toContainText('Share with a time zone');
     // S2F-062: the what works here panel (counts only) shows whatever the flag stage.
     const spotPatterns = admin.locator('#spot-patterns');
     await expect(spotPatterns.getByRole('heading', { name: 'What works here', exact: true })).toBeVisible();
@@ -4351,8 +4356,10 @@ test.describe('catch form offline (S2F-203)', () => {
     expect(await page.evaluate(() => new Date().getTimezoneOffset())).not.toBe(0);
     await expect(form(page)).toContainText(HINT);
     await expect(status(page)).toHaveText('');
+    // In the phone's own time (S2F-230), which the catch keeps while it waits (S2F-231).
+    const inPhoneTime = (text: string) => page.evaluate((local) => new Date(local).getTime(), text);
     const opened = await value(page, 'caught_at');
-    expect(Math.abs(Date.parse(`${opened}Z`) - Date.now())).toBeLessThan(3 * 60_000);
+    expect(Math.abs(await inPhoneTime(opened) - Date.now())).toBeLessThan(3 * 60_000);
 
     await page.context().setOffline(true);
     await fill(page, name, { weight: '3.5', length: '18', bait_used: 'Wacky Senko' });
@@ -4365,6 +4372,7 @@ test.describe('catch form offline (S2F-203)', () => {
 
     // Cleared, ready for the next fish, and Save works.
     for (const field of ['fish_id', 'weight', 'length', 'bait_used']) expect(await value(page, field)).toBe('');
+    expect(Math.abs(await inPhoneTime(await value(page, 'caught_at')) - Date.now())).toBeLessThan(3 * 60_000);
     await expect(species(page).locator('md-outlined-text-field')).toHaveJSProperty('value', '');
     await expect(share(page)).toHaveJSProperty('checked', false);
     await expect(save(page)).toBeEnabled();
@@ -4378,6 +4386,8 @@ test.describe('catch form offline (S2F-203)', () => {
     await expect.poll(() => stored(page)).toBe(0);
     await logged(page, name, 1);
     await expect(cards(page, name)).toContainText('3.5 lb · 18.0 in');
+    await expect(cards(page, name)).toContainText(await page.evaluate((local) => new Date(local)
+      .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), opened));
     await page.goto(`/catches/${((await cards(page, name).getAttribute('id')) as string).replace('catch_', '')}/edit`);
     expect(await value(page, 'caught_at')).toBe(opened);
     expect(await value(page, 'bait_used')).toBe('Wacky Senko');
@@ -4775,5 +4785,420 @@ test.describe('catch form offline (S2F-203)', () => {
     await expect(status(page)).toHaveCount(0);
     expect(await stored(page)).toBe(0);
     expect(await value(page, 'weight')).toBe('9.5');
+  });
+});
+
+// S2F-230 (catch_local_time): "When?" is the phone's own time, and a catch
+// keeps the day it was where the fish was caught. The server's clock is real,
+// so the evening is yesterday's, 8:30 PM.
+test.describe('catch times (S2F-230)', () => {
+  const form = (page: Page) => page.locator('form.m3-form--catch');
+  const field = (page: Page) => form(page).locator('#catch_caught_at');
+  const shown = (page: Page) => field(page).evaluate((element) => (element as HTMLInputElement).value);
+  const save = (page: Page) => submitForm(page, form(page).locator('md-filled-button[type="submit"]'));
+  const cards = (page: Page, name: string) => page.locator('turbo-frame[id^="catch_"]').filter({ hasText: name });
+
+  async function phoneIn(browser: Browser, testInfo: TestInfo, timezoneId: string) {
+    const { anglers, fish } = await seedAnglers(runId(testInfo), [{ key: 'angler' }], { fish: true });
+    const page = await signedInPage(browser, anglers.angler, { timezoneId });
+    expect(await page.evaluate(() => new Date().getTimezoneOffset())).not.toBe(0);
+    return { page, angler: anglers.angler, name: (fish as { name: string }).name };
+  }
+
+  async function pickSpecies(page: Page, name: string): Promise<void> {
+    const box = form(page).locator('.m3-combobox md-outlined-text-field');
+    await box.click();
+    await box.pressSequentially(name);
+    await form(page).locator('.m3-combobox [role="option"]').filter({ hasText: name }).click();
+  }
+
+  // Yesterday where the phone is: 8:30 PM as the field writes it, and the day as a card does.
+  const yesterday = (page: Page) => page.evaluate(() => {
+    const day = new Date();
+    day.setDate(day.getDate() - 1);
+    const pad = (part: number) => String(part).padStart(2, '0');
+    return { evening: `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T20:30`,
+      date: day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) };
+  });
+  // What a date and time picker leaves behind.
+  const pick = (page: Page, text: string) => field(page).evaluate((element, value) => {
+    (element as HTMLInputElement).value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  }, text);
+  // The form is there and "When?" is about now, read in the phone's zone.
+  const opensNow = (page: Page) => expect.poll(async () => Math.abs(await page.evaluate((text) => new Date(text).getTime(),
+    await shown(page)) - Date.now()), { message: '"When?" is not the phone\'s own time' }).toBeLessThan(5 * 60_000);
+  const editPath = async (page: Page, name: string) => {
+    await page.goto('/catches');
+    return `/catches/${((await cards(page, name).getAttribute('id')) as string).replace('catch_', '')}/edit`;
+  };
+
+  for (const zone of ['America/New_York', 'America/Los_Angeles']) {
+    test(`catch time: an evening catch keeps its own day (${zone})`, async ({ browser }, testInfo) => {
+      const { page, name } = await phoneIn(browser, testInfo, zone);
+
+      // From the logbook, as an angler opens it, and left alone.
+      await page.goto('/catches');
+      await page.getByRole('link', { name: /log your first catch/i }).click();
+      await opensNow(page);
+      const opened = await shown(page);
+      await pickSpecies(page, name);
+      await save(page);
+      await expectFlash(page, 'Catch was successfully logged.');
+      await page.goto(await editPath(page, name));
+      expect(await shown(page)).toBe(opened);
+
+      // Changed to the evening before; Back does not convert the time again.
+      const { evening, date } = await yesterday(page);
+      await pick(page, evening);
+      await save(page);
+      await expect(page).toHaveURL(/\/catches(\/\d+\/edit)?$/);
+      await expect.poll(async () => { await page.goto('/catches'); return cards(page, name).innerText(); }).toContain(date);
+
+      await page.goto('/catches/new');
+      await opensNow(page);
+      await navigate(page, testInfo, '/spots');
+      while (!new URL(page.url()).pathname.endsWith('/catches/new')) await page.goBack();
+      await expect(form(page)).toBeVisible();
+      await opensNow(page);
+      await pickSpecies(page, name);
+      await pick(page, evening);
+      await save(page);
+      await expectFlash(page, 'Catch was successfully logged.');
+      await page.goto('/catches');
+      await expect(cards(page, name)).toHaveCount(2);
+      for (const card of await cards(page, name).all()) await expect(card).toContainText(date);
+    });
+  }
+
+  // Back after a full page load: the browser loads the form again and puts back
+  // what was in it.
+  test('catch time: Back keeps what the angler left in the form', async ({ browser }, testInfo) => {
+    const { page, name } = await phoneIn(browser, testInfo, 'America/Los_Angeles');
+    const weight = form(page).locator('#catch_weight');
+    const leaveAndBack = async () => {
+      await page.goto('/spots');
+      await page.goBack();
+      await expect(page).toHaveURL(/\/catches\/new$/);
+      await expect(form(page).locator('[data-controller="catch-zone"]')).toHaveValue('America/Los_Angeles');
+    };
+
+    // Left untouched: still about now, in the phone's time.
+    await page.goto('/catches/new');
+    await opensNow(page);
+    await leaveAndBack();
+    await opensNow(page);
+
+    // Changed: kept, as the other fields are, however often the angler leaves.
+    const { evening, date } = await yesterday(page);
+    await pick(page, evening);
+    await form(page).locator('details summary').click();
+    await typeInto(page, '#catch_weight', '3.5');
+    for (let times = 0; times < 2; times += 1) {
+      await leaveAndBack();
+      await expect(weight).toHaveJSProperty('value', '3.5');
+      expect(await shown(page)).toBe(evening);
+    }
+
+    await pickSpecies(page, name);
+    await save(page);
+    await expectFlash(page, 'Catch was successfully logged.');
+    await page.goto(await editPath(page, name));
+    expect(await shown(page)).toBe(evening);
+    await page.goto('/catches');
+    await expect(cards(page, name)).toContainText(date);
+  });
+
+  test('catch time: a refused save keeps the time', async ({ browser }, testInfo) => {
+    const { page, name } = await phoneIn(browser, testInfo, 'America/Los_Angeles');
+    await page.goto('/catches/new');
+    await opensNow(page);
+    const { evening, date } = await yesterday(page);
+    await pick(page, evening);
+    await save(page);
+    await expect(form(page)).toContainText('Please fix the highlighted fields below.');
+    expect(await shown(page)).toBe(evening);
+
+    await pickSpecies(page, name);
+    await save(page);
+    await expectFlash(page, 'Catch was successfully logged.');
+    await page.goto(await editPath(page, name));
+    expect(await shown(page)).toBe(evening);
+    await page.goto('/catches');
+    await expect(cards(page, name)).toContainText(date);
+  });
+
+  test('catch time: editing from another time zone changes nothing', async ({ browser }, testInfo) => {
+    const { page, angler, name } = await phoneIn(browser, testInfo, 'America/Los_Angeles');
+    await page.goto('/catches/new');
+    await opensNow(page);
+    const { evening, date } = await yesterday(page);
+    await pick(page, evening);
+    await pickSpecies(page, name);
+    await save(page);
+    await expectFlash(page, 'Catch was successfully logged.');
+    const path = await editPath(page, name);
+
+    const away = await signedInPage(browser, angler, { timezoneId: 'America/New_York' });
+    await away.goto(path);
+    expect(await shown(away)).toBe(evening);
+    await typeInto(away, '#catch_notes', 'Under the dock');
+    await save(away);
+    await expect.poll(async () => { await away.goto('/catches'); return cards(away, name).innerText(); }).toContain('Under the dock');
+    await expect(cards(away, name)).toContainText(date);
+    await away.goto(path);
+    expect(await shown(away)).toBe(evening);
+  });
+
+  // S2F-231: bite mode, and catches the phone kept.
+  const speciesButton = (page: Page) => page.locator('.m3-bite-mode__species').getByRole('button').first();
+  const zones = (page: Page) => page.locator('.m3-bite-mode [name="caught_at_zone"]')
+    .evaluateAll((fields) => [...new Set(fields.map((input) => (input as HTMLInputElement).value))]);
+
+  async function biteModeIn(browser: Browser, testInfo: TestInfo, timezoneId: string) {
+    const { page, angler, name } = await phoneIn(browser, testInfo, timezoneId);
+    const spot = await backdoor<{ id: number }>('spot', { user_id: angler.id, name: `Evening Bite ${runId(testInfo)}`, lat: 28.4,
+      long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    return { page, name, bitePath: `/catches/bite?spot_id=${spot.id}` };
+  }
+
+  for (const zone of ['America/New_York', 'America/Los_Angeles']) {
+    test(`bite mode: a fish keeps the phone's time zone (${zone})`, async ({ browser }, testInfo) => {
+      const { page, name, bitePath } = await biteModeIn(browser, testInfo, zone);
+      const { evening, date } = await yesterday(page);
+      await page.clock.install({ time: await page.evaluate((text) => new Date(text).getTime(), evening) });
+      await page.goto(bitePath);
+      await expect.poll(() => zones(page)).toEqual([zone]);
+
+      await page.locator('.m3-bite-mode__bait-change summary').click();
+      await page.getByLabel('Bait / lure').fill('Spinnerbait');
+      await page.getByRole('button', { name: 'Use this bait' }).click();
+      await expect(page.locator('#bite_bait')).toHaveText('Bait: Spinnerbait');
+      expect(page.url()).not.toMatch(/zone|America/);
+      await expect.poll(() => zones(page)).toEqual([zone]);
+
+      const tapped = (await speciesButton(page).innerText()).trim();
+      await speciesButton(page).click();
+      await expect(page.locator('#bite_tally')).toContainText(`1 ${tapped}`);
+      await page.locator('.m3-bite-mode__other summary').click();
+      await page.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: name });
+      await page.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' }).click();
+      await expect(page.locator('#bite_tally')).toContainText(`1 ${name}`);
+
+      for (const fish of [tapped, name]) {
+        const path = await editPath(page, fish);
+        await expect(cards(page, fish)).toContainText(date);
+        await page.goto(path);
+        // The page's clock runs on while the test does.
+        expect(await shown(page)).toMatch(new RegExp(`^${evening.slice(0, 14)}3\\d$`));
+      }
+    });
+  }
+
+  // The time is the server's now, so the zone is one where it is another day
+  // than in UTC at the moment, whenever this runs.
+  test('bite mode: a fish keeps the phone\'s time zone, without the offline queue', async ({ browser }, testInfo) => {
+    const zone = new Date().getUTCHours() < 10 ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
+    const { page, bitePath } = await biteModeIn(browser, testInfo, zone);
+    await page.goto(bitePath);
+    await expect.poll(() => zones(page)).toEqual([zone]);
+    // What the page is with offline_catch_queue off: Turbo sends the taps.
+    await page.locator('.m3-bite-mode').evaluate((element) => element.setAttribute('data-controller', 'catch-zone'));
+
+    const today = () => page.evaluate(() => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+    const sent = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/catches/bite');
+    const days = [await today()];
+    const tapped = (await speciesButton(page).innerText()).trim();
+    await speciesButton(page).click();
+    expect((await sent).headers()['content-type']).toContain('application/x-www-form-urlencoded');
+    await expect(page.locator('#bite_tally')).toContainText(`1 ${tapped}`);
+    days.push(await today()); // another one just past midnight
+
+    const path = await editPath(page, tapped);
+    await expect(cards(page, tapped)).toContainText(new RegExp(days.join('|')));
+    await page.goto(path);
+    await opensNow(page);
+  });
+
+  test('waiting catches: the form and bite mode show one kind of time', async ({ browser }, testInfo) => {
+    const { page, name, bitePath } = await biteModeIn(browser, testInfo, 'America/Los_Angeles');
+    const noAnswer = (route: Route) => (route.request().method() === 'POST' ? route.abort('connectionreset') : route.fallback());
+    for (const url of ['**/catches', '**/catches/bite']) await page.context().route(url, noAnswer);
+
+    // Both in the minute the form opened.
+    await page.goto('/catches/new');
+    await opensNow(page);
+    const opened = await shown(page);
+    await page.clock.setFixedTime(await page.evaluate((text) => new Date(text).getTime() + 20_000, opened));
+    await pickSpecies(page, name);
+    await save(page);
+    await expect(form(page).getByRole('status')).toHaveText('Saved on this phone. It will be sent when you have signal.');
+    await page.goto(bitePath);
+    await expect.poll(() => zones(page)).toEqual(['America/Los_Angeles']);
+    const tapped = (await speciesButton(page).innerText()).trim();
+    await speciesButton(page).click();
+    await expect(page.locator('.m3-bite-mode__waiting')).toHaveText('Saved on this phone. 2 waiting for signal.');
+
+    await page.goto('/catches');
+    const waiting = page.locator('[data-controller~="offline-waiting"]');
+    const [time, date] = await page.evaluate((text) => [
+      new Date(text).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+      new Date(text).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })], opened);
+    await expect(waiting.locator('[data-slot="time"]')).toHaveText([time, time]);
+
+    // Sent, both have that time and day in the logbook.
+    for (const url of ['**/catches', '**/catches/bite']) await page.context().unroute(url);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(waiting.locator('[data-offline-waiting-target="title"]')).toHaveText('2 sent');
+    for (const fish of [name, tapped]) {
+      const path = await editPath(page, fish);
+      await expect(cards(page, fish)).toContainText(date);
+      await page.goto(path);
+      expect(await shown(page)).toBe(opened);
+    }
+  });
+});
+
+// S2F-240 (season_review): "Your 2026 on the water", from the angler's own
+// logbook. The clock is real, so the year is always read from the date on a
+// catch card and never assumed, and one journey's catches share one day.
+test.describe('season review (S2F-240)', () => {
+  type SeasonCatch = { species: string; spot?: string; bait?: string; length?: string; day?: string; time?: string };
+  const season = (page: Page) => page.locator('#season_review');
+  const cards = (page: Page) => page.locator('turbo-frame[id^="catch_"]');
+
+  // Fills in and saves the open catch form. `day` (YYYY-MM-DD) dates it, at midnight or `time`.
+  const saveCatch = async (page: Page, entry: SeasonCatch) => {
+    if (entry.spot) {
+      const select = page.locator('md-outlined-select[name="catch[spot_id]"]');
+      await chooseOption(select, select.locator('md-select-option').filter({ hasText: entry.spot }));
+    }
+    const picker = page.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(entry.species);
+    await picker.locator('[role="option"]').filter({ hasText: entry.species }).first().click();
+    await page.locator('.m3-catch-details__summary').click();
+    if (entry.bait) await typeInto(page, '#catch_bait_used', entry.bait, { clear: true });
+    if (entry.length) await typeInto(page, '#catch_length', entry.length);
+    if (entry.day) {
+      const when = page.locator('md-outlined-text-field[name="catch[caught_at]"]');
+      await when.evaluate((field, value) => { (field as HTMLInputElement).value = value; }, `${entry.day}T${entry.time ?? '00:00'}`);
+    }
+    await submitForm(page, page.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+    await expectFlash(page, 'Catch was successfully logged.');
+  };
+
+  // The date a card shows, in the parts the journeys compare with.
+  const cardDay = async (card: Locator) => {
+    const [, month, day, year] = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(await card.innerText()) as RegExpExecArray;
+    const number = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(month) / 3 + 1;
+    return { month, year, text: `${month} ${day}, ${year}`, iso: `${year}-${String(number).padStart(2, '0')}-${day.padStart(2, '0')}` };
+  };
+
+  const expectReadable = async (page: Page) => {
+    await fontsReady(page);
+    await expectFitsScreen(page);
+    expect((await new AxeBuilder({ page }).include('#season_review').analyze()).violations).toEqual([]);
+  };
+
+  test('season review: a year of catches from the logbook', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const spotName = `Season Point ${run}`;
+    const spot = await backdoor<{ id: number }>('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+    const link = angler.getByRole('link', { name: /Your \d{4} season/ });
+
+    // An empty logbook has no link.
+    await angler.goto('/catches');
+    await expect(angler.getByText('No catches logged yet')).toBeVisible();
+    await expect(link).toHaveCount(0);
+
+    await angler.goto('/catches/new');
+    await saveCatch(angler, { species: 'Walleye', bait: 'Worm' });
+    await angler.goto('/catches');
+    const caught = await cardDay(cards(angler).first());
+    for (const entry of [{ bait: 'Green Senko', length: '14' }, { bait: 'green  senko', length: '18' }]) {
+      await angler.goto('/catches/new');
+      await saveCatch(angler, { ...entry, species, spot: spotName, day: caught.iso });
+    }
+
+    // Every catch has the same year, so by the link's rule it opens that year.
+    await angler.goto('/catches');
+    await expect(cards(angler)).toHaveCount(3);
+    await expect(link).toHaveText(new RegExp(`Your ${caught.year} season`));
+    await link.click();
+    await expect(angler).toHaveURL(new RegExp(`/logbook/${caught.year}$`));
+    await expect(angler.getByRole('heading', { level: 1 })).toHaveText(`Your ${caught.year} on the water`);
+
+    const page = season(angler);
+    await expect(page.locator('#season_totals')).toHaveText(/3 catches\s+·\s+2 species/);
+    const rows = page.locator('#season_species li');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText(species);
+    await expect(rows.nth(0)).toContainText('2 catches');
+    await expect(rows.nth(0)).toContainText(`Best: 18 in · — · ${caught.text}`);
+    await expect(rows.nth(1)).toContainText('Walleye');
+    await expect(rows.nth(1)).toContainText('No size logged yet');
+    await expect(page.getByRole('row')).toHaveCount(12);
+    await expect(page.getByRole('row').filter({ hasText: caught.month }).getByRole('cell').last()).toHaveText('3');
+    await expect(page.locator('#season_top_spot')).toContainText(spotName);
+    await expect(page.locator('#season_top_spot')).toContainText('2 catches');
+    await expect(page.locator('#season_top_spot a')).toHaveAttribute('href', new RegExp(`/spots/${spot.id}(-|$)`));
+    await expect(page.locator('#season_baits')).toContainText('Green senko · 2 catches');
+    await expect(page.locator('#season_baits')).toContainText('Worm · 1 catch');
+    await expect(page.locator('#season_more')).toContainText('Missing a fish?');
+    await expect(page).not.toContainText('Stubhaven');
+    await expectReadable(angler);
+
+    // To the other year (nothing logged), and back to the logbook.
+    await page.getByRole('link', { name: /Your \d{4} season/ }).click();
+    await expect(page).toContainText(/No catches logged in \d{4}\./);
+    await expect(angler.getByRole('heading', { level: 1 })).not.toContainText(caught.year);
+    await page.getByRole('link', { name: /logbook/i }).click();
+    await expect(angler).toHaveURL(/\/catches$/);
+  });
+
+  test('season review: a thin year asks for the next catch', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'angler' }]);
+    const angler = await signedInPage(browser, anglers.angler);
+
+    await angler.goto('/catches/new');
+    await saveCatch(angler, { species: 'Walleye' });
+    await angler.goto('/catches');
+    const caught = await cardDay(cards(angler).first());
+
+    await angler.goto(`/logbook/${caught.year}`);
+    await expect(season(angler)).toContainText(`You logged 1 catch in ${caught.year}.`);
+    await expect(season(angler)).not.toContainText('Catches by month');
+    await expectReadable(angler);
+    await season(angler).getByRole('link', { name: /log a catch/i }).click();
+    await expect(angler).toHaveURL(/\/catches\/new$/);
+    await saveCatch(angler, { species: 'Walleye', day: caught.iso });
+
+    await angler.goto(`/logbook/${caught.year}`);
+    await expect(season(angler)).toContainText(`You logged 2 catches in ${caught.year}.`);
+    await expect(season(angler)).not.toContainText('Missing a fish?');
+  });
+
+  // S2F-230: 8:30 PM on December 31 in Los Angeles is January 1 in UTC. Last
+  // year (in UTC, as the page counts) always has a page and has always begun.
+  test("season review: New Year's Eve in Los Angeles counts in the old year", async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'angler' }]);
+    const angler = await signedInPage(browser, anglers.angler, { timezoneId: 'America/Los_Angeles' });
+    const year = new Date().getUTCFullYear() - 1;
+
+    await angler.goto('/catches/new');
+    await expect(angler.locator('[name="catch[caught_at_zone]"]')).toHaveValue('America/Los_Angeles');
+    await saveCatch(angler, { species: 'Walleye', day: `${year}-12-31`, time: '20:30' });
+    await angler.goto('/catches');
+    expect((await cardDay(cards(angler).first())).text).toBe(`Dec 31, ${year}`);
+
+    await angler.goto(`/logbook/${year}`);
+    await expect(season(angler)).toContainText(`You logged 1 catch in ${year}.`);
+    await angler.goto(`/logbook/${year + 1}`);
+    await expect(season(angler)).toContainText(`No catches logged in ${year + 1}.`);
   });
 });

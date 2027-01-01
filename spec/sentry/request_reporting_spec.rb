@@ -183,6 +183,24 @@ RSpec.describe 'Sentry reporting for requests', :sentry_capture, type: :request 
     end
   end
 
+  # S2F-230: the zone hints at where an angler is. With tracing on, so the SQL
+  # spans of the save are searched too.
+  describe 'a failing save of a catch with a time zone', sentry_traces: 1.0 do
+    it 'the zone never reaches Sentry', :aggregate_failures do
+      sign_in admin
+      get '/', headers: headers # the session cookie the failing request then carries
+      allow(WantToTry).to receive(:clear_for_catch!).and_raise(ArgumentError, 'boom after the save')
+      fields = { fish_id: create(:fish).id, caught_at: 1.day.ago.strftime('%Y-%m-%dT%H:%M'),
+                 caught_at_zone: 'America/Los_Angeles' }
+
+      expect { post '/catches', params: { catch: fields }, headers: headers }.to raise_error(ArgumentError)
+
+      expect(sentry_error_events.size).to eq(1)
+      expect(everything_sent).to include('CatchesController', 'INTO \\"catches\\"')
+      expect(everything_sent).not_to match(/Los_Angeles/i)
+    end
+  end
+
   describe 'with tracing on', sentry_traces: 1.0 do
     it 'sends one transaction per request, named after the controller action' do
       get '/users/sign_in', headers: headers

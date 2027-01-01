@@ -11,6 +11,7 @@ $breakpoints: (
   md: 768px,   // tablet — nav drawer threshold
   lg: 1024px,  // desktop
   xl: 1280px,
+  xxl: 1440px, // wide desktop: the app bar's links fit with their icons
 );
 
 // Min-width query: styles apply at $name and wider.

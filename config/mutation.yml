@@ -312,3 +312,18 @@ subjects:
         reason: "The numbers are only sort keys for min_by: IPv4 still sorts before IPv6, so the same address is chosen."
       - mutant: "#public_address: change number: 1 -> 2"
         reason: "The numbers are only sort keys for min_by: IPv4 still sorts before IPv6, so the same address is chosen."
+
+  # What may be uploaded, and the re-scrub when the upload-time GPS scrub
+  # fails: a wrong line here leaves the exact spot inside a stored photo.
+  - name: Photo upload rules and the location re-scrub
+    file: app/models/concerns/uploaded_image.rb
+    specs:
+      - spec/models/concerns/uploaded_image_spec.rb
+      - spec/requests/photo_uploads_spec.rb
+    equivalent:
+      - mutant: "#register_location_rescrub: remove guard: `return if _save_callbacks.any? { |callback| callback.filter == :schedule_location_rescrub }`"
+        reason: "Rails already drops an earlier callback with the same method name when it is added again (CallbackChain#remove_duplicates), so there is one either way; its place among the after_save callbacks does not matter, as none of them changes attachment_changes, which Active Storage clears after the commit."
+      - mutant: "#register_location_rescrub: drop call: `callback.filter`: drop `.filter`"
+        reason: "A callback object never equals a symbol, so the guard never returns: the same as `remove guard` on this line."
+      - mutant: ".scrub_location: drop call: `attachable.tempfile`: drop `.tempfile`"
+        reason: "The only attachables Active Storage accepts that have a tempfile are ActionDispatch::Http::UploadedFile and Rack::Test::UploadedFile, and the path method of both returns tempfile.path."

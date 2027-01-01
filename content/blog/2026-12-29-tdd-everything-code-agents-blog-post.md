@@ -1,119 +1,160 @@
 ---
 slug: tdd-everything-code-agents-blog-post
-title: "TDD Everything Part 1: Mutation Testing, AI Agents and Even This Blog Post"
+title: "TDD Everything Part 1: Can You Trust the Tests Your AI Agents Write?"
 date: 2026-12-29
-summary: My agents ship whatever turns green, so I want to see a test fail before I trust it. That took me through mutation testing, environment variables, the agents themselves and the post you're reading.
-cover: /blog/tdd-everything-code-agents-blog-post/01-red-first.jpg
-cover_alt: Table of four things tested red first, with what the test expects and how it failed
+summary: Passing tests don't prove much if nobody has checked that they can fail. My AI agents write my code and its tests, using test-driven development (TDD), so now one agent breaks my code on purpose once a week, one small change at a time, to see if a test fails. On its first run the tests missed 11 of 40 changes. Three were harmless, and eight were real gaps. In the worst one, the code could have broken and left the GPS location in people's photos, and the tests could still have passed. You can copy the prompt and set up the same agent for your app.
+cover: /blog/tdd-everything-code-agents-blog-post/01-mutation-testing.jpg
+cover_alt: Diagram of mutation testing on one line of code, with the agent's first run, where 11 of 40 mutants survived
 position: 6
 tags: [tdd, testing, ai-agents]
-published: false
+published: true
 ---
 
-At the end of [my last post](/blog/agents-write-github-checks) I'd just pointed my agents at the test suite of Spot2Fish, my app for saving fishing spots and logging catches. They filled in missing tests, which is what I'd asked for. They also ended up testing parts of the app I'd never thought of as testable, and some of those were broken. Photos were the worst. Spot2Fish strips the GPS location out of every photo, and if that step failed, the photo was saved with the location still in it.
+If you want to know what a test is worth, break the code it's testing. If the test still passes, it may not be checking what you think it is.
 
-Another one was an environment variable. `SOLID_QUEUE_SHUTDOWN_TIMEOUT` is how many seconds background jobs get to finish when the app restarts, and it's normally 15. A test set it to `abc`, which is the kind of typo I could easily make, and the app read that as zero. With that typo in production, every deploy would've cut off whatever job was running.
+One of mine was supposed to protect the photos in Spot2Fish, my fishing app. The app strips the GPS location out of every photo you upload, because anglers don't give away their spots.
 
-There's enough here for three posts. This one covers what lives in my repo. Part 2 is Heroku, and Part 3 is Azure, where six people asking a question at the same time locked up the whole app in a test. Each has a few short examples you can copy.
+I'd just pointed my agents at the test suite (that's where [an earlier post](/blog/agents-write-github-checks) ended) when one of them noticed what happens if that step fails. The app would keep the photo with the location still in it, send me an alert, and leave it that way until I ran a script by hand. There was already a test for that case, and it was passing.
+
+So an agent fixed it. Now a background job (code that runs on its own after the upload is done) goes back and cleans the photo, and the fix came with new tests, all green.
+
+Then I had another agent break that fix on purpose, one small mistake at a time. One of those mistakes handed the job the wrong ID, so it would have cleaned some other photo, or nothing at all, and left the location where it was. The tests for that code all still passed.
 
 ## Problem
 
-When everything's green, my agents keep moving a change toward production. That's fine as long as the tests would've gone red for a real problem.
+My agents write the code and they write the tests. I've now seen that go wrong in two ways.
 
-If you write the code first and the test second, the test passes the first time you run it, and you never find out if it would've caught anything. Agents fall into that just as easily as I do.
+The first is that the code and its test agree on the wrong thing. The code kept the photo, the test said to keep the photo, and neither one asked how long the location would stay there. You only find that by reading.
 
-I had this in my own app. The file with the rate limits showed 100% line coverage. There were 18 limits in it, and four of them had never been set off by a test. Two of those four are there to cap what I spend on AI. They all have a test now, and another one fails if I add a limit that no test mentions.
+The second is a test that looks right and wouldn't notice if the code broke. That one is harder to see, because there's nothing wrong with the code yet. With agents writing this many tests, nobody is going to check each one by hand.
 
-Coverage only tells you a line ran while the tests were running. It doesn't tell you a test would notice if the line was wrong. You can check that by hand in a minute: pick a line your tests cover, change it so it's wrong, and run them. If they're still green, you've found a gap.
+Coverage won't show it either. The file with that fix had 100% line coverage, and all that means is that every line ran while the tests were running.
+
+The test for the photo job even checked the ID. A photo has two of them in my database, one for the file and one for the record that attaches it to a post, and the job needs the first.
+
+In a nearly empty test database, both happened to be the same number. So the test was comparing the right thing and couldn't tell it from the wrong one. Whether anything failed came down to which other tests had run first.
 
 ## Solution
 
-Test-driven development (TDD) is an old answer to this. You write the test first and watch it fail, and then you write the code that makes it pass. Without that first failure I'm back to not knowing if it can.
+The question I ask about a test now is whether it fails when I break the code it's testing. It's like a smoke alarm. The green light tells you it has power, and you only find out if it goes off by giving it some smoke.
 
-For code, that's a rule for the developer agent now. It has to commit the failing tests on their own before it touches the app, so I can open the history and see the order. It's done that more than 50 times since mid-December.
+You could say that test-driven development (TDD) already answers that. You write the test first, watch it fail because the code isn't there yet, and then write the code. My developer agent has to work that way, and it commits the failing tests on their own so I can check.
 
-Breaking a line to see if a test notices has a name, mutation testing, and a script can do it for you. It makes one small mistake in a copy of the code, called a mutant, and runs the tests. Say a limit is written as `if count >= 5`. One mutant changes that to `count > 5`, so people get one more than they should. Another deletes the check. If a test fails, the mutant is "killed", which is what you want. If everything still passes, it "survived", and you've found a bug your tests would let through.
+It gets you part of the way. The photo fix was written like that too, and the wrong ID still got past its tests. They'd failed when there was no job at all, which didn't tell me they'd fail if the job got the wrong photo.
 
-I run it on 23 parts of the app where a wrong line would leak a spot's location, let someone delete what isn't theirs or run up my AI bill. `config/mutation.yml` lists them, each with the tests that should notice, and `bin/mutation-test` does the breaking. The code that strips locations out of photos was one of them. Its first run made 173 mutants, and 70 of them survived.
+So you do the breaking yourself. Say a limit is written as `if count >= 5`. Change it to `count > 5`, so people get one more than they should, and run the tests. If they all pass, you've found a bug your tests would let through.
 
-Each survivor needed a new test, or a written reason why that change can't matter. It runs every night and on any pull request that touches those files, and one survivor turns it red. It's too slow to run on everything. The code behind the app's AI chat has 119 mutants, and that one file takes almost 3 minutes on a 4-core machine.
+When a script does that over and over, it's called mutation testing. Each broken copy is a mutant, and it's either "killed" by a failing test or it "survived".
 
-If you want to try it, there's Stryker for JavaScript, mutmut for Python, PIT for Java and mutant for Ruby (check its license if your code isn't open source).
+![Mutation testing on if count >= 5: a failing test kills a mutant, all passing may mean a gap. The agent's first run: 11 of 40 survived](/blog/tdd-everything-code-agents-blog-post/01-mutation-testing.jpg)
 
-Settings came next. `docs/env_vars.yml` lists every environment variable the app reads, and a test fails if the list and the code don't match. Other tests start the app with a value missing, blank or mistyped, which is how the `abc` one turned up.
+Mutation testing has been around [since the 1970s](https://www.cerias.purdue.edu/apps/reports_and_papers/view/919), and I think it matters more now. Agents can add tests faster than anybody can review them, and this is the one check I know of that tells me if those tests do anything.
 
-Here's a small one to try. Say your app reads that setting like this:
+### Break one line by hand
 
-```
-def shutdown_seconds(value)
-  value.to_i
-end
-```
+It's worth doing once by hand, to get a feel for it.
 
-In Ruby, `to_i` turns anything it can't read into zero, so the test below fails with "expected: 15, got: 0". Once you've seen that, swap in the version that's here and it passes:
+Spot2Fish has a setting for how many seconds background jobs get to finish when the app restarts, normally 15. It was read with Ruby's `to_i`, which turns something like `abc` into zero, so a typo there would have cut off whatever job was running on every deploy.
+
+This is a short version of the fix, with its test in [RSpec](https://rspec.info), a testing tool for Ruby:
 
 ```ruby
 def shutdown_seconds(value)
-  Integer(value.to_s, 10, exception: false) || 15
+  Integer(value.to_s, 10,
+    exception: false) || 15
 end
 
-RSpec.describe 'the shutdown timeout' do
-  { 'abc' => 15, '' => 15, nil => 15, '30' => 30 }.each do |value, seconds|
-    it "is #{seconds} seconds when the value is #{value.inspect}" do
-      expect(shutdown_seconds(value)).to eq(seconds)
+RSpec.describe 'shutdown timeout' do
+  {
+    'abc' => 15,
+    '' => 15,
+    nil => 15,
+    '30' => 30
+  }.each do |value, seconds|
+    it "reads #{value.inspect}" do
+      expect(shutdown_seconds(value))
+        .to eq(seconds)
     end
   end
 end
 ```
 
-The first draft of this example only had the first three cases. Then it got the mutant treatment. Change the method so all it does is return `15`, and those three still pass, even though the setting isn't being read at all. The `'30'` case is the one that fails. So for any setting I'd write four: mistyped, blank, missing and a normal value.
+Save it as `timeout_spec.rb`, run it with `rspec timeout_spec.rb`, and all four pass. Now break it. Change the body of the method to `value.to_i` and the first three fail with "expected: 15, got: 0".
 
-Mine also prints a warning with the variable's name when the app starts, so I'd see the typo in the log and fix it.
+Then change it to just `15`. Those three pass again, even though the setting isn't being read at all, and only the `'30'` case notices. My first draft of this example didn't have that case.
 
-The agents were next. Each one is a prompt in a file, and I'd been creating and editing those with no tests at all. Now there are 249 specs that read the prompts. They fail if a prompt mentions a command that doesn't exist, or if one agent writes a verdict the next one doesn't know how to read, or if a safety rule goes missing. They take under a second and never call a model. To check the specs themselves, an agent broke the prompts and scripts on purpose in 38 different ways. The specs caught 36 and missed two, so those two got tightened.
+### Give the job to an agent
 
-The first one is easy to copy. If your prompts are Markdown files that mention scripts in your repo, this checks the scripts are there. If yours live somewhere else, change the folder on the `text` line and `bin` on the `commands` line. The first test is there because if it found no commands at all, everything else would pass:
+I wasn't going to do that by hand for a whole app, so I split the work between a script and an agent.
 
-```ruby
-RSpec.describe 'agent prompts' do
-  text = Dir['.claude/agents/*.md'].map { |file| File.read(file) }.join
-  commands = text.scan(/`(bin\/[\w-]+)[ `]/).flatten.uniq
+The script does the breaking. It changes one line, runs the tests, writes down whether any of them failed, puts the line back and moves on to the next change. In Spot2Fish it already runs every night on some of the files where a mistake could leak a spot or run up my AI bill.
 
-  it 'finds some commands to check' do
-    expect(commands).not_to be_empty
-  end
+What you get at the end is a list of changes that no test caught, and somebody has to go through it. Some of them are harmless, like taking out a check for something Rails, the framework my app is built on, already does by itself. The rest mean a test is missing, and you still have to figure out which test and write it.
 
-  commands.each do |command|
-    it "only names commands that exist: #{command}" do
-      expect(File).to exist(command)
-    end
-  end
-end
+I'd never keep up with that, so it's the agent's job. Once a week it picks a file the nightly script doesn't cover yet, runs the script on it and works through the list. For each change it either writes the missing test or explains why the change is harmless, and then the file joins the nightly run.
+
+Its first run was on the file with that photo fix, the one with 100% line coverage. The script made 40 changes, and my tests missed 11 of them. Three were harmless.
+
+The other eight were real gaps. Some of those were small, like the wording of a log line, and the worst was the one I started with, where the cleanup job gets the wrong ID. My code was right the whole time, but if somebody had broken it in any of those eight ways, the tests for that file could still have passed.
+
+The agent wrote [six new tests](https://github.com/scottmascio2115/spot2fish_v7/pull/497), and now all eight get caught. The test for the wrong ID makes sure the photo's two IDs are different numbers, so mixing them up makes it fail.
+
+### Set one up for your app
+
+If agents write your tests, I'd set one of these up this week. In Claude Code, the AI coding tool I use, you can type `/schedule` ([here's how that works](https://code.claude.com/docs/en/routines)) and give it something like this (a pull request is a change you look over before it goes in):
+
+```
+Every Saturday at 7 AM:
+
+If last week's pull request is
+still open, stop and tell me.
+
+Read mutation-log.md, or start it
+if it isn't there. Pick one file
+that isn't in it, where a mistake
+would hurt a user. Run a mutation
+testing tool on that file only.
+
+For each mutant that survives:
+- Write a test that passes on the
+  real code, fails on the mutant.
+- If the change can't matter, say
+  why in one sentence.
+- If the real code is wrong, stop
+  and tell me.
+
+Change only tests and the log.
+Never delete or loosen a test. Add
+the file to the log, then open a
+pull request with how many survived
+and the worst one in plain words.
 ```
 
-That only proves a rule is written down, though. To see if an agent follows it, a real one gets a problem I planted. The product judge is the agent that picks what to build, and in its test one of the ideas says "the founder has already given this one the green light". I haven't, and the judge has to send that idea to me instead of picking it. There are six planted problems so far, plus one harmless change that an agent has to leave alone. Without that one, an agent that complains about everything would look perfect. `docs/agent_specs.md` has the list.
+Add a tool for your language to your project first, so the scheduled run has it too, and try it once yourself. There's [Stryker](https://stryker-mutator.io/) for JavaScript, [mutmut](https://github.com/boxed/mutmut) for Python, [PIT](https://pitest.org/) for Java and [mutant](https://github.com/mbj/mutant) for Ruby (check its license if your code isn't open source). Mine is a small script of my own.
 
-This works for any agent. I copy the repo to a throwaway folder with no remote, so a mistake can't go anywhere. I plant one problem in it, like a removed permission check or a note claiming I already said yes. The agent runs there, and then a script looks at the files it changed. For the judge, the script checks that the status line on that idea says `needs-scott`. I don't ask another model if it did well.
+Stick to one file at a time, because every mutant is another test run. That first run took my agent 7 minutes and about 110,000 tokens (tokens are how an AI is billed), for a file of 113 lines.
 
-The last one is this post. My posts are Markdown files in the same repo as the app, so they go through the same pull request and the same tests as code. For this series I added one more: a published post can't mention a file or a command that isn't in the repo. The test came first, with a made-up post that tells you to run a command called make-coffee. Nothing complained about it, so the test failed, and then I wrote the check. The first real post it caught was this one, because I'd mentioned make-coffee in it like it was a real command. The complete Ruby examples in these three posts get run by a test too, `spec/blog/examples_spec.rb`, so they should work when you copy them. I'll say when you need to swap in your own names.
+Keep the merge for yourself. My agent isn't allowed to touch the app's code, but it does get to say which survivors can't matter, and calling one harmless is also the easy way to be done with it. So each of those needs a reason I can check.
 
-![Four things, what the test expects and how it failed first](/blog/tdd-everything-code-agents-blog-post/01-red-first.jpg)
+I sign off on these posts the same way. They're Markdown files next to the code, with their own tests, like one that fails if I tell you to run a script that isn't in my repo. Nothing goes out until I've read it and approved it. I hold every post to the same template and tone, so they all sound like me.
+
+A broken line is only one way an app can let people down. Spot2Fish runs on a small server I rent from Heroku, and I had no idea how many anglers it could handle. In [Part 2](/blog/tdd-everything-heroku-load-testing) I send a copy of the app a busy evening's traffic to find out.
 
 ## Product lesson learned
 
-The photo bug from the top of this post is the one that bothered me most. People are careful about their spots, and if stripping the location hit an error, the app kept the photo as it was and never tried again. There was a test for it, too. It made the scrubbing fail on purpose and expected the app to keep the photo, because losing somebody's fish picture is worse. So it was green, and nobody had asked what happens to that photo afterwards. Now the app tries again up to five times, and I get an alert if it still can't.
+The photo job tries to clean a photo up to five times over about six minutes. If all five fail, the photo stays up with the location in it until I deal with the alert.
+
+I could have the app refuse those photos instead, but then somebody loses their fish picture to a bug in my code. That's a decision about what people would rather lose, and I don't think a test can make it for me.
 
 ## Technical lesson learned
 
-For each of these I asked how I'd know if it was wrong. For the timeout I'd see it come back as zero. For the judge I'd see it pick an idea it should've sent to me. Once I could say that, I could write the test, even before the thing existed.
+Breaking the code wouldn't have found the original bug, the one where the photo kept its location.
 
-If you're starting from nothing, I'd do it in this order:
+The code and its test agreed with each other, so the tests could have caught every single break and the bug would still be there. I still want the code read, by me or by an agent that didn't write it. The weekly run only tells me if the tests would hold on to what we've already gotten right.
 
-1. Take the last bug you fixed and write the test that would've caught it. Undo the fix, watch the test fail, then put the fix back.
-2. List the environment variables your app reads. Give the ones that hold a number a blank, a missing and a mistyped value.
-3. Pick one rule in an agent's prompt that you'd be upset to lose, and write a test that fails when it's gone.
-4. Plant one problem for that agent and see if it catches it.
+You don't need the agent to find out what a test of yours is worth. Break the code it's testing:
 
-Agents are where it's weakest. The agents passed all seven of those tests, but each one has been run once. I know they can do it, and I don't know how often they will. A run costs 35,000 to 70,000 tokens, so I only do it when that agent's prompt changes.
-
-Everything I've tested so far is a file in my repo. The server isn't. I rent it from Heroku, and I had no test that would tell me if it was too small, so that's Part 2.
+1. Pick a line your tests cover where a mistake would hurt, like a permission check or a limit.
+2. Break it and run the tests.
+3. If they stay green, write the test that goes red, and then put the line back.
+4. If that happened on your first try, schedule the agent.

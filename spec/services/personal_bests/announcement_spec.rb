@@ -40,6 +40,15 @@ RSpec.describe PersonalBests::Announcement do
     expect(line(fish(length: 12, weight: 9), fish(length: 15, weight: 1))).to be_nil
   end
 
+  it "names the month in the catch's own zone" do
+    previous = fish(length: 12, at: Time.utc(2026, 6, 1, 0, 30)) # May 31, 8:30 PM in New York
+    previous.caught_at_zone = 'America/New_York'
+
+    expect(line(fish(length: 15), previous)).to end_with('(was 12 in, May 2026).')
+    previous.caught_at_zone = nil
+    expect(line(fish(length: 15), previous)).to end_with('(was 12 in, June 2026).')
+  end
+
   it 'never names a spot or anything but species, values and the month' do
     record = fish(length: 15)
     record.spot = build(:spot, name: 'Secret Cove')

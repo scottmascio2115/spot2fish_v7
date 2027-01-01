@@ -18,12 +18,12 @@ RSpec.describe 'The blog workflow' do
   let(:judge) { read.call('.claude/agents/blog-judge.md') }
 
   describe 'the order of the steps' do
-    it 'is idea, worth it, write, review, LinkedIn, Scott, publish' do
+    it 'is idea, worth it, write, review, grade, LinkedIn, last read, Scott, publish' do
       headings = skill.scan(/^## \d\. (.+)$/).flatten
 
       expect(headings).to eq(['Get an idea', 'Confirm it is worth a post', 'Write the blog post',
-                              'Adversarial review', 'Write the LinkedIn post', 'Give Scott both drafts',
-                              'Publish, only on his yes'])
+                              'Adversarial review', 'Grade it until it averages an A', 'Write the LinkedIn post',
+                              'One last read-through', 'Give Scott both drafts', 'Publish, only on his yes'])
     end
 
     it 'spawns the right agent in each step' do
@@ -33,7 +33,8 @@ RSpec.describe 'The blog workflow' do
       expect(steps[1]).to include('`blog-judge`')
       expect(steps[2]).to include('`announcer`', 'What the reader learns', 'spec/blog/examples_spec.rb')
       expect(steps[3]).to include('`blog-critic`', 'only the path', 'two rounds', '`blog-ux-reviewer`')
-      expect(steps[4]).to include('`announcer`', '`blog-critic`', 'both drafts')
+      expect(steps[4]).to include('blog:ready', '`announcer`', '`blog-critic`')
+      expect(steps[5]).to include('`announcer`', '`blog-critic`', 'both drafts')
     end
   end
 
@@ -93,7 +94,7 @@ RSpec.describe 'The blog workflow' do
     expect(review).to include('Learning path check', 'on every post once its text is settled', 'one path at most',
                               'Next step of a path', 'Start of a new path', 'No path')
     expect(review.index('Learning path check')).to be < review.index('`blog-ux-reviewer`')
-    expect(skill[/^## 6\. .*?(?=^## 7\. )/m]).to include('which learning path it joins and why (or why none)')
+    expect(skill[/^## 8\. .*?(?=^## 9\. )/m]).to include('which learning path it joins and why (or why none)')
   end
 
   # Scott, 2026-12-27: run the UX reviewer on each blog post.
@@ -103,8 +104,59 @@ RSpec.describe 'The blog workflow' do
     expect(announcer).to include('one path at most')
   end
 
+  # Scott, 2026-12-29: "make judging part of the creation workflow process and
+  # don't submit the draft for review until it averages an A".
+  it 'keeps a draft from Scott until it averages an A, however many rounds that takes' do
+    grading = skill[/^## 5\. .*?(?=^## 6\. )/m]
+    expect(grading).to include('blog:questions', 'blog:ready', 'only when the overall grade is an A', 'start over at 1',
+                               "Don't send the draft", 'a B or better in every category')
+    handover = skill[/^## 8\. .*?(?=^## 9\. )/m]
+    expect(handover).to include('the last read-through passed', '`bin/rails "blog:ready[<slug>]"` passes',
+                                'its overall grade and any category below a B')
+  end
+
+  # Scott, 2026-12-29: "the final step in each blog post creation should be one
+  # last adversarial read through to ensure everything flows".
+  it 'ends with a fresh adversarial read of the finished post, and nothing changes after it' do
+    last_read = skill[/^## 7\. .*?(?=^## 8\. )/m]
+    expect(last_read).to include('fresh `blog-critic`', 'only the path', 'whether the post flows',
+                                 'Nothing in the post changes after this read')
+    expect(last_read).to include('the grade in step 5 again, and then this read again', "Don't send the draft")
+  end
+
+  # Scott, 2026-12-31: a summary rewritten after its review reached him unread.
+  it 'judges the summary in the last read, and reviews the page again when the summary changes' do
+    last_read = skill[/^## 7\. .*?(?=^## 8\. )/m]
+    expect(last_read).to include('the title and summary first')
+    expect(skill).to include('**When the summary changes** after any review',
+                             '`blog-ux-reviewer` looks at the page again')
+    expect(announcer).to include('The summary is the first thing a reader sees')
+    expect(skill).to include('opens every picture to read the words in it', 'Its `FIRST LINES:` has to say A+')
+  end
+
+  # Scott, 2026-12-31, about a summary that every review had passed: "does
+  # 'barely changed what they found' make sense? who and what did they find?"
+  it 'has a reader who never saw the post check the title and summary' do
+    questions = read.call('.claude/skills/blog-post/cold-read.md')
+    expect(questions).to include('WHO:', 'WHAT:', 'RESULT:', 'SURE OF:', 'COLD READ: not clear',
+                                 "a result that's never named are never EXTRA")
+    expect(skill).to include('**Cold read of the title and summary**', 'prints and nothing else',
+                             'a new cold read, a fresh `blog-critic`')
+    expect(critic).to include('For every result', 'a blank is a no', 'barely changed what they found')
+  end
+
+  it 'never lets a post earn its grade by moving the bar' do
+    expect(skill).to include('Never raise a point without a change to the post', "a result that isn't true",
+                             'never change the rubric to pass a post', 'never the earlier grades')
+  end
+
   it 'has the critic read the LinkedIn post too' do
     expect(critic).to include('LINKEDIN:')
+  end
+
+  it 'opens every LinkedIn post with its topic' do
+    expect([announcer, skill]).to all(include('"On load testing"'))
+    expect(critic).to include('after the topic line')
   end
 
   it 'runs on Mondays and Thursdays, for two LinkedIn posts a week' do

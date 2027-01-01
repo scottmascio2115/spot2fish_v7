@@ -9,6 +9,8 @@ require 'rails_helper'
 #
 # `stranger` is an ordinary signed-in member with no relationship to `owner`.
 RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   # 'controller#action' => true, filled in as the rules below are defined.
   rules = {}
   define_singleton_method(:rule_for) do |key, description, &block|
@@ -95,6 +97,19 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
       # The action runs: the report is looked up among the member's own only.
       expect { delete spot_bite_report_path(public_spot, theirs) }.not_to change(SpotReport, :count)
       expect_record_not_found
+    end
+  end
+
+  describe 'the season page' do
+    rule_for 'season_reviews#show', "the path names only a year: another angler's catches are not counted" do
+      travel_to(Time.utc(2026, 11, 15, 12)) do
+        spot = create(:spot, users: [owner, stranger], name: 'Sharedcove')
+        create_list(:catch, 3, :public, user: owner, spot: spot)
+        get season_review_path(2026)
+
+        expect(response.body).to include('No catches logged in 2026.')
+        expect(response.body).not_to include('Sharedcove')
+      end
     end
   end
 

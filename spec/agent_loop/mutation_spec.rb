@@ -2,6 +2,10 @@
 
 require 'spec_helper'
 require_relative '../../script/agent_loop/mutation_runner'
+require_relative '../../script/agent_loop/voice'
+require_relative '../coverage/floor'
+require 'stringio'
+require 'tmpdir'
 
 RSpec.describe AgentLoop::Mutation do
   def mutants(source)
@@ -193,6 +197,82 @@ RSpec.describe AgentLoop::Mutation do
 
     it 'runs everything when not split' do
       expect(described_class.new(subjects: []).send(:in_shard, [1, 2])).to eq([1, 2])
+    end
+  end
+
+  # What the weekly mutation-tester agent starts from (mutation-week skill).
+  # /admin reads the posts through script/agent_loop/voice.rb. Without them the
+  # admin specs fail in the copy before any mutant is made.
+  describe described_class::Worker do
+    def write(root, path)
+      FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+      File.write(File.join(root, path), path)
+    end
+
+    # The given paths that end up in a worker's copy of a repository of them.
+    def copied(paths)
+      Dir.mktmpdir do |root|
+        system('git', 'init', '-q', root, exception: true)
+        [*paths, 'app/assets/builds/.keep'].each { |path| write(root, path) }
+        described_class.new(AgentLoop::Mutation::Runner.new(subjects: [], root:), 0).send(:copy)
+        paths.select { |path| File.file?(File.join(root, 'tmp/mutation/sandbox-0', path)) }
+      end
+    end
+
+    it 'copies work/announcements/, which /admin reads, and nothing else from work/' do
+      needed = ['app/models/spot.rb', AgentLoop::Voice::REFERENCE, 'work/announcements/2026-12-20-post.md']
+      skipped = %w[work/ideas.md work/cards/a.md work/announcements.md work/market/announcements/a.md
+                   docs/ci.md e2e/a.ts ios/a.swift .claude/a.md .github/a.yml]
+
+      expect(copied(needed + skipped)).to eq(needed)
+    end
+  end
+
+  describe 'a file that is not in the config yet' do
+    def cli(*argv)
+      out = StringIO.new
+      err = StringIO.new
+      [described_class.cli(argv, out:, err:), out.string, err.string]
+    end
+
+    it 'lists the critical files nothing mutates yet, and only those' do
+      status, out, = cli('--unlisted')
+      configured = described_class::Config.load('config/mutation.yml').map(&:file)
+
+      expect(status).to eq(0)
+      expect(out.lines(chomp: true)).to eq(CoverageFloor::CRITICAL_FILES.keys - configured)
+    end
+
+    it 'mutates a file named with --try, without the config knowing it' do
+      status, out, = cli('--try', 'app/models/follow.rb', '--spec', 'spec/models/follow_spec.rb', '--list')
+
+      expect(status).to eq(0)
+      expect(out).to include('app/models/follow.rb:')
+      expect(out.lines.grep_v(%r{\Aapp/models/follow\.rb:})).to eq([])
+    end
+
+    it 'refuses --try without a spec, or for a file the config already has' do
+      expect(cli('--try', 'app/models/follow.rb', '--list')).to match([2, '', /needs at least one --spec/])
+      expect(cli('--try', 'app/models/trip.rb', '--spec', 'spec/models/trip_spec.rb', '--list'))
+        .to match([2, '', /already in config/])
+    end
+
+    # The path is written to in each worker's copy, so `..` could reach a real file.
+    it 'refuses --try for a path that is not a plain file of the repository' do
+      ['../outside.rb', "#{Dir.pwd}/app/models/follow.rb", 'app/../app/models/follow.rb', './app/models/trip.rb',
+       'config/master.key', 'app/models/no_such_file.rb'].each do |path|
+        expect(cli('--try', path, '--spec', 'spec/models/follow_spec.rb', '--list'))
+          .to match([2, '', /is not a file of this repository/]), path
+      end
+    end
+
+    it 'does not pass a config without subjects' do
+      Tempfile.create(['empty', '.yml']) do |file|
+        file.write("subjects: []\n")
+        file.close
+
+        expect(cli('--config', file.path, '--list')).to match([2, '', /no such subject in the config/])
+      end
     end
   end
 

@@ -1,0 +1,17 @@
+# Summaries that got through a review and still confused Scott, kept as a test
+# of the cold read (.claude/skills/blog-post/cold-read.md). After any change to
+# those questions, give each one to a fresh reader: `rake "blog:cold[<key>]"`.
+# It has to come back "not clear" and name the words in `caught`. Add the next
+# one that confuses him, word for word, never edited.
+what-changed-the-bugs:
+  title: "What Is an Adversarial Agent, and How Do I Use One?"
+  summary: "It's a second agent whose job is to find the reason your change shouldn't ship. I gave the same code to 12 new agents to see what makes one work, and telling them to argue wasn't what changed the bugs they found. Here's what did, with a prompt you can copy."
+  caught: "telling them to argue wasn't what changed the bugs they found"
+  scott: "does this makes sense?"
+  said_on: 2026-12-31
+barely-changed-what-they-found:
+  title: "What Is an Adversarial Agent, and How Do I Use One?"
+  summary: "One AI agent approved a change to my fishing app, and a second one caught that it could have shared someone's private catch. So I gave the same code to 12 more. Telling them to be adversarial, to find the reason not to ship, barely changed what they found. One narrow question did: all six agents who got it found a sharing problem, and the other six found none. You can copy the prompt."
+  caught: "barely changed what they found"
+  scott: "does 'barely changed what they found' make sense? who and what did they find?"
+  said_on: 2026-12-31

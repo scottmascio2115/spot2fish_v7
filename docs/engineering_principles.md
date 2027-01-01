@@ -106,7 +106,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | A new migration is reversible. | A bad deploy is rolled back. | `bin/migration-guard`: `irreversible`. |
 | A new migration does not block a live table: concurrent indexes, no `NOT NULL` without a default, no constraint validated in one step. | The table is serving traffic while the migration runs. | `bin/migration-guard`: `blocking_index`, `concurrent_in_transaction`, `not_null_without_default`, `blocking_not_null`, `validating_check`. |
 | A new migration does not break the code still running during the deploy: no rename, no retype. | Old code runs against the new schema for a while. | `bin/migration-guard`: `breaks_old_code`. |
-| A migration that drops or deletes data fails the build. | Deleting user data is the owner's decision (`docs/agent_workflow.md`, hard stops). | `bin/migration-guard`: `data_deletion` (exit 2). |
+| A migration that drops or deletes data fails the build. | Deleting user data is the owner's decision (`docs/agent_workflow.md`, hard stops). | `bin/migration-guard`: `data_deletion` (exit 2). A plain `drop_table` passes only when it is all the migration does on the way up and `script/agent_loop/approved_table_drops.yml` on the base branch names that migration file and table (`approved_table_drop`); only Scott merges an edit to that list. |
 | A shipped migration is never edited. `db/schema.rb` is committed with the migration and its version matches. | Production already ran the old text. | `bin/migration-guard`: `edited_old_migration`, `schema_not_updated`, `schema_version`, `out_of_order`. |
 | Migrations start with `# frozen_string_literal: true`. | Same rule as every Ruby file; RuboCop does not lint `db/migrate`. | `bin/migration-guard`: `frozen_string_literal`. |
 
@@ -126,6 +126,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | No hostname of a deployed app is committed. | Same reason. Read the host from ENV. | gitleaks rule `deployed-hostname` (`.gitleaks.toml`). |
 | Every file belongs to a feature in `docs/app_map.yml`. | Agents find code and its tests through the map. | `bin/app-map --check`. |
 | A blog or LinkedIn post sounds like the ones Scott approved (`work/announcements/voice_reference.yml`). | They go out under his name. | `bin/voice-check` in `lint.yml` and `bin/linkedin-post`; `spec/models/blog_post_spec.rb`. It measures word and sentence habits, so the blind read in `work/announcements/voice.md` covers what it can't. |
+| A blog or LinkedIn post names no specific date or holiday; its own date is the only one. | Scott's rule (2026-12-31). | `bin/voice-check` for posts from 2027 on, and `bin/linkedin-post check`. Pictures are read by `blog-critic`. |
 | No known-vulnerable gem. | Supply chain. | `bin/bundle-audit` in `ci.yml`. |
 
 ## Agent prompts

@@ -11,6 +11,12 @@ module BlogHelper
   # an address of its own (BlogPage).
   def blog_entry_path(entry) = entry.is_a?(BlogPage) ? entry.href : blog_post_path(entry.slug)
 
+  # A letter and its score on /admin, for a BlogGrade or one of its categories.
+  def blog_grade_chip(graded)
+    tag.span("#{graded.letter}\u00A0#{graded.score.floor}",
+             class: ['m3-chip', graded.on_target? ? 'm3-chip--primary' : 'm3-chip--error'])
+  end
+
   SORT_LABELS = { 'newest' => 'Newest', 'oldest' => 'Oldest', 'views' => 'Most viewed' }.freeze
 
   # The /blog address for the current tag, search and sort with some of them

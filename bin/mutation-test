@@ -8,6 +8,8 @@
 #   bin/mutation-test                              # everything (minutes)
 #   bin/mutation-test --subject app/models/trip.rb # one file
 #   bin/mutation-test --list                       # print the mutants, run nothing
+#   bin/mutation-test --unlisted                   # critical files nothing mutates yet
+#   bin/mutation-test --try FILE --spec SPEC       # mutate a file that isn't in the config
 require 'bundler/setup'
 require_relative '../script/agent_loop/mutation_runner'
 exit AgentLoop::Mutation.cli(ARGV.dup)
