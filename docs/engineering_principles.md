@@ -126,6 +126,7 @@ Each of those is a numbered item on the reviewer agent's checklist
 | No hostname of a deployed app is committed. | Same reason. Read the host from ENV. | gitleaks rule `deployed-hostname` (`.gitleaks.toml`). |
 | Every file belongs to a feature in `docs/app_map.yml`. | Agents find code and its tests through the map. | `bin/app-map --check`. |
 | A blog or LinkedIn post sounds like the ones Scott approved (`work/announcements/voice_reference.yml`). | They go out under his name. | `bin/voice-check` in `lint.yml` and `bin/linkedin-post`; `spec/models/blog_post_spec.rb`. It measures word and sentence habits, so the blind read in `work/announcements/voice.md` covers what it can't. |
+| A blog or LinkedIn post names no specific date or holiday; its own date is the only one. | Scott's rule (2026-12-31). | `bin/voice-check` for posts from 2027 on, and `bin/linkedin-post check`. Pictures are read by `blog-critic`. |
 | No known-vulnerable gem. | Supply chain. | `bin/bundle-audit` in `ci.yml`. |
 
 ## Agent prompts

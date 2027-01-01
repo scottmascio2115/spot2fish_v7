@@ -26,6 +26,18 @@ namespace :blog do
     end
   end
 
+  # What a cold reader gets (Scott, 2026-12-31): the questions, the title and the
+  # summary, and nothing that says where the post is. Also takes a key from
+  # content/blog/cold_reads.yml, to try the questions on a summary they must catch.
+  desc 'Print the whole prompt for a cold read of a title and summary: rake "blog:cold[slug]"'
+  task :cold, [:slug] => :environment do |_, args|
+    known = YAML.load_file(Rails.root.join('content/blog/cold_reads.yml'), permitted_classes: [Date])
+    post = BlogPost.all.find { |candidate| candidate.slug == args[:slug] }
+    title, summary = post ? [post.title, post.summary] : known[args[:slug]]&.values_at('title', 'summary')
+    abort "No blog post #{args[:slug]}" unless summary
+    puts Rails.root.join('.claude/skills/blog-post/cold-read.md').read, "TITLE: #{title}", "SUMMARY: #{summary}"
+  end
+
   # The gate in the blog-post skill (Scott, 2026-12-29): no draft goes to him
   # before it averages an A.
   desc 'Fail unless a post is graded and averages an A: rake "blog:ready[slug]"'
@@ -40,5 +52,6 @@ namespace :blog do
       puts "  #{category.name} #{category.letter}", *category.to_improve.map { |check| "    - #{check.fix}" }
     end
     abort 'Not ready for Scott: it has to average an A' unless grade.on_target?
+    abort 'Not ready for Scott: the title and summary need an A+' unless grade.first_impression.on_target?
   end
 end
