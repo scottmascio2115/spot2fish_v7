@@ -45,9 +45,10 @@ class CatchesController < ApplicationController
   # own spots is preselected; any other id silently gives the plain form, so
   # ids cannot be probed.
   #
-  # Its from=spot_patterns, or the season page's from=season_review, rides in a
-  # hidden top-level field (@from), so a catch saved from the link is marked
-  # for that link's admin panel (FROM_LINKS).
+  # Its from=spot_patterns, or the from=season_review that the route of
+  # /logbook/catches/new sets for the season page's buttons, rides in a hidden
+  # top-level field (@from), so a catch saved from the link is marked for that
+  # link's admin panel (FROM_LINKS). With the flag off it is the plain form.
   #
   # With smart_catch_form (S2F-100) it also opens on the spot of the angler's
   # own catch from the last 12 hours (when the link chose none) and that

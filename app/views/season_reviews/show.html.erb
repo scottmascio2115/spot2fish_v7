@@ -75,7 +75,7 @@
       <section id="season_more" class="card mb-3">
         <h2 class="card-header md-typescale-title-medium mb-0">Missing a fish?</h2>
         <div class="card-body">
-          <%= link_to new_catch_path(from: 'season_review'), class: 'm3-btn m3-btn--filled' do %>
+          <%= link_to new_season_catch_path, class: 'm3-btn m3-btn--filled' do %>
             <%= m3_icon('add_circle') %> Log a catch
           <% end %>
         </div>
@@ -96,7 +96,7 @@
       <%# Outside .m3-empty-state, which would blow up the button's icon too. %>
       <div class="card-body text-center">
         <% if can_log %>
-          <%= link_to new_catch_path(from: 'season_review'), class: 'm3-btn m3-btn--filled' do %>
+          <%= link_to new_season_catch_path, class: 'm3-btn m3-btn--filled' do %>
             <%= m3_icon('add_circle') %> Log a catch
           <% end %>
         <% end %>

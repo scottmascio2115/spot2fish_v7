@@ -306,7 +306,7 @@ features:
       Behind season_review the logbook links to "Your 2026 on the water"
       (/logbook/:year): a private page that sums up the angler's own year
       (species, months, top spot, top baits).
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year]
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year, /logbook/catches/new]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/concerns/catch_cards.rb
@@ -502,6 +502,11 @@ features:
       page's Log a catch here) and 'season_review' (S2F-241, both log buttons
       on the season page) are set when that top-level `from` came with the
       request and the flag of the same name is on; any other value is ignored.
+      The season buttons open /logbook/catches/new (new_season_catch_path), the
+      same catches#new with `from` set by the route, whatever the query says;
+      with season_review off it is the plain form, never a 404. Keep a query
+      string off that link: the iOS path rules (configurations#ios_v1) match
+      path plus query and end at /catches/new.
       new/create carry it in a hidden top-level `from` field (@from) so a
       failed save keeps it; edit/update never read `from`. The offline queue
       does not keep it. Read by AdminMetrics#spot_patterns_stats and
