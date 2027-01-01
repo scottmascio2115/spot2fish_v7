@@ -7,7 +7,7 @@ description: Scott's blog workflow, from an idea (his or the agents') to a revie
 
 Scott (2026-12-26) set the steps: get an idea or take his, confirm it's worth a post, write it, have the adversarial agent review it, grade it until it averages an A, have the adversarial agent read it through one last time, then give him the drafts of the blog post and the LinkedIn post. It runs on **Mondays and Thursdays**, for posting on **Tuesday** and **Friday**. **No blog post and no LinkedIn post goes out without his review.**
 
-Each story is told twice: in full on the engineering blog (`content/blog/`, www.spot2fish.com/blog), and briefly on his personal LinkedIn profile with a link to it. The posts are one series, so each picks up where the last one ended (`work/announcements/series.md`). They read as his own writing, and they never say who or what wrote them.
+Each story is told twice: in full on the engineering blog (`content/blog/`, www.spot2fish.com/blog), and briefly on his personal LinkedIn profile with a link to it. The posts are one series, so each picks up where the last one ended (`work/announcements/series.md`). They read as his own writing, in the tone he chose on 2026-12-31 ("The tone" in `work/announcements/voice.md`), and they never say who or what wrote them.
 
 `$ARGUMENTS` or his message is the topic. Without one, find an idea. Don't send him an outline, and don't ask him anything the repo can answer.
 
@@ -89,7 +89,7 @@ Scott (2026-12-29): the final step in creating every post is one last adversaria
 Only once the last read-through passed and `bin/rails "blog:ready[<slug>]"` passes, both on the text he will read.
 
 1. Commit both drafts, the images, the ideas file, the post's row in `work/announcements/series.md` and its place in `content/blog/paths.yml` (if it is the next step of a learning path, one at most), and its slug in `spec/requests/blog_addresses_spec.rb`, which keeps a live address from breaking later, on a branch `claude/blog-<date>`, and open a PR titled `Blog post <date>: <title>`.
-2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, one on which learning path it joins and why (or why none), its overall grade and any category below a B, any critic or UX finding that's still open, and what he needs to do: merge the PR and say "post it", or say what to change.
+2. Send him one message: the blog post as a PDF or a full-page screenshot, the whole LinkedIn text with its images (copies in `/mnt/project-files/linkedin/<date>/`), and the PR link. Add one line on what a reader learns, one on which learning path it joins and why (or why none), its overall grade and any category below a B, any critic or UX finding that's still open, one question for a line in his own words about how it felt, with the spot it would go, and what he needs to do: merge the PR and say "post it", or say what to change.
 
 When he answers with changes, make them in both drafts where they apply, rerun the checks, the grade and the last read-through, and send both again. His own wording stays even when it costs a grade: tell him what it averages now, and where the read-through stumbled. If the voice check refuses wording he chose himself, his wording wins: tell him, and widen the check in a PR.
 
