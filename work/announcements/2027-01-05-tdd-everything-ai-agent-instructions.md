@@ -1,6 +1,7 @@
 ---
 source: blog:tdd-everything-ai-agent-instructions
-status: draft
+status: approved
+approved_by: scott
 blog: content/blog/2027-01-05-tdd-everything-ai-agent-instructions.md
 images:
   - path: work/announcements/images/2027-01-05-tdd-everything-ai-agent-instructions/01-two-files.jpg
@@ -40,7 +41,7 @@ Most viewed Spot2Fish Engineering Blog posts
 
 ## Notes for Scott
 
-- Planned for Tuesday 2027-01-05, after the blog post answers 200. Needs his own "post it".
+- Scott approved this text on 2027-01-01 for Tuesday 2027-01-05, 8 AM ET ("ok good to post on Tuesday on linkedin").
 - Every fact is from the blog post (PR 421 and the contract specs).
 - Most viewed list: Scott's /admin table on 2026-12-30, the same order as the list under "All posts" on https://www.spot2fish.com/blog?sort=views. Read it again just before posting; only this list may change.
 - Privacy check: no user data, locations or internals. The image is the post's diagram.
