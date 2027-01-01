@@ -11,6 +11,7 @@ class SeasonReviewsController < ApplicationController
       return render 'errors/not_found', status: :not_found, formats: :html
     end
 
+    SeasonReview.mark_shown!(current_user)
     @review = SeasonReview.new(current_user, year)
   end
 end

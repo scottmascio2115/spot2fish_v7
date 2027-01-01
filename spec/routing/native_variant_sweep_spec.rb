@@ -36,7 +36,7 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
       attach_screened_photo(public_catch)
       [catch_share_photo_path(CatchShare.token_for(public_catch))]
     },
-    'catches#new' => -> { [new_catch_path] },
+    'catches#new' => -> { [new_catch_path, new_season_catch_path] },
     # The full page for the year of the owner's catches, the short one for the other.
     'season_reviews#show' => lambda {
       create(:catch, user: owner, fish: species, spot: private_spot)

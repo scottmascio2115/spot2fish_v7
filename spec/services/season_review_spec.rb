@@ -226,6 +226,29 @@ RSpec.describe SeasonReview do
     end).to eq(1)
   end
 
+  # S2F-241: for the admin Season review panel.
+  describe '.mark_shown!' do
+    let(:now) { Time.utc(2026, 11, 15, 12) }
+
+    it 'mark_shown! leaves updated_at alone and runs one UPDATE' do
+      user.update_columns(updated_at: at(1, 1))
+      queries = sql_queries { described_class.mark_shown!(user) }
+
+      expect(queries.sole).to start_with('UPDATE "users" SET "season_review_seen_at"')
+      expect(user.reload).to have_attributes(season_review_seen_at: now, updated_at: at(1, 1))
+    end
+
+    it 'writes again from one hour on, not a second before' do
+      user.update_columns(season_review_seen_at: now)
+
+      expect(count_queries { described_class.mark_shown!(user, now: now + 1.hour - 1.second) }).to eq(0)
+      expect(user.reload.season_review_seen_at).to eq(now)
+
+      described_class.mark_shown!(user, now: now + 1.hour)
+      expect(user.reload.season_review_seen_at).to eq(now + 1.hour)
+    end
+  end
+
   describe '.open_year? and .linked_year' do
     it 'opens this year and the year before only' do
       expect((2023..2028).select { |year| described_class.open_year?(year) }).to eq([2025, 2026])

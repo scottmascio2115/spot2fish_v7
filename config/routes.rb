@@ -51,6 +51,9 @@ Rails.application.routes.draw do
 
   # "Your 2026 on the water" (S2F-240, flag season_review): the angler's own year.
   get 'logbook/:year', to: 'season_reviews#show', as: :season_review, constraints: { year: /\d{4}/ }
+  # Its Log a catch buttons (S2F-241): the plain form at a second address, never a query string, because the iOS
+  # app's path rules ('/catches/new$') match path plus query and would not open the form as a modal.
+  get 'logbook/catches/new', to: 'catches#new', as: :new_season_catch, defaults: { from: 'season_review' }
   # What each bait in the signed-in angler's own logbook has caught (S2F-250).
   get 'logbook/baits', to: 'my_baits#show', as: :my_baits
 

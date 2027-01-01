@@ -784,6 +784,144 @@ RSpec.describe 'Catches', type: :request do
         end
       end
 
+      # S2F-241: the season page's log buttons open the form at its second address, which
+      # adds a top-level from=season_review.
+      describe 'from the season page' do
+        include ActiveSupport::Testing::TimeHelpers
+
+        def from_field
+          response.parsed_body.css('input[type="hidden"][name="from"]')
+        end
+
+        def flag_off!(flag)
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(flag, anything).and_return(false)
+        end
+
+        # The page as the angler gets it, without the marker and what differs on every request or names the address.
+        def plain_page
+          page = response.parsed_body
+          page.css('input[name="from"], input[name="authenticity_token"], meta[name^="csp"], meta[name^="csrf"], ' \
+                   'link[rel="canonical"], meta[property="og:url"]').remove
+          page.to_html.gsub(/ nonce="[^"]*"/, '').lines.map(&:strip).compact_blank
+        end
+
+        it 'marks a catch logged from the season page' do
+          get '/logbook/catches/new'
+          expect(response).to have_http_status(:ok)
+          expect(from_field.pluck('value')).to eq(['season_review'])
+          expect(from_field.first.ancestors('form').first['action']).to eq(catches_path)
+
+          post catches_path, params: valid_params.merge(from: from_field.first['value'])
+
+          expect(response).to redirect_to(catches_path)
+          # Not user.catches here and below: the signed-in user object still holds the form's build.
+          expect(Catch.where(user: user).sole.logged_via).to eq('season_review')
+        end
+
+        it 'keeps the marker through a failed save' do
+          post catches_path, params: { from: 'season_review', catch: valid_params[:catch].merge(caught_at: '') }
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(from_field.pluck('value')).to eq(['season_review'])
+
+          post catches_path, params: valid_params.merge(from: from_field.first['value'])
+
+          expect(response).to redirect_to(catches_path)
+          expect(Catch.where(user: user).sole.logged_via).to eq('season_review')
+        end
+
+        it "the season page's form opens unmarked with season_review off" do
+          flag_off!(:season_review)
+          get '/logbook/catches/new'
+
+          expect(response).to have_http_status(:ok)
+          expect(response.parsed_body.css("form[action='#{catches_path}']").size).to eq(1)
+          expect(from_field).to be_empty
+        end
+
+        it "the season page's address decides the marker, not the query" do
+          queries = %w[from=spot_patterns from=nonsense from= from[]=spot_patterns]
+          queries.each do |query|
+            get "/logbook/catches/new?#{query}"
+            expect(from_field.pluck('value')).to eq(['season_review']), query
+          end
+
+          flag_off!(:season_review)
+          queries.each do |query|
+            get "/logbook/catches/new?#{query}"
+            expect(response).to have_http_status(:ok)
+            expect(from_field).to be_empty, query
+          end
+        end
+
+        # The offline queue, the phone's time zone, the active tab and the missing Mark Spot button with it.
+        it "the season page's form is the plain form but for the marker, on the web and in the iPhone app" do
+          freeze_time
+          [{}, { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }].each do |headers|
+            plain, season = [new_catch_path, '/logbook/catches/new'].map do |address|
+              get(address, headers:)
+              expect(response).to have_http_status(:ok)
+              plain_page
+            end
+
+            expect(season).to eq(plain)
+            expect(season.join).to include('offline-catch-form')
+            expect(season.join).not_to include('mark-spot')
+          end
+        end
+
+        it 'ignores from=season_review with season_review off' do
+          flag_off!(:season_review)
+          get new_catch_path(from: 'season_review')
+          expect(from_field).to be_empty
+
+          post catches_path, params: valid_params.merge(from: 'season_review')
+          expect(Catch.where(user: user).sole.logged_via).to be_nil
+        end
+
+        it 'each link goes by its own flag' do
+          flag_off!(:spot_patterns)
+          %w[spot_patterns season_review].each { |from| post catches_path, params: valid_params.merge(from: from) }
+          expect(user.catches.order(:id).pluck(:logged_via)).to eq([nil, 'season_review'])
+
+          flag_off!(:season_review)
+          post catches_path, params: valid_params.merge(from: 'spot_patterns')
+          expect(user.catches.order(:id).last.logged_via).to eq('spot_patterns')
+        end
+
+        # smart_catch_form is a flag and smart_form_kept a marker, but neither is a link.
+        it 'ignores an unknown from' do
+          unknown = ['smart_catch_form', 'smart_form_kept', 'SEASON_REVIEW', 'season_review ', '',
+                     %w[season_review], { season_review: '1' }]
+          unknown.each do |from|
+            get new_catch_path(from: from)
+            expect(from_field).to be_empty
+            post catches_path, params: valid_params.merge(from: from)
+          end
+
+          expect(Catch.where(user: user).pluck(:logged_via)).to eq([nil] * unknown.size)
+        end
+
+        it 'wins over the prefill marker' do
+          post catches_path, params: valid_params.merge(from: 'season_review', prefill: { spot_id: '', bait: '' })
+
+          expect(user.catches.sole.logged_via).to eq('season_review')
+        end
+
+        it 'editing never changes the marker' do
+          season = create(:catch, user: user, fish: fish, spot: spot, logged_via: 'season_review')
+          plain = create(:catch, user: user, fish: fish, spot: spot)
+          get edit_catch_path(plain, from: 'season_review')
+          expect(from_field).to be_empty
+
+          patch catch_path(plain), params: { from: 'season_review', catch: { notes: 'edited' } }
+          patch catch_path(season), params: { from: 'spot_patterns', catch: { notes: 'edited' } }
+
+          expect(plain.reload).to have_attributes(notes: 'edited', logged_via: nil)
+          expect(season.reload).to have_attributes(notes: 'edited', logged_via: 'season_review')
+        end
+      end
+
       it 'logs the catch spot-less rather than at a spot the user does not own' do
         others_spot = create(:spot, users: [create(:user)])
 

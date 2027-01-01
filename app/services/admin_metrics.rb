@@ -11,6 +11,7 @@
 class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregation lives here on purpose; the split is idea I-045
   DEFAULT_DAYS = 30
   WINBACK_WEEKS = 12
+  SEASON_REVIEW_WINDOW = 28.days
   LAPSED_BUCKETS = ['Active (<30 days)', 'Quiet 30–59 days', 'Quiet 60–89 days', 'Quiet 90+ days'].freeze
 
   # Per week (idx, starts_at, ends_at, quiet_since): anglers with an event in
@@ -422,9 +423,23 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
   # only, two aggregate queries.
   def spot_patterns_stats
     shown = AnglerActivity.anglers.where(spot_patterns_seen_at: 7.days.ago..).count
-    link_catches, link_anglers = spot_patterns_link_counts
+    link_catches, link_anglers = link_counts('spot_patterns', 7.days)
     { shown_anglers: shown, link_catches: link_catches, link_anglers: link_anglers,
       link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
+  end
+
+  # Season review (S2F-241), last SEASON_REVIEW_WINDOW (the page is looked at
+  # once or twice a season), real non-official anglers (the bite mode
+  # exclusion): anglers who opened a season page (users.season_review_seen_at,
+  # the latest opening), catches logged from its button (logged_via, by
+  # created_at) and the anglers who logged them, and those anglers as a whole
+  # percent of the openers: 0 when nobody opened it, not capped at 100. Counts
+  # only, two aggregate queries.
+  def season_review_stats
+    opened = AnglerActivity.anglers.where(season_review_seen_at: SEASON_REVIEW_WINDOW.ago..).count
+    link_catches, link_anglers = link_counts('season_review', SEASON_REVIEW_WINDOW)
+    { opened_anglers: opened, link_catches: link_catches, link_anglers: link_anglers,
+      link_pct: opened.zero? ? 0 : (link_anglers * 100.0 / opened).round }
   end
 
   # Want to try (S2F-085), real non-official anglers (the bite mode
@@ -687,11 +702,11 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
       catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
-  # [catches logged from the What works here link, distinct anglers who did]
-  # for spot_patterns_stats, in one aggregate query.
-  def spot_patterns_link_counts
-    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..,
-                         logged_via: 'spot_patterns')
+  # [catches logged from the link marked `via` in the last `window`, distinct
+  # anglers who did] for spot_patterns_stats and season_review_stats, in one
+  # aggregate query.
+  def link_counts(via, window)
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: window.ago.., logged_via: via)
          .pick(Arel.sql('COUNT(*)'), Arel.sql('COUNT(DISTINCT catches.user_id)'))
   end
 
