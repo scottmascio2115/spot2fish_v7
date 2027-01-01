@@ -1,7 +1,7 @@
 ---
 id: S2F-231
 title: Bite mode and catches sent later show the angler's own day and time too
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying               # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-231-bite-mode-and-waiting-catches-keep-the-zone
 depends_on: [S2F-230]
@@ -263,3 +263,7 @@ Verdict: auto_merge
 Hard stops: none (`secrets`, `billing`, `user_data_deletion`, `app_store`, `gate_integrity`, `product`). The card's diff has no migration and nothing under `ios/`, `.github/`, `script/ci/` or `docs/feature_flags.yml`. The +100 B limit in `script/bundle_budget.mjs` is still not `gate_integrity`, for the reasons in the round above; it is still a looser CI limit, with no room left under the judge's ceiling.
 
 Rollback: production at 18:34Z is Heroku v344, commit `589b1e78` (`bin/release-watch current`, succeeded). That is the target unless another release goes out before this merge. No migration.
+
+## Release
+- 2027-01-01 releaser, before merge: production is Heroku v344, commit `589b1e788a40f4dfb0bbfea1bc0fd2d674a5ceec` (`bin/release-watch current`, succeeded; `slot` free). This is the rollback target. No migration in PR 513. Merging with a merge commit, as Scott approved at 17:13Z.
+- 2027-01-01 18:39:26Z releaser: PR 513 merged at head `c718ae920e6ced9f272da312c88f2e6724ea0b6c` as merge commit `c746e13befa9d93fdf48ed5d5c3cb113e70da0c2`. Rollback target v344 (`589b1e78`), no migration. Release watch is done by another thread.

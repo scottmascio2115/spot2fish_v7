@@ -1026,3 +1026,5 @@ the bottom. Format:
 - 2027-01-01 17:13Z Scott, on a decision card: "Yes, merge PR 513" (with a merge commit, after PR 488's 30-minute watch ends healthy and every check passes on the updated version).
 - 2027-01-01 17:40Z orchestrator: S2F-074 (PR 488) caught up on 3155ec72 after PR 506; head 2c295135 has CI gate green, review approve, QA, migration and privacy pass, risk hard_stop/medium (user_data_deletion only, approved 2026-12-17). Scott 17:20Z, project chat: "work to merge all prs except for pr 501". The merge thread merges it after v343's watch.
 - 2027-01-01 18:03Z orchestrator: PR 488 merged 18:03Z as 589b1e78 by the merge thread on Scott's words; S2F-074 -> deploying. PR 513 caught up clean at c718ae92; CI and risk run again.
+- 2027-01-01 18:39Z releaser: merged PR 513 (S2F-231) as c746e13b with a merge commit, on Scott's 17:13Z answer; S2F-231 -> deploying. Rollback target v344 (589b1e78), no migration; flag catch_local_time off.
+- 2027-01-01 18:40Z orchestrator: S2F-074 released, v344 healthy 18:38Z. S2F-231 (PR 513) merged 18:39Z as c746e13b, watch run by the merge-queue thread with 516 and 507.
