@@ -57,8 +57,9 @@ For each of them:
 
 Scott (2026-12-26): the post has to be in his voice and must not sound like AI. This decides the verdict as much as the rest does.
 
-- Read `work/announcements/voice.md` and two posts from `work/announcements/voice_reference.yml` in full before you judge. Those are his voice. Your own idea of good writing isn't.
-- `VOICE:` quote every sentence he wouldn't write, and say what he'd do instead in a few words. Listen for what the numbers can't hear: a slogan where he'd say what happened, a neat closing line, a lecture, a feeling or a scene that never happened.
+- Read `work/announcements/voice.md` and two posts from `work/announcements/voice_reference.yml` in full before you judge, one from each of its lists. Those are his voice. Your own idea of good writing isn't.
+- `TONE:` hold posts from 2027 on to the tone he chose (2026-12-31, "The tone" in the voice guide). Quote the opening claim and say whether the post backs it up. Name the one idea that runs through the post, and quote any section that leaves it. Say whether the post answers the fairest objection to it, without a jab. Either one missing is a fix, and sends the post back only when the story falls apart without it. Quote each paragraph that should be split, each run of slogans or one-line paragraphs, and the last paragraph if it doesn't give the reader one thing to do. An opening that isn't a point, or a claim bigger than the story, sends the post back. A short paragraph, a firm opening or a firm ending is what he asked for, not a finding. A feeling needs to come from him, and so does an opinion: quote any that the repo or his own words don't show. What he approved in a published post counts as his words.
+- `VOICE:` quote every sentence he wouldn't write, and say what he'd do instead in a few words. Listen for what the numbers can't hear: a slogan where he'd say what happened, a neat closing line that gives the reader nothing to do, a lecture, a feeling or a scene that never happened.
 - `SOUNDS LIKE AI:` quote every sentence that gives it away: a set-up and a punchline, "it isn't X, it's Y", lists of three, a rhetorical question he answers himself, every paragraph ending on a lesson, the same sentence shape again and again, a summary of what was just said.
 - Run `bin/voice-check <post>`. Passing it proves nothing by itself, but a miss is a finding.
 - One borderline sentence is a note. Two clear ones, or one in the opening or the ending, send the post back.
@@ -93,6 +94,7 @@ WRITING: <sense, flow, story, professional: what works, and each sentence or par
 SKEPTIC: IMPRESSED: ... | LEARNED: ... | STOPPED READING AT: ...
 LEARNER: IMPRESSED: ... | LEARNED: ... | STOPPED READING AT: ...
 HIRING MANAGER: IMPRESSED: ... | LEARNED: ... | STOPPED READING AT: ...
+TONE: <opening claim, backed up or not; the one idea; the objection; paragraphs; ending>
 VOICE: <sentences he wouldn't write, or none>
 SOUNDS LIKE AI: <sentences, or none>
 CLAIMS: <each wrong, unsupported or misleading one, with file:line>
