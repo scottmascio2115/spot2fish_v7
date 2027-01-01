@@ -44,7 +44,8 @@ RSpec.describe 'Offline catch queue', type: :request do
       get bite_catches_path(spot_id: spot.id, bait: 'Spinnerbait')
 
       hint = 'Keep this page open. If the signal drops, your taps are saved on this phone. You need signal to open it.'
-      expect(root.to_h).to include('data-controller' => 'offline-bite', 'data-offline-bite-spot-value' => spot.id.to_s,
+      expect(root.to_h).to include('data-controller' => 'offline-bite catch-zone',
+                                   'data-offline-bite-spot-value' => spot.id.to_s,
                                    'data-offline-bite-since-value' => start.to_i.to_s,
                                    'data-offline-bite-bait-value' => 'Spinnerbait',
                                    'data-offline-bite-hint-value' => hint)
@@ -159,7 +160,7 @@ RSpec.describe 'Offline catch queue', type: :request do
       get bite_catches_path(spot_id: spot.id), headers: native
 
       expect(response.body).to include('hotwire-native')
-      expect(root['data-controller']).to eq('offline-bite')
+      expect(root['data-controller']).to eq('offline-bite catch-zone')
       expect(angler_ids).to eq([user.id.to_s])
     end
 
@@ -168,7 +169,8 @@ RSpec.describe 'Offline catch queue', type: :request do
       get bite_catches_path(spot_id: spot.id)
 
       expect(response).to have_http_status(:ok)
-      expect(root.to_h).to eq('class' => 'm3-bite-mode')
+      # The phone's time zone (S2F-231, flag catch_local_time) goes with a plain tap too.
+      expect(root.to_h).to eq('class' => 'm3-bite-mode', 'data-controller' => 'catch-zone')
       expect(root.css('> *').map { |node| node['id'] || node['class'] })
         .to eq(%w[header bite_tally bite_bait m3-bite-mode__species m3-bite-mode__other m3-bite-mode__bait-change
                   m3-bite-mode__footer])

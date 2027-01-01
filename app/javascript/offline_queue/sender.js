@@ -95,15 +95,15 @@ export class Sender {
   // As BiteModeController reads it, or CatchesController for a form catch, which
   // the form tried to save before.
   #body(item, angler) {
-    const { fish_id, spot_id, bait, caught_at } = item
+    const { fish_id, spot_id, bait, caught_at, zone: caught_at_zone } = item // no zone, no field
     const body = { client_uuid: item.uuid, angler_id: angler }
-    if (fromForm(item)) return { ...body, late: 1, catch: { fish_id, spot_id, bait_used: bait, ...item.size, caught_at, public: item.share } }
+    if (fromForm(item)) return { ...body, late: 1, catch: { fish_id, spot_id, bait_used: bait, ...item.size, caught_at, caught_at_zone, public: item.share } }
 
     body.spot_id = spot_id
     if (item.spot_id === this.page?.spotId) body.since = this.page.since
     if (item.undone) return body
 
-    Object.assign(body, { fish_id, bait, caught_at })
+    Object.assign(body, { fish_id, bait, caught_at, caught_at_zone })
     if (this.#late(item)) body.late = 1
     return body
   }

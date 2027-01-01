@@ -9,10 +9,11 @@
 const PREFIX = "s2f:catch-queue"
 
 // `size` and `share` are the catch form's (S2F-203,
-// offline_catch_form_controller.js); a bite-mode tap has none.
-export function newItem({ fishId, fishName, spotId, bait }) {
+// offline_catch_form_controller.js); a bite-mode tap has none. `zone` is the
+// phone's time zone (S2F-231), left out when the page's form has none.
+export function newItem({ fishId, fishName, spotId, bait, zone }) {
   return {
-    uuid: uuid(), fish_id: fishId, fish_name: fishName, spot_id: spotId, bait, size: null,
+    uuid: uuid(), fish_id: fishId, fish_name: fishName, spot_id: spotId, bait, zone: zone || undefined, size: null,
     caught_at: new Date().toISOString(), share: null, attempted: false, undone: false, error: null,
   }
 }
