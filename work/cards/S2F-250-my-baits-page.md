@@ -220,3 +220,10 @@ Round 1, 2027-01-01, head `37aecab9` on base `75c67b40` (origin/main), PR 517. T
 - CI on `37aecab9`: `CI gate` success, no failed check (system specs: `RSpec (system)` success; `Playwright e2e` success).
 - Hard stops: none.
 - Gaps: none (0). Sanity check found no reason to raise: the new page reads only `current_user.catches`, loads no spot, and has request specs for flag off, signed out and terms, plus location, ownership and native sweep entries.
+
+## Privacy
+Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, all 19 changed files read, no specs run.
+- Coordinates: `MyBaits` plucks no spot field but `spot_id`, which is only counted; the view shows no spot name, place, coordinate or time zone.
+- Surfaces: one new route behind sign-in and terms; no sitemap, JSON, stream, push, email or log output; 404 with the flag off.
+- Params: none read; catches come only from `current_user.catches`; a co-owner's catches are not counted.
+- User data: private and under-review catches reach only their owner; bait text is escaped; nothing new goes to Sentry, analytics or AI.
