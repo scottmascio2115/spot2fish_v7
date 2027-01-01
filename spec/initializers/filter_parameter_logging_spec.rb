@@ -37,6 +37,12 @@ RSpec.describe 'Parameter filtering' do
       .to eq('client_uuid' => '[FILTERED]', 'client_uuids' => '2', 'uuid' => 'x')
   end
 
+  # S2F-230: it hints at where an angler is.
+  it 'filters caught_at_zone' do
+    expect(filtered('catch' => { 'caught_at_zone' => 'America/New_York', 'caught_at' => '2026-06-01T06:00' }))
+      .to eq('catch' => { 'caught_at_zone' => '[FILTERED]', 'caught_at' => '2026-06-01T06:00' })
+  end
+
   it 'still hides the credentials it always did' do
     result = filtered('user' => { 'email' => 'a@example.com', 'password' => 'hunter2' }, 'token' => 'abc')
 

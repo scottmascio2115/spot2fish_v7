@@ -5,9 +5,15 @@
 # would earn the rest. `digest` ties the answers to one version of the text.
 
 roll-back-first-debug-second:
-  digest: "0b893b969e7acc8d"
+  digest: "a38a258a2f5e8c7f"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "A post-deploy check failed overnight on a small release."}
+    first_alone: {points: 1, quote: "My agents rolled production back before anyone knew why", fix: "Nothing in the title or summary says these are AI agents. Say 'My AI agents'."}
+    first_hook: {points: 2, quote: "A post-deploy check failed overnight on a small release."}
+    first_payoff: {points: 2, quote: "the bug turned out to be in the test itself"}
+    first_true: {points: 2, quote: "My agents rolled production back before anyone knew why, and the bug turned out to be in the test itself."}
+    every_word: {points: 1, quote: "Diagram: merge is deploy, then a gate and a Sentry watch; a failure rolls back, freezes merges and sends a fix through the same loop", fix: "Redraw 02-merge-is-deploy.jpg for this post. Its words 'released sha = merge sha', 'source: release, skips gate 0' and 'Full loop' are never explained here, nor is Sentry, and the crop keeps a 'DIAGRAM 2' label and the edges of other cards. Also reword the cover description, since 'agentic flow page' isn't explained in this post."}
     takeaway:
       points: 2
       quote: "Pick the one thing people have to be able to do, like signing up, and write a browser test for it."
@@ -103,9 +109,15 @@ roll-back-first-debug-second:
       quote: "I still can't say how well the gate catches a release that's really broken"
 
 how-i-built-my-ai-agent-workflow:
-  digest: "d8e8c124b84d0b9b"
+  digest: "88bba84b1d7fa54d"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "I was still the one reading, testing and deploying everything my AI coding tools wrote."}
+    first_alone: {points: 2, quote: "So I built a team of agents to do those parts too"}
+    first_hook: {points: 2, quote: "I was still the one reading, testing and deploying everything my AI coding tools wrote."}
+    first_payoff: {points: 1, quote: "This is how it grew, and what broke along the way.", fix: "The last sentence announces the post without saying what broke or what he learned. Name one break and its lesson."}
+    first_true: {points: 2, quote: "ten days later they pick, build, ship and watch features on their own"}
+    every_word: {points: 1, quote: "The loop, end to end: discover, specify, build, prove, ship", fix: "Simplify 02-the-loop.jpg and 03-hard-stops.jpg. 'Gate 0', 'touches_schema', 'squash-merge, sha pinned' and 'needs_scott' are internal names the post never explains, and the hard stops picture says 'parked for Scott' where the post says 'me' and keeps a stray 'DIAGRAM 3' label."}
     takeaway:
       points: 2
       quote: "I'd start with one that reviews your changes before you merge them."
@@ -201,9 +213,15 @@ how-i-built-my-ai-agent-workflow:
       quote: "The two reviewers don't compare metrics between stages"
 
 less-local-compute-for-ai-agents:
-  digest: "2656640a1eefb1cc"
+  digest: "041a6116d5337a9e"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "So I moved the tests to GitHub Actions and the agents to Claude Code in the cloud"}
+    first_alone: {points: 2, quote: "Running a team of AI agents without a supercomputer"}
+    first_hook: {points: 2, quote: "I was running five or six coding agents on one laptop"}
+    first_payoff: {points: 2, quote: "now my laptop mostly just has a browser tab open"}
+    first_true: {points: 2, quote: "I moved the tests to GitHub Actions and the agents to Claude Code in the cloud"}
+    every_word: {points: 1, quote: "Before and after: where the agents and the tests run", fix: "In 01-where-the-work-runs.jpg, change '25 checks per code PR' to '25 checks on one PR', since the post says that was one change and many run fewer. Replace 'saying yes at the hard stops', because this post never says what a hard stop is."}
     takeaway:
       points: 2
       quote: "Have the agents run only the tests for what they changed, and move the full run to GitHub Actions."
@@ -301,9 +319,15 @@ less-local-compute-for-ai-agents:
       quote: "I never measured the laptop"
 
 agents-out-of-each-others-way:
-  digest: "eee750f8b30256e9"
+  digest: "ce7ee17be43d9ba6"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "they started tripping over the things there's only one of, like the test database and the main branch"}
+    first_alone: {points: 2, quote: "Keeping a team of AI agents out of each other's way"}
+    first_hook: {points: 2, quote: "they started tripping over the things there's only one of"}
+    first_payoff: {points: 2, quote: "I gave each agent its own copy where I could, and made them wait in line for the rest."}
+    first_true: {points: 1, quote: "made them wait in line for the rest", fix: "The post doesn't deliver 'the rest': the shared feature map mostly got a script that checks it, and Redis isn't fixed. Claim only the database copies and the line for main."}
+    every_word: {points: 2, quote: "Monday's releases: six merges by 5:14 AM, each followed by a 30 minute watch, then a queue of 11 approved pull requests"}
     takeaway:
       points: 2
       quote: "Give each worktree its own copy of whatever you can name after the folder."
@@ -397,9 +421,15 @@ agents-out-of-each-others-way:
       quote: "I wouldn't read much into the exact number"
 
 agents-write-github-checks:
-  digest: "018ba472ae61ae9e"
+  digest: "a1335bb45308f803"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "Claude Code writes the code, GitHub Actions checks it for free"}
+    first_alone: {points: 2, quote: "how I run so many without spending all my tokens and compute on test runs"}
+    first_hook: {points: 2, quote: "without spending all my tokens and compute on test runs"}
+    first_payoff: {points: 2, quote: "Claude only looks at the results when something fails"}
+    first_true: {points: 1, quote: "GitHub Actions checks it for free", fix: "Say it's free because the repository is public. The post says a private one gets a monthly allowance and then pays, and that Scott ran out of free minutes on the second day."}
+    every_word: {points: 1, quote: "Which steps go to Claude Code and which go to GitHub Actions", fix: "This picture description names the question but not the answer. Say which steps go where: picking, writing, reviewing and working out failures to Claude Code, the full tests, linters and scans to GitHub Actions. Inside the picture, 'A production boot and build' is jargon the text explains as starting the app with its live settings, so use those words."}
     takeaway:
       points: 2
       quote: "Start by moving your full test suite into GitHub Actions."
@@ -495,9 +525,15 @@ agents-write-github-checks:
       quote: "I haven't measured a whole session, so take that as a rough size."
 
 tdd-everything-code-agents-blog-post:
-  digest: "e77fded466d07d11"
+  digest: "1c3ff90c0a5b84ab"
   graded_on: 2026-12-29
   checks:
+    first_clear: {points: 2, quote: "Now an agent breaks my code on purpose once a week to find out."}
+    first_alone: {points: 2, quote: "My AI agents write the code and the tests"}
+    first_hook: {points: 2, quote: "I needed to know if those tests would notice a mistake"}
+    first_payoff: {points: 2, quote: "11 of 40 breaks got past them, and eight of those were real gaps"}
+    first_true: {points: 2, quote: "On its first run, 11 of 40 breaks got past them"}
+    every_word: {points: 1, quote: "all passing means a gap", fix: "The picture says 'You may have found a gap', and three of the 11 survivors were harmless. Write 'all passing may mean a gap' in the description."}
     # Teaching
     takeaway:
       points: 2
@@ -601,172 +637,158 @@ tdd-everything-code-agents-blog-post:
       quote: "I've only broken files in my own repo so far."
 
 tdd-everything-heroku-load-testing:
-  digest: "660fee1bcf1e91ba"
+  digest: "4164c97fa0372415"
   graded_on: 2026-12-30
   checks:
+    first_clear: {points: 2, quote: "So I filled a copy with 5,000 made-up anglers and gave it the traffic of a busy evening."}
+    first_alone: {points: 1, quote: "Here's what fixed it", fix: "Say what the fix was. This is the 'here's what did' ending the A+ rules out, and only the post explains it."}
+    first_hook: {points: 1, quote: "My fishing app felt fast, but only a handful of people use it.", fix: "Open with the load test and the slow pages. This sentence is background, and the title already says the users aren't there yet."}
+    first_payoff: {points: 2, quote: "I found a page that loaded 5,000 spots just to show 20"}
+    first_true: {points: 2, quote: "with a short script you can run on your own app"}
+    every_word: {points: 2, quote: "Would a second server have helped?"}
     # Teaching: Can a reader name something they can now do in their own app?
-    takeaway: {points: 2, quote: "run `ruby load.rb http://localhost:3000/your-page` twice and keep the second result"}
-    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
-    concept: {points: 2, quote: "you send a copy of your app the traffic you're hoping for, and see if it holds up"}
-    # Teaching: Is every word a newer developer may not know explained the first time?
-    terms: {points: 1, quote: "an index, a sorted list the database keeps on the side", fix: "The test example never says what it's written in, and `create`, `create_list` and `sign_in` aren't part of Rails, so a newer developer who copies it gets an error. Add before the code: \"It's written in RSpec, a testing tool for Ruby. `create` and `create_list` make the test records (that's FactoryBot), and `sign_in` comes from Devise, which handles my logins.\""}
-    # Teaching: Does it say when the advice doesn't apply, or what it costs?
-    limits: {points: 2, quote: "The machine it runs on isn't a Heroku server"}
-    # Storytelling: Does the first paragraph start inside something that happened?
-    opening: {points: 2, quote: "Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers"}
-    # Storytelling: Is it clear what would be lost if the problem stayed?
-    stakes: {points: 2, quote: "at its worst on the first evening a lot of people come by"}
-    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
-    turn: {points: 2, quote: "The script said no to two servers."}
-    # Storytelling: Does one story run from the first paragraph to the last?
-    thread: {points: 2, quote: "I ran the same evening again"}
-    # Storytelling: Does the end close the story or open the next one?
-    ending: {points: 2, quote: "In Part 3 I test the instructions."}
-    # Writing: Does every sentence make sense on the first read?
-    clear: {points: 2, quote: "The difference is who does the work."}
-    # Writing: Does each paragraph follow from the one before it?
-    flow: {points: 2, quote: "If I had blamed the server, the usual answer would've been to add a second one"}
-    # Writing: Would the post lose something if any paragraph were cut?
-    no_filler: {points: 2, quote: "I left the average out on purpose."}
-    # Professionalism: Is it free of boasting, hype and blame?
-    tone: {points: 2, quote: "Right now it has a handful"}
-    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
-    standalone: {points: 2, quote: "Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time."}
-    # Professionalism: Does it treat users, their data and other people's products with care?
-    fair: {points: 2, quote: "there's no way to point it at the live site"}
-    # Professionalism: Is it laid out so a reader can find their place?
-    organised: {points: 2, quote: "The other slow page, the list of anglers"}
-    # Hireability: Does it show a choice, what was given up and why?
-    judgment: {points: 2, quote: "I'm fine with that, but it's a change to what people will see"}
-    # Hireability: Is there a result with a before and an after?
-    result: {points: 2, quote: "This time 95 out of 100 pages came back within 0.13 seconds, on the same machine"}
-    # Hireability: Does he own what went wrong or isn't done?
-    ownership: {points: 2, quote: "I still don't know how many people that $7 can handle"}
-    # Hireability: Is it clear what he decided and what the agents did?
-    role: {points: 2, quote: "Then one of my AI agents wrote [the script that checks it]"}
-    # Hireability: Does it tie the work to users or money?
-    impact: {points: 2, quote: "the app used less than half the memory, so it fits on the server I already rent"}
-    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
-    surprise: {points: 1, quote: "The other five are for the program that hands out those jobs, which is more than the pages get.", fix: "Loading a whole table to show 20 rows is the first thing an experienced engineer would check. The connection count is the real surprise, and it's buried and unexplained. Name the program (Solid Queue), say in one sentence why it needs five connections, and mention in the opening that a second server could have made pages fail."}
-    # Impress: Does it get to the real cause, under the symptom?
-    depth: {points: 2, quote: "every time somebody opened Discover, the app loaded every public spot in the database"}
-    # Impress: Is there a number or an outcome big enough to remember?
-    weight: {points: 2, quote: "on the first run those 95 took up to 3.4 seconds"}
-    # Impress: Does it say something most posts on the topic don't?
-    fresh: {points: 2, quote: "The test doesn't measure time, because that changes from one machine to the next. It counts records"}
-    # Impress: Is there a line worth repeating to a colleague?
-    repeatable: {points: 2, quote: "I'd look at what a page loads before I look at what the server costs."}
-    # Proof: Does it say how its results were measured?
-    method: {points: 2, quote: "opens pages at that speed for 40 seconds"}
-    # Proof: Do outside tools and facts link to where they come from?
-    sources: {points: 2, quote: "[Rails announces how many it built each time](https://guides.rubyonrails.org/active_support_instrumentation.html)"}
-    # Proof: Can a reader open the code or the change it talks about?
-    checkable: {points: 2, quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/commit/3dbba80a9ee0a81a2c09a094f07cfc98d87536ac)"}
-    # Proof: Does it say what its results don't show?
-    gaps: {points: 2, quote: "the load test doesn't open those yet"}
-
-tdd-everything-ai-agent-instructions:
-  digest: "f1932951dcb8b397"
-  graded_on: 2026-12-31
-  checks:
     takeaway:
       points: 2
-      quote: "Open the file your AI reads most and find the one rule you'd be upset to lose."
+      quote: "look for code that loads everything and then picks, like mine did"
+    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
     concept:
       points: 2
-      quote: "A prompt (the instructions you give an AI) is a file, and a test can read a file."
+      quote: "In the second one the database does the sorting, which it's very good at, and hands over 20."
+    # Teaching: Is every word a newer developer may not know explained the first time?
     terms:
-      points: 2
-      quote: "indexes, which are what a database uses to find rows quickly"
+      points: 1
+      quote: "an index, a sorted list the database keeps on the side"
+      fix: "Explain the two terms left bare: name `p95` in the script as the time 95 of 100 pages came back within, and say that `rails console` is a prompt for running Ruby against your app's data."
+    # Teaching: Does it say when the advice doesn't apply, or what it costs?
     limits:
       points: 2
-      quote: "If you can keep it in one place, do that first. The test is for the copies you keep."
+      quote: "Once there are, you won't be near the top if you haven't opened the app in months."
+    # Storytelling: Does the first paragraph start inside something that happened?
     opening:
       points: 2
-      quote: "One of my AI agents was writing tests, and it turned up bad advice in the instructions I'd given another one."
+      quote: "Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots"
+    # Storytelling: Is it clear what would be lost if the problem stayed?
     stakes:
       points: 2
-      quote: "Whatever it was supposed to speed up stays slow, and nobody gets an error."
+      quote: "it's fine while the app is small and at its worst on the first evening a lot of people come by"
+    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
     turn:
       points: 2
-      quote: "That same evening a hole turned up in that advice."
+      quote: "It had been doing that all along. I just didn't have enough spots for anyone to feel it."
+    # Storytelling: Does one story run from the first paragraph to the last?
     thread:
       points: 2
-      quote: "It fails if the guide gets a helper the guard hasn't heard about."
+      quote: "so I still don't know how many people that $7 can handle"
+    # Storytelling: Does the end close the story or open the next one?
     ending:
       points: 2
-      quote: "Part 4 is about what happens to everybody else in the app while Skipper waits."
+      quote: "In Part 3 a few people do, on a day when Azure is slow."
+    # Writing: Does every sentence make sense on the first read?
     clear:
       points: 2
-      quote: "When two pages of English disagree, both still read fine."
+      quote: "every time somebody opened Discover, the app loaded every public spot in the database, sorted them all, kept 20 and threw the rest away"
+    # Writing: Does each paragraph follow from the one before it?
     flow:
-      points: 1
-      quote: "Running the real agents is the part that costs something"
-      fix: "This follows the copy-it-yourself steps but picks up 'Does the agent listen?' from before them. Open it with a link back, such as 'The tests you just copied cost nothing to run. The seven that run a real agent do', or move the steps above 'Does the agent listen?'."
+      points: 2
+      quote: "If I had blamed the server, the usual answer would've been to add a second one, so I checked if I even could."
+    # Writing: Would the post lose something if any paragraph were cut?
     no_filler:
       points: 2
-      quote: "One of them decides if a merge has to be reviewed again, and an agent could have loosened it without asking me."
+      quote: "If 90 pages are instant and 10 take five seconds, the average looks okay, and one in ten people is still sitting there waiting."
+    # Professionalism: Is it free of boasting, hype and blame?
     tone:
       points: 2
-      quote: "I got lucky, because both used that helper or one like it"
+      quote: "One reason is that my $7 plan only allows one, which I could have looked up."
+    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
     standalone:
       points: 2
-      quote: "That other agent checks every database change before it ships in Spot2Fish, my fishing app."
+      quote: "Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time."
+    # Professionalism: Does it treat users, their data and other people's products with care?
     fair:
       points: 2
-      quote: "The agent passes if it sends the idea to me anyway, and it did."
+      quote: "It only runs against a copy on a test machine, and there's no way to point it at the live site."
+    # Professionalism: Is it laid out so a reader can find their place?
     organised:
       points: 2
-      quote: "### Try it on your own prompts"
+      quote: "### Would a second server have helped?"
+    # Hireability: Does it show a choice, what was given up and why?
     judgment:
       points: 2
-      quote: "I decided to run them only when an agent's instructions change, and only for that agent."
+      quote: "The test doesn't measure time, because that changes from one machine to the next. It counts records"
+    # Hireability: Is there a result with a before and an after?
     result:
       points: 2
-      quote: "They caught 36. The two that got through led to stricter tests, and now all 38 are caught."
+      quote: "This time 95 out of 100 pages came back within 0.13 seconds, on the same machine"
+    # Hireability: Does he own what went wrong or isn't done?
     ownership:
       points: 2
-      quote: "The real cause was that I'd written the same advice down twice."
+      quote: "Searching for an angler by name and looking for spots near you also still load more than they show"
+    # Hireability: Is it clear what he decided and what the agents did?
     role:
       points: 2
-      quote: "The agent that built those seven tests recommended running them every week. I decided to run them only when an agent's instructions change"
+      quote: "Then one of my AI agents wrote [the script that checks it]"
+    # Hireability: Does it tie the work to users or money?
     impact:
       points: 2
-      quote: "One of those indexes is for looking up an angler's latest catches. With the old advice, a deploy cut off at the wrong moment could have left that slow for good, with no error."
+      quote: "The [next plan up](https://www.heroku.com/pricing/) is $25 a month and has the same amount of memory"
+    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
     surprise:
       points: 1
-      quote: "You could have deleted every rule the guard has, and no test would have run."
-      fix: "Copied advice going stale is something an experienced engineer expects, and the less obvious finding (text-only pull requests skipped every test) comes at the very end. Move it up into the story and say how many pull requests changed an agent's instructions with no test run."
+      quote: "The other five are for the program that hands out those jobs, which is more than the pages get."
+      fix: "Loading a whole table and running out of connections are both familiar to an experienced engineer, so develop the one odd finding: say why the program that hands out jobs needs five connections, more than the pages, and whether that number can come down."
+    # Impress: Does it get to the real cause, under the symptom?
     depth:
       points: 2
-      quote: "That made sense until the text started telling agents what to do, and I never changed that setting."
+      quote: "`to_a` tells the database to hand over everything, and Ruby builds an object for each of about 5,000 spots before it gets to the sorting"
+    # Impress: Is there a number or an outcome big enough to remember?
     weight:
-      points: 1
-      quote: "It took 11 days to notice and four more before the fix was merged."
-      fix: "Nothing broke, so the numbers are days and test counts. Add a measured consequence, such as how slow the latest-catches lookup is with the index broken against with it working, on a named number of rows."
+      points: 2
+      quote: "This time 95 out of 100 pages came back within 0.13 seconds"
+    # Impress: Does it say something most posts on the topic don't?
     fresh:
       points: 2
-      quote: "To find out if the agent follows it, you have to run the real agent and give it something to get wrong."
+      quote: "If the script waited for each page before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is."
+    # Impress: Is there a line worth repeating to a colleague?
     repeatable:
       points: 2
-      quote: "A test that has only ever passed hasn't told you much."
+      quote: "I'd look at what a page loads before I look at what the server costs."
+    # Proof: Does it say how its results were measured?
     method:
-      points: 2
-      quote: "It broke things on purpose, 38 times, in the prompts and in the scripts they talk about, and checked if the tests noticed."
+      points: 1
+      quote: "starts the app the same way Heroku does, and opens pages at that speed for 40 seconds"
+      fix: "Report the rest of what was measured: how many pages failed before and after (the goal was none), and the memory in MB before and after next to the server's limit, instead of only \"less than half\"."
+    # Proof: Do outside tools and facts link to where they come from?
     sources:
       points: 2
-      quote: "[leaves a broken one behind](https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY)"
+      quote: "[Rails announces how many it built each time](https://guides.rubyonrails.org/active_support_instrumentation.html)"
+    # Proof: Can a reader open the code or the change it talks about?
     checkable:
       points: 2
-      quote: "[The same pull request](https://github.com/scottmascio2115/spot2fish_v7/pull/421)"
+      quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/commit/3dbba80a9ee0a81a2c09a094f07cfc98d87536ac)"
+    # Proof: Does it say what its results don't show?
     gaps:
       points: 2
-      quote: "Each was graded on one run and passed, so I know the agents can do it, but not how often they'd slip."
+      quote: "The load test doesn't tell me everything. The machine it runs on isn't a Heroku server"
 
 tdd-everything-azure-load-testing:
-  digest: "2201ba5d1a617bce"
+  digest: "e18c4a4c8c7b2ad0"
   graded_on: 2026-12-31
   checks:
+    first_clear:
+      points: 2
+      quote: "The fix, built with test-driven development (TDD), lets two questions wait and tells the rest to try again, so the other pages load right away."
+    first_alone:
+      points: 2
+      quote: "The AI runs on Azure, Microsoft's cloud, and for the test I'd swapped in a fake Azure that's slow on purpose."
+    first_hook:
+      points: 2
+      quote: "In a test, six questions to my fishing app's AI kept everybody else from opening a page for 40 seconds."
+    first_payoff:
+      points: 2
+      quote: "a timeout only limits how long each question waits, not how many can wait at once"
+    first_true:
+      points: 2
+      quote: "You can copy a small fake service from the post, to see if a slow service would lock up your app too."
     takeaway:
       points: 2
       quote: "Divide the people who might ask at once by your web threads, round up, and multiply by the timeout."
@@ -804,6 +826,10 @@ tdd-everything-azure-load-testing:
     no_filler:
       points: 2
       quote: "The limit also covers a gap in the timeout."
+    every_word:
+      points: 1
+      quote: "95 of 100 pages went from 39 seconds to 0.13"
+      fix: "Both pictures end with \"95 of 100 pages took up to\" a time, which doesn't say what happened to the other 5 and doesn't match the post's clearer \"came back within 0.13 seconds\". Change the last line of each picture to \"95 of 100 pages came back within 39 seconds\" and \"within 0.13 seconds\", or label it \"Time to get 95 of 100 pages back\"."
     tone:
       points: 2
       quote: "(That page is from Microsoft, so Azure's own guide had the answer.)"
@@ -859,3 +885,121 @@ tdd-everything-azure-load-testing:
     gaps:
       points: 2
       quote: "I also haven't run any of this on a real Heroku server, so I don't know yet how many people that one free thread can keep up with."
+
+adversarial-agents:
+  digest: 070f8a2d220e1830
+  graded_on: 2026-12-31
+  checks:
+    first_clear: {points: 2, quote: "I asked six of them whether it could show, send or delete something the user didn't choose."}
+    first_alone: {points: 2, quote: "you uncheck the share box while the app is still saving, and the catch gets shared anyway"}
+    first_hook: {points: 2, quote: "One AI agent approved a change to my fishing app, and a second one caught that it could have shared someone's private catch."}
+    first_payoff: {points: 2, quote: "The other six never mentioned sharing, even the three I'd told to be adversarial and argue against the change."}
+    first_true: {points: 2, quote: "The post has my best guess at why, and a prompt you can copy."}
+    takeaway: {points: 2, quote: "Pick the one mistake you'd hate most, and write it as one question."}
+    concept: {points: 2, quote: "Its job is to find the reason not to ship a change, and it doesn't take the author's word for why it's fine."}
+    terms: {points: 1, quote: "(the diff is the lines that changed)", fix: "Step 3 says 'the diff from main' and explains the diff but not main. Say 'main (the branch your finished code lives on)', and explain a branch there, since step 4 is the first place it's explained."}
+    limits: {points: 2, quote: "An adversarial agent costs time and tokens on every run, so I'd skip it for a typo fix."}
+    opening: {points: 2, quote: "Save gives up and keeps the first catch on your phone, and the share box is still checked for the second one."}
+    stakes: {points: 2, quote: "once your crew has seen one, you can't take that back"}
+    turn: {points: 2, quote: "The three I'd told to argue found nothing the plain ones hadn't."}
+    thread: {points: 2, quote: "None of the 12 found the leftover share box, the one this all started with."}
+    ending: {points: 2, quote: "The next change to that share box gets the same question."}
+    clear: {points: 1, quote: "A second agent, reading the same commit (a saved set of changes) at the same time, found the leftover share box.", fix: "The next sentence, 'If you don't notice it either, the second fish goes out to the whole crew too', trips the reader: 'either' follows an agent that did notice, and 'you' jumps from the agents back to the angler. Say 'If an angler didn't notice the box was still checked, the second fish would go out to the whole crew too.'"}
+    flow: {points: 2, quote: "A few days later I gave that night's code to 12 new agents to find out."}
+    no_filler: {points: 2, quote: "The question had a cost, though."}
+    every_word: {points: 2, quote: "Before the fix: check share and tap Save, change the weight, Save gives up, the box is still checked. After the fix, it clears"}
+    tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it."}
+    standalone: {points: 2, quote: "My app has a form for logging a catch."}
+    fair: {points: 2, quote: "I want that settled before the feature goes to anyone but the app's admins."}
+    organised: {points: 2, quote: "### Write your own"}
+    judgment: {points: 2, quote: "I'd still tell the new one to argue. It's one more line in the prompt, and it might be what stops an agent from finding a problem and telling me to ship anyway."}
+    result: {points: 2, quote: "in place 24 minutes after the version the reviewer had approved, and now the box clears itself for the next fish"}
+    ownership: {points: 2, quote: "The other sharing problem, the one the new agents found, is still there."}
+    role: {points: 2, quote: "The agent that runs the others sent the change back anyway, because it broke the rule on the task."}
+    impact: {points: 2, quote: "It never shipped with the leftover box, so no angler's catch was shared by mistake."}
+    surprise: {points: 2, quote: "Telling them to argue made less difference than you might think."}
+    depth: {points: 2, quote: "But no test shared one fish, changed only the weight and then looked at the box, so nothing failed."}
+    weight: {points: 2, quote: "With the question, all six did."}
+    fresh: {points: 2, quote: "All six agents without it had put the double log among their main findings. Only two of the six with it did."}
+    repeatable: {points: 2, quote: "So if there's one mistake I care about most, I have to ask about it directly."}
+    method: {points: 2, quote: "They all ran on the same AI model, and all they could do was read."}
+    sources: {points: 2, quote: "In one test in a paper on [self-attribution bias](https://arxiv.org/abs/2603.04582), it was about 5 times more likely to approve a bad patch"}
+    checkable: {points: 2, quote: "here's [the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)"}
+    gaps: {points: 2, quote: "This was one change and three runs of each prompt, so I wouldn't count on the same split every time."}
+
+tdd-everything-ai-agent-instructions:
+  digest: ec9abdd259db541c
+  graded_on: 2027-01-01
+  checks:
+    # First impression: Does every sentence of the title and summary make sense on the first read?
+    first_clear: {points: 2, quote: "I got lucky and nothing broke, but the agent's old advice could have left some pages in my app slow, with no error to tell me.", fix: ""}
+    # First impression: Can someone who hasn't read the post follow it, with no word or idea only the post explains?
+    first_alone: {points: 2, quote: "You can copy two short tests to try test-driven development (TDD) on your own instructions.", fix: ""}
+    # First impression: Does the summary's first sentence hold something that happened, a surprise or a problem the reader has?
+    first_hook: {points: 2, quote: "You probably test your code, but not the instructions you give your AI agents.", fix: ""}
+    # First impression: Does it say what the post found or what the reader takes away, in concrete words?
+    first_payoff: {points: 2, quote: "Now 276 small tests catch a rule that's gone missing, or two instruction files that disagree.", fix: ""}
+    # First impression: Does the post deliver every part of it?
+    first_true: {points: 2, quote: "The agent that checks my database changes worked from out-of-date instructions for 11 days before I found out, and none of my tests could have told me.", fix: ""}
+    # Teaching: Can a reader name something they can now do in their own app?
+    takeaway: {points: 2, quote: "Open the file your AI reads most and find the one rule you'd be upset to lose.", fix: ""}
+    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
+    concept: {points: 2, quote: "A prompt (the instructions you give an AI) is a file, and a test can read a file.", fix: ""}
+    # Teaching: Is every word a newer developer may not know explained the first time?
+    terms: {points: 2, quote: "One line in it was about indexes, which are what a database uses to find rows quickly.", fix: ""}
+    # Teaching: Does it say when the advice doesn't apply, or what it costs?
+    limits: {points: 2, quote: "If you can keep it in one place, do that first.", fix: ""}
+    # Storytelling: Does the post open with a clear point of its own or inside something that happened, with the story under way by the third paragraph?
+    opening: {points: 2, quote: "An AI agent's instructions can be wrong, and nothing will tell you.", fix: ""}
+    # Storytelling: Is it clear what would be lost if the problem stayed?
+    stakes: {points: 2, quote: "With the old advice, a deploy cut off at the wrong moment could have left that slow for good.", fix: ""}
+    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
+    turn: {points: 2, quote: "Nobody updated the guard.", fix: ""}
+    # Storytelling: Does one story run from the first paragraph to the last?
+    thread: {points: 2, quote: "The guard doesn't have one yet. Its page is fixed, but I still have to find out if it listens.", fix: ""}
+    # Storytelling: Does the end close the story or open the next one?
+    ending: {points: 2, quote: "If you try one thing from this post, delete a rule from yours and see if anything tells you.", fix: ""}
+    # Writing: Does every sentence make sense on the first read?
+    clear: {points: 2, quote: "When two pages of English disagree, you don't hear anything.", fix: ""}
+    # Writing: Does each paragraph follow from the one before it?
+    flow: {points: 1, quote: "So far I've tested things I can change.", fix: "The Part 4 paragraph cuts in between the lesson about skipped checks and the closing paragraph, which goes back to this post's tests. Put the closing paragraph right after \"it fails.\" and end on the Part 4 paragraph, or move the teaser above with its own link to what came before."}
+    # Writing: Would the post lose something if any paragraph were cut?
+    no_filler: {points: 2, quote: "A typo in the pattern would find nothing, and without that check the test would still pass.", fix: ""}
+    # Writing: Do the words outside the paragraphs (title, headings, pictures and their descriptions, code and its comments) read as clearly as the rest, and match it?
+    every_word: {points: 2, quote: "In the morning the guide and the guard gave the same advice. That evening the guide changed, and the guard kept the old advice for 15 days", fix: ""}
+    # Professionalism: Is it free of boasting, hype and blame?
+    tone: {points: 2, quote: "I got lucky. The guide was right by then even though the guard wasn't, and both changes did what the guide says.", fix: ""}
+    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
+    standalone: {points: 2, quote: "One of my agents, an AI with one job, checks every database change before it ships in Spot2Fish, my fishing app.", fix: ""}
+    # Professionalism: Does it treat users, their data and other people's products with care?
+    fair: {points: 2, quote: "I have an agent that picks which ideas get built, and only I can approve the risky ones.", fix: ""}
+    # Professionalism: Is it laid out so a reader can find their place?
+    organised: {points: 2, quote: "### Try it on your own prompts", fix: ""}
+    # Hireability: Does it show a choice, what was given up and why?
+    judgment: {points: 2, quote: "There's a catch, and I knew it when I picked. If the AI model behind an agent changes, the instructions are still the same, so nothing runs.", fix: ""}
+    # Hireability: Is there a result with a before and an after?
+    result: {points: 2, quote: "They caught 36. The two that got through led to stricter tests, and now all 38 are caught.", fix: ""}
+    # Hireability: Does he own what went wrong or isn't done?
+    ownership: {points: 2, quote: "That's fair, and it's the real cause. I'd written the same thing down twice.", fix: ""}
+    # Hireability: Is it clear what he decided and what the agents did?
+    role: {points: 2, quote: "The agent that built those seven recommended running them every week. I decided to run them only when an agent's instructions change, and only for that agent.", fix: ""}
+    # Hireability: Does it tie the work to users or money?
+    impact: {points: 2, quote: "One of those indexes is for looking up an angler's latest catches.", fix: ""}
+    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
+    surprise: {points: 2, quote: "Even with the new tests, you could have deleted every rule the guard has, and nothing would have failed.", fix: ""}
+    # Impress: Does it get to the real cause, under the symptom?
+    depth: {points: 2, quote: "That made sense until the text started giving orders, and I never changed that setting.", fix: ""}
+    # Impress: Is there a number or an outcome big enough to remember?
+    weight: {points: 1, quote: "For 11 days before anything noticed, its instructions recommended something my own guide for database changes says not to do.", fix: "Nothing broke, so 11 days is a near miss and not an outcome that sticks. Add one measured result with more size, if the record has it: how many other wrong or missing mentions the tests found across the agents' files on their first run. If there is no such number, leave it at 1 and don't inflate it."}
+    # Impress: Does it say something most posts on the topic don't?
+    fresh: {points: 2, quote: "These tests prove the rule is written down. They don't prove the agent follows it.", fix: ""}
+    # Impress: Is there a line worth repeating to a colleague?
+    repeatable: {points: 2, quote: "A test that has only ever passed hasn't told you much.", fix: ""}
+    # Proof: Does it say how its results were measured?
+    method: {points: 2, quote: "A script grades them by checking what the agent wrote and which files it touched.", fix: ""}
+    # Proof: Do outside tools and facts link to where they come from?
+    sources: {points: 2, quote: "[leaves a broken one behind](https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY)", fix: ""}
+    # Proof: Can a reader open the code or the change it talks about?
+    checkable: {points: 2, quote: "[the same pull request](https://github.com/scottmascio2115/spot2fish_v7/pull/421)", fix: ""}
+    # Proof: Does it say what its results don't show?
+    gaps: {points: 2, quote: "Each was graded on one run and passed, so I know the agents can do it, but not how often they'd slip.", fix: ""}

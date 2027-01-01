@@ -15,7 +15,7 @@
             <%= m3_icon('scale') %>
             <%= catch.weight.present? ? "#{catch.weight} lb" : "—" %><%= " · #{catch.length} in" if catch.length.present? %>
           </p>
-          <p class="m3-spot-card__meta"><%= m3_icon('calendar_month') %> <%= catch.caught_at.strftime('%b %-d, %Y') %></p>
+          <p class="m3-spot-card__meta"><%= m3_icon('calendar_month') %> <%= catch.local_caught_at.strftime('%b %-d, %Y') %></p>
           <% if owns %>
             <% if catch.spot %>
               <p class="m3-spot-card__meta"><%= m3_icon('location_on') %> <%= link_to capitalize_name(catch.spot.name), spot_path(catch.spot) %></p>

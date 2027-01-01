@@ -12,7 +12,7 @@ RSpec.describe 'Blog addresses that were ever live' do
     posts: %w[agents-out-of-each-others-way agents-write-github-checks how-i-built-my-ai-agent-workflow
               less-local-compute-for-ai-agents roll-back-first-debug-second
               tdd-everything-code-agents-blog-post tdd-everything-heroku-load-testing
-              tdd-everything-ai-agent-instructions]
+              tdd-everything-ai-agent-instructions adversarial-agents]
   }
 
   addresses = ever_live[:paths].map { |slug| "/blog/paths/#{slug}" } + ever_live[:posts].map { |slug| "/blog/#{slug}" }

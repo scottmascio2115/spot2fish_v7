@@ -193,6 +193,35 @@ RSpec.describe Catch, type: :model do
     end
   end
 
+  # S2F-230: the zone "When?" was read in.
+  describe 'the time zone' do
+    let(:moment) { Time.utc(2026, 12, 27, 4, 14) }
+
+    it 'local_caught_at is the time in the zone it was logged in' do
+      expect(build(:catch, caught_at: moment, caught_at_zone: 'America/New_York').local_caught_at.to_s)
+        .to eq('2026-12-26 23:14:00 -0500')
+    end
+
+    it 'local_caught_at without a zone is UTC' do
+      Time.use_zone('America/New_York') do
+        expect(build(:catch, caught_at: moment).local_caught_at.to_s).to eq('2026-12-27 04:14:00 UTC')
+      end
+      expect(build(:catch, caught_at: nil).local_caught_at).to be_nil
+    end
+
+    it 'drops a name that is no zone and keeps an old one under its current name, for every writer' do
+      catch = create(:catch, caught_at_zone: 'Eastern Time (US & Canada)')
+      expect(catch.reload.caught_at_zone).to be_nil
+
+      catch.update!(caught_at_zone: 'America/Indianapolis')
+      expect(catch.reload.caught_at_zone).to eq('America/Indiana/Indianapolis')
+    end
+
+    it 'inspect does not show it' do
+      expect(build(:catch, caught_at_zone: 'America/New_York').inspect).not_to include('New_York')
+    end
+  end
+
   describe 'trophies after a save' do
     it 'hands the old species its trophy back to the next catch when a catch changes species' do
       bass = create(:fish)

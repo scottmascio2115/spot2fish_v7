@@ -105,9 +105,9 @@ class CatchShare
     measure(record.weight, Catch::WEIGHT_UNIT)
   end
 
-  # The day only: the time of day is a hint about the angler's routine.
+  # The day where it was caught, only: the time of day is a hint about the angler's routine.
   def caught_on
-    record.caught_at.strftime('%b %-d, %Y')
+    record.local_caught_at.strftime('%b %-d, %Y')
   end
 
   # "24 in walleye, caught by Dan"
