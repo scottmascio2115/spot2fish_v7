@@ -37,18 +37,12 @@ roll-back-first-debug-second:
     turn:
       points: 2
       quote: "Then it found a note I'd made about an older test that failed the same way."
-    thread:
-      points: 2
-      quote: "I could have caught the December 13 bug earlier, because I'd already seen it."
-    ending:
-      points: 2
-      quote: "It hasn't caught one so far."
+    thread: {points: 2, quote: "I'm glad the default was to roll back without waiting to know the cause."}
+    ending: {points: 1, quote: "It hasn't caught one so far.", fix: "After the December 28 update, add a closing line that returns to rolling back before you know the cause and leaves one thing to do, such as writing down which release is live before the next deploy."}
     clear:
       points: 2
       quote: "If the script hadn't run yet, the keystrokes just disappeared."
-    flow:
-      points: 2
-      quote: "What the bug itself taught me is that"
+    flow: {points: 2, quote: "Even with that catch, the rollback is the part I'd copy first."}
     no_filler:
       points: 2
       quote: "I'd fixed the typing and never looked at the clicking."
@@ -104,9 +98,7 @@ roll-back-first-debug-second:
     checkable:
       points: 2
       quote: "The fix came in"
-    gaps:
-      points: 2
-      quote: "I still can't say how well the gate catches a release that's really broken"
+    gaps: {points: 2, quote: "Since both of those were the test's fault, I still can't say how well the gate catches a release that's really broken."}
 
 how-i-built-my-ai-agent-workflow:
   digest: "88bba84b1d7fa54d"
@@ -140,18 +132,12 @@ how-i-built-my-ai-agent-workflow:
     turn:
       points: 2
       quote: "On December 11 I dropped it because it felt like overkill."
-    thread:
-      points: 2
-      quote: "The panel from the start of this post is a good way to show it"
-    ending:
-      points: 2
-      quote: "What I hadn't planned for was where to run them all."
+    thread: {points: 1, quote: "The panel from the start of this post is a good way to show it, because it went through nearly all of those later steps.", fix: "The panel drops out after the Solution, and the post ends on where to run the agents. Bring the panel back in the closing paragraphs, for example by saying which of its steps the one reviewer agent would cover."}
+    ending: {points: 1, quote: "Once GitHub is checking that for you, you can stop checking it by hand. Then pick the next rule.", fix: "The last paragraph is a teaser about the laptop. Move the next-post link up beside the playbook link, and close on no longer being the one who does every step, plus one action: add the reviewer agent to your next branch."}
     clear:
       points: 2
       quote: "it would have counted activity from the app's own starter accounts as if it came from your friends"
-    flow:
-      points: 2
-      quote: "Back on December 16, the panel was live but still switched off"
+    flow: {points: 1, quote: "None of this is free.", fix: "That paragraph holds two ideas, token cost and thin tests. Split it, and move the thin-tests advice up to the paragraph about making GitHub refuse the merge, where the tests come up."}
     no_filler:
       points: 2
       quote: "That's a gap I know about."
@@ -208,9 +194,7 @@ how-i-built-my-ai-agent-workflow:
     checkable:
       points: 2
       quote: "is in the repo if you want to copy any of it"
-    gaps:
-      points: 2
-      quote: "The two reviewers don't compare metrics between stages"
+    gaps: {points: 2, quote: "I used to do all of that work by hand, but I never timed it, so I can't tell you how many hours the loop saves me."}
 
 less-local-compute-for-ai-agents:
   digest: "041a6116d5337a9e"
@@ -218,7 +202,7 @@ less-local-compute-for-ai-agents:
   checks:
     first_clear: {points: 2, quote: "So I moved the tests to GitHub Actions and the agents to Claude Code in the cloud"}
     first_alone: {points: 2, quote: "Running a team of AI agents without a supercomputer"}
-    first_hook: {points: 2, quote: "I was running five or six coding agents on one laptop"}
+    first_hook: {points: 2, quote: "I was running five or six coding agents on one laptop, each with its own copy of the app and its own test runs, and that's a lot to ask of it."}
     first_payoff: {points: 2, quote: "now my laptop mostly just has a browser tab open"}
     first_true: {points: 2, quote: "I moved the tests to GitHub Actions and the agents to Claude Code in the cloud"}
     every_word: {points: 1, quote: "Before and after: where the agents and the tests run", fix: "In 01-where-the-work-runs.jpg, change '25 checks per code PR' to '25 checks on one PR', since the post says that was one change and many run fewer. Replace 'saying yes at the hard stops', because this post never says what a hard stop is."}
@@ -245,18 +229,12 @@ less-local-compute-for-ai-agents:
     turn:
       points: 2
       quote: "I had it written up and closed it the same day"
-    thread:
-      points: 2
-      quote: "Back on my side, the laptop wasn't the limit anymore"
-    ending:
-      points: 2
-      quote: "so I figured I could just add more agents"
+    thread: {points: 2, quote: "That took care of the tests, but the agents and their copies of the app were still on my laptop."}
+    ending: {points: 1, quote: "Back on my side, the laptop wasn't the limit anymore, so I figured I could just add more agents.", fix: "The post ends on a teaser for the next one. Put that link earlier and close on not needing a bigger computer, with one thing to do first: time your full test run."}
     clear:
       points: 2
       quote: "Together they used about 55 minutes of runner time but finished in about 18."
-    flow:
-      points: 2
-      quote: "That took care of the tests, but the agents and their copies of the app were still on my laptop."
+    flow: {points: 2, quote: "That many checks caused a problem of its own."}
     no_filler:
       points: 2
       quote: "Code can get lost the same way."
@@ -314,9 +292,7 @@ less-local-compute-for-ai-agents:
     checkable:
       points: 2
       quote: "in the repo installs the right Ruby, Node, gems and test database"
-    gaps:
-      points: 2
-      quote: "I never measured the laptop"
+    gaps: {points: 2, quote: "I never measured the laptop, and it would've skipped some of those checks."}
 
 agents-out-of-each-others-way:
   digest: "ce7ee17be43d9ba6"
@@ -324,7 +300,7 @@ agents-out-of-each-others-way:
   checks:
     first_clear: {points: 2, quote: "they started tripping over the things there's only one of, like the test database and the main branch"}
     first_alone: {points: 2, quote: "Keeping a team of AI agents out of each other's way"}
-    first_hook: {points: 2, quote: "they started tripping over the things there's only one of"}
+    first_hook: {points: 2, quote: "Once my agents had all the compute they needed, they started tripping over the things there's only one of, like the test database and the main branch."}
     first_payoff: {points: 2, quote: "I gave each agent its own copy where I could, and made them wait in line for the rest."}
     first_true: {points: 1, quote: "made them wait in line for the rest", fix: "The post doesn't deliver 'the rest': the shared feature map mostly got a script that checks it, and Redis isn't fixed. Claim only the database copies and the line for main."}
     every_word: {points: 2, quote: "Monday's releases: six merges by 5:14 AM, each followed by a 30 minute watch, then a queue of 11 approved pull requests"}
@@ -350,18 +326,12 @@ agents-out-of-each-others-way:
     turn:
       points: 2
       quote: "The problem came back once after that, in a smaller way."
-    thread:
-      points: 2
-      quote: "There's still one shared thing I haven't fixed, and it's Redis."
-    ending:
-      points: 2
-      quote: "I look for a bug in the code after that."
+    thread: {points: 2, quote: "The first was the test database from the top of this post."}
+    ending: {points: 2, quote: "So for now, when a test fails only while several agents are running, my first guess is that two of them are sharing something."}
     clear:
       points: 2
       quote: "as long as the lines the approved branch added haven't changed"
-    flow:
-      points: 2
-      quote: "That left the shared file, and all the repeat reviews it was causing."
+    flow: {points: 2, quote: "That left the shared file, and all the repeat reviews it was causing."}
     no_filler:
       points: 2
       quote: "Ports had the same problem as the database, and they got the same fix."
@@ -416,9 +386,7 @@ agents-out-of-each-others-way:
     checkable:
       points: 2
       quote: "to tell me when a branch that caught up with `main` really needs another review"
-    gaps:
-      points: 2
-      quote: "I wouldn't read much into the exact number"
+    gaps: {points: 2, quote: "It's two days of one project, so I wouldn't read much into the exact number."}
 
 agents-write-github-checks:
   digest: "a1335bb45308f803"
@@ -426,7 +394,7 @@ agents-write-github-checks:
   checks:
     first_clear: {points: 2, quote: "Claude Code writes the code, GitHub Actions checks it for free"}
     first_alone: {points: 2, quote: "how I run so many without spending all my tokens and compute on test runs"}
-    first_hook: {points: 2, quote: "without spending all my tokens and compute on test runs"}
+    first_hook: {points: 2, quote: "The question I get most about my AI agents is how I run so many without spending all my tokens and compute on test runs."}
     first_payoff: {points: 2, quote: "Claude only looks at the results when something fails"}
     first_true: {points: 1, quote: "GitHub Actions checks it for free", fix: "Say it's free because the repository is public. The post says a private one gets a monthly allowance and then pays, and that Scott ran out of free minutes on the second day."}
     every_word: {points: 1, quote: "Which steps go to Claude Code and which go to GitHub Actions", fix: "This picture description names the question but not the answer. Say which steps go where: picking, writing, reviewing and working out failures to Claude Code, the full tests, linters and scans to GitHub Actions. Inside the picture, 'A production boot and build' is jargon the text explains as starting the app with its live settings, so use those words."}
@@ -451,20 +419,13 @@ agents-write-github-checks:
     turn:
       points: 2
       quote: "I'd moved the tests to GitHub, but I never told the agents to stop running them."
-    thread:
-      points: 1
-      quote: "That's why 155 jobs were in line that Tuesday afternoon"
-      fix: "Follow one of Tuesday's 11 pull requests through the seven steps, and come back to it at the end."
-    ending:
-      points: 2
-      quote: "That's why the next thing I pointed the agents at was the test suite itself."
+    thread: {points: 1, quote: "That's why 155 jobs were in line that Tuesday afternoon, and it took about 45 minutes to clear them.", fix: "The idea holds, but the Tuesday story vanishes for the whole Solution and after the Product lesson. Use one of Tuesday's 11 pull requests as the feature in the seven steps, such as one of the two that went red, and mention it again at the end."}
+    ending: {points: 1, quote: "My whole setup depends on the checks being good, though.", fix: "The last line points to the next post's subject. Close on letting GitHub run the checks and saving the AI for judgment, and leave one thing to do: move your full test suite into GitHub Actions."}
     clear:
       points: 1
       quote: "working out why a test failed all do"
       fix: "Split the sentence so \"failed all do\" doesn't trip the reader, such as \"Picking a feature, writing the code and reviewing it all need judgment, and so does working out why a test failed.\""
-    flow:
-      points: 2
-      quote: "That's the setup I wrote about a few posts back"
+    flow: {points: 2, quote: "So the quick checks catch the easy mistakes before the push, and GitHub finds what's left."}
     no_filler:
       points: 1
       quote: "The moral for me is to be deliberate and efficient with your tools and not throw it all at AI."
@@ -520,9 +481,7 @@ agents-write-github-checks:
     checkable:
       points: 2
       quote: "which waits for all the others and goes green or red"
-    gaps:
-      points: 2
-      quote: "I haven't measured a whole session, so take that as a rough size."
+    gaps: {points: 2, quote: "I haven't measured a whole session, so take that as a rough size."}
 
 tdd-everything-code-agents-blog-post:
   digest: "1c3ff90c0a5b84ab"
@@ -902,10 +861,10 @@ adversarial-agents:
     opening: {points: 2, quote: "If there's one mistake you can't afford, tell your AI agent to look for it."}
     stakes: {points: 2, quote: "If you don't notice, your second fish goes out to the whole crew too."}
     turn: {points: 2, quote: "None of the 12 found the leftover share box, the one this all started with."}
-    thread: {points: 2, quote: "The leftover share box didn't exist until my developer agent fixed the way the form mixed up two catches."}
+    thread: {points: 2, quote: "None of the 12 found the leftover share box, the one this all started with."}
     ending: {points: 2, quote: "Find yours, write it as one question, and give it to an agent that's allowed to tell you no."}
     clear: {points: 1, quote: "Before one reaches more of them, a rollout agent proposes it and another agent asks", fix: "On a first read it isn't clear what 'one', 'them' and 'it' are, and 'the second one' comes after an aside. Say 'Before a feature is switched on for more people, one agent proposes the move and a second agent asks \"will it break?\"', then 'This is from that second agent's instructions'."}
-    flow: {points: 2, quote: "I couldn't tell if it caught the leftover box because its job is so narrow or because it got lucky."}
+    flow: {points: 2, quote: "I didn't want to guess, so a few days later I gave that night's code to 12 new agents."}
     no_filler: {points: 2, quote: "So when it does report something, I read it."}
     every_word: {points: 2, quote: "What Is an Adversarial Agent, and How Do I Use One?"}
     tone: {points: 2, quote: "That's a single agent, so I wouldn't make too much of it."}
@@ -925,4 +884,4 @@ adversarial-agents:
     method: {points: 2, quote: "This was one change and three runs of each prompt, so I wouldn't count on the same split every time."}
     sources: {points: 2, quote: "[self-attribution bias](https://arxiv.org/abs/2603.04582)"}
     checkable: {points: 2, quote: "[the commit from that night](https://github.com/scottmascio2115/spot2fish_v7/commit/e6e8a878)"}
-    gaps: {points: 2, quote: "I also knew about the share box when I wrote the question, so it pointed them toward sharing."}
+    gaps: {points: 2, quote: "This was one change and three runs of each prompt, so I wouldn't count on the same split every time."}

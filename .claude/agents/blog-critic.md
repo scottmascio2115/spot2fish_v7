@@ -19,7 +19,7 @@ The `summary` line in the front matter sits directly under the title on the page
 
 1. **Clear.** Every sentence makes sense the first time. Quote each one you read twice, and say why.
 2. **Alone.** It has no word or idea only the post explains, and no "here's what did". For every "they", "it", "one" and "the other", write down who or what it is, from the words before it. For every result (found, changed, worked, made a difference), write down what the result was, from the same sentence. You have read the post by the time you answer, so don't fill a gap with what you know: a blank is a no.
-3. **Hook.** Its first sentence holds something that happened, a surprise or a problem the reader has, and you'd read on. Name the words that made you.
+3. **Hook.** Its first sentence holds a clear point, something that happened, a surprise or a problem the reader has, and you'd read on. Name the words that made you.
 4. **Payoff.** It says what the post found or what you take away, in concrete words.
 5. **True.** After the rest, come back: the post delivers every part of it.
 
