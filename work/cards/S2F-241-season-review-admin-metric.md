@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, admin, test]
 attempts: { review: 0, qa: 0, tests: 1, conflicts: 1, refine: 0 }
-risk: more_tests/high
+risk: auto_merge/high
 pr: 512
 ---
 
@@ -241,52 +241,49 @@ History: none (first round).
 ## Visual
 Verdict: pass
 
-Round 1, 2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2` against `origin/main` `becd75fa`, same scratch database, `season_review` on for everyone, comparison run twice with the same result. No breakage.
+Round 2, 2027-01-01, head `2024b4dc235b02169e399db0682879cbd7584b70` against `origin/main` `becd75fa`, same scratch database, `season_review` on for everyone, comparison run twice. No breakage.
 
-**Covered**, desktop (1280) and phone (Pixel 7, 412)
-- The default list: `/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`, plus `/logbook/2027`. Light only, within the config's 1% pixel tolerance.
-- In light and dark: `/admin`, `/logbook/2026` full (8 catches) and thin (1 catch), `/catches/new` plain and with `from=season_review`. The unmasked screenshots were also compared pixel by pixel.
-- The Season review panel alone at 320, 360, 768 and 1280 px, light and dark, with a five-digit figure.
+**Covered**
+- The default list (`/`, `/discover`, `/feed`, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/admin`) plus `/logbook/2026`, `/logbook/2027` and `/catches/new`: desktop (1280) and phone (Pixel 7, 412), light, within the config's 1% pixel tolerance.
+- Pixel by pixel, light and dark, in four layouts: web desktop, web phone, and the iPhone app's layout ("Turbo Native" user agent) at 390 and 1280 px. Pages: `/logbook/2026` full (8 catches) and thin (1 catch); the form reached by pressing each button; `/logbook/catches/new` opened directly against main's `/catches/new`; the plain `/catches/new`. `/admin` the same way, except at 1280 px with the iPhone user agent.
 
-**Differences** (46 of 52 comparisons match; the other 6 are all `/admin`)
-- **intended**: `/admin`, both viewports, both themes: the new panel between Personal bests and Bite reports (criterion 3, "`/admin` has a "Season review" panel for the last 28 days"). It pushes the rest down by 247 px on desktop and 383 px on the phone. With the panel taken out of the page, `/admin` is pixel-identical to main in all four combinations.
-- **noise**: `/catches/new`: only the minutes in the "When?" field differ, and they differ between the two branch runs as well.
-- `/logbook/2026`, full and thin: pixel-identical to main, both viewports, both themes.
+**Differences**
+- `/logbook/2026`, full and thin: pixel-identical to main in every layout and theme, both runs.
+- **intended**: `/admin`, desktop and phone, both runs: the new panel between Personal bests and Bite reports (criterion 3, "`/admin` has a "Season review" panel for the last 28 days"). With the panel taken out, `/admin` is pixel-identical to main in every layout and theme. The panel looks as in round 1; at 390 px its tiles stack in one column, nothing clipped.
+- **noise**: the form at the new address: only the minutes in the "When?" field differ from main (the time the form was opened). The plain form differs in the same place. Opened directly in the same minute, the new and the plain address are pixel-identical on the branch.
+- **noise**: `/profiles` on the phone, run 1 only: the anglers come in another order. The order is shuffled per sign-in by design (`RankingSeed`), and 6 of 15 further runs on this same head differed too.
 
-**The panel itself:** same tiles, spacing (40 px above and below) and type as its neighbours; four tiles in a row on desktop, two by two on the phone, one column at 360 px and below; nothing clipped; readable in dark. "Anglers who logged from it" wraps to two lines on desktop and at 412 px, so that figure sits one line lower than the others in its row. The "Catches per angler who logged" tile in Personal bests does the same.
+**Looked at:** both buttons keep their filled Material style, "Catches" stays highlighted in the desktop menu on the new address, the iPhone layout has no web menu, and no captured season, form or `/admin` page scrolls sideways.
 
-**Already on the page without this card, not findings:** `/admin` scrolls sideways at 768 px (app bar) and by 12 px at 320 px (a table), the same with the panel removed; the Trophy Case hint on `/catches/new` breaks into three narrow columns, same on main.
+**Already on main, not a finding:** the Trophy Case hint on the form breaks into three narrow columns.
 
-**Not checked:** map tiles and videos (blocked here, masked), the iOS variant, and the panel with the flag off (same markup, figures at zero). Chromium 1243 was used in place of 1260.
+**Not checked:** map tiles and videos (blocked here, masked), a real iPhone or simulator (so not the modal itself), and the panel with the flag off. Chromium 1243 was used in place of 1260.
 
-Screenshots, in `/mnt/project-files/season-review/`: `S2F-241-visual-admin-{desktop,mobile}-expected-actual-diff.png`, `S2F-241-visual-admin-{desktop,mobile}-diff.png`, `S2F-241-visual-panel-{desktop,mobile}-{light,dark}.png`, `S2F-241-visual-panel-360-large-figures-dark.png`, `S2F-241-visual-{desktop,mobile}-{season-full,season-thin,catch-plain,catch-from}-light.png`.
+Screenshots, in `/mnt/project-files/season-review/`: `S2F-241-visual2-{iphone-light,phone-dark,desktop-light,iphone-app-1280-light}.png` (left to right: full, thin, form on main, form on the branch), `S2F-241-visual2-panel-{desktop,phone,iphone}.png`, `S2F-241-visual2-admin-{desktop,mobile}-diff.png`, `S2F-241-visual2-profiles-noise-diff.png`.
 
-History: none (first round).
+History: round 1, 2027-01-01, `832dc738` against `becd75fa`: pass, no breakage; only `/admin` differed (the new panel).
 
 ## Risk
-Verdict: more_tests
+Verdict: auto_merge
 
-2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2`, base `becd75fa`. The script said `auto_merge` (exit 0, no gaps). Raised by the risk scorer for gap 1.
+2027-01-01, round 2, head `2024b4dc235b02169e399db0682879cbd7584b70`, base `becd75fa` (head of main, 0 behind). `bin/risk-score`: `auto_merge` (exit 0). Not raised.
 
-- Tier high, 45 structural points: +15 schema (the migration, `db/schema.rb`), +5 admin (`admin_metrics.rb`, the panel, the dashboard index), +25 size (24 files, 812 lines)
+- Tier high, 50 structural points: +15 schema (the migration, `db/schema.rb`), +5 routes (`config/routes.rb`), +5 admin (`admin_metrics.rb`, the panel, the dashboard index), +25 size (27 files, 912 lines)
 - Changed-line coverage 100.0% (22/22); the tier needs 95%
+- Gaps: none
 - Hard stops: none
-- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 7619 examples, 0 failures, 64 pending. System specs rest on CI
-- `CI gate`: success on `832dc738` (RSpec system, Playwright, mutants, Upgrade path, Rollback safety included; no failed check run)
+- Local: every spec file outside `spec/system` (cloud session, no Chrome), split into 4 runs with one database each: 7627 examples, 0 failures, 64 pending. Merged by `bin/coverage-collate`: lines 98.44%, branches 93.63%. System specs rest on CI
+- `CI gate`: success on `2024b4dc` (RSpec system, Playwright, mutants, Upgrade path, Rollback safety included; no failed check run)
+- Round 1 gap 1 is closed: both season buttons open `/logbook/catches/new` (`config/routes.rb:56`, `app/views/season_reviews/show.html.erb:78` and `:99`), which the served rules `/catches/new$` and `/new$` match, and a request example checks this from each button's real `href`. Not run on a device or simulator. The spot page's link is I-286, outside this card
 
-Gaps:
-1. iOS: the season page's new link is not presented as the catch form. `app/views/season_reviews/show.html.erb:78` and `:99` now link to `/catches/new?from=season_review`. The modal rule is `'/catches/new$'` and the no-pull-to-refresh rule is `'/new$'` (`app/controllers/configurations_controller.rb:16` and `:29`; bundled copy `ios/Spot2fish/Spot2fish/Resources/path-configuration.json:5` and `:14`). Hotwire Native iOS at the pinned revision (`595dba37`, 1.2.2) has `matchQueryStrings = true` by default and matches path plus query; the app does not change it. So neither rule matches: in the app the form should be pushed instead of opened as a modal, with pull-to-refresh on, where a pull would discard what was typed. Before this card both buttons linked to plain `/catches/new`, which matched. Read from the library source, not run on a device or simulator.
-   - Test to write: a request spec that takes the `href` of both season page buttons (full page and thin year), fetches `/configurations/ios_v1.json`, and asserts that path plus query matches a `context: modal` rule and a `pull_to_refresh_enabled: false` rule, applying the patterns as regexes. Expect it to fail: that is a product bug for the developer (server rules and the bundled JSON), not something a test can close.
-   - The same applies on main today to the spot page's `new_catch_path(spot_id:, from: 'spot_patterns')` (`app/views/spots/_patterns.html.erb:36`). Cover it in the same spec and fix.
+For the releaser (not a gap): confirm S2F-074's `trip_emails` drop is released and its watch is over before this schema card merges.
 
-For the releaser (not a gap): `deployed_schema_version` is 20261228090000, so confirm S2F-074's `trip_emails` drop is released and its watch is over before this schema card merges.
-
-History: none (first round).
+History: round 1, 2027-01-01, `832dc738`: `more_tests` (raised over the script's `auto_merge`: the season buttons' query string matched no iOS rule).
 
 ## Migrations
 Verdict: pass
 
-2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2`, base `origin/main` `becd75fa`. One migration: `db/migrate/20261231100000_add_season_review_seen_at_to_users.rb`.
+2027-01-01, head `2024b4dc235b02169e399db0682879cbd7584b70`, base `origin/main` `becd75fa` (not moved). `db/`, `script/`, `spec/migrations` and `bin/migration-guard` are identical to `832dc738`; the guard and the round trip were run again on this head. One migration: `db/migrate/20261231100000_add_season_review_seen_at_to_users.rb`.
 
 Script: `bin/migration-guard --base origin/main`: "Migration guard: pass (1 migration(s))", exit 0.
 
@@ -299,16 +296,18 @@ Round trip (scratch DB `spot2fish_guard_s2f_241`, dropped afterwards):
 | `db/schema.rb` matches the committed one | pass, no diff |
 | `db:rollback STEP=1`, dump, compare with main's schema | pass, empty diff |
 | migrate again, schema diff | pass, no diff |
-| extra: column present but version not recorded (half-done release), migrate | pass |
-| extra: another session holding a lock on `users` for 14 s, migrate | pass after retries (12 s) |
+| extra (run on `832dc738`): column present but version not recorded (half-done release), migrate | pass |
+| extra (run on `832dc738`): another session holding a lock on `users` for 14 s, migrate | pass after retries (12 s) |
 
-Production code on the new schema (old checkout with this branch's `db/schema.rb`; all specs except system, migrations and upgrade_path):
+Production code on the new schema, from the `832dc738` check and still standing since neither the schema nor that code changed (old checkout with this branch's `db/schema.rb`; all specs except system, migrations and upgrade_path):
 - `becd75fa`: 7404 examples, 0 failures, 64 pending.
 - `589b1e78`: 7375 examples, 0 failures, 64 pending.
 - A first `becd75fa` run was stopped by my shell's time limit and was rerun in full; only the full run is counted.
 - `prepared_statements` is on. A repeated `User.find_by` outside a transaction, with the column added underneath it, succeeded. The inside-a-transaction case was not tested (a running dyno can raise `PreparedStatementCacheExpired` once there, as with any added column).
 
-Note for the releaser, not a finding: `db/rollback_safety.yml` still names `3155ec72`, older than either production candidate, so the green `Rollback safety` run on this head booted that release. The suite runs above cover `589b1e78` and `becd75fa`, but do not replace that workflow's production-mode boot.
+Note for the releaser, not a finding: `db/rollback_safety.yml` still names `3155ec72`, older than either production candidate, so a green `Rollback safety` run boots that release. The suite runs above cover `589b1e78` and `becd75fa`, but do not replace that workflow's production-mode boot.
+
+History: 2027-01-01, `832dc738`: pass, no findings. 2027-01-01, `2024b4dc`: pass, no findings.
 
 ## Privacy
-Verdict: pass (privacy-auditor, 832dc738 vs becd75fa, static read). No findings (0 high, 0 medium, 0 low): only the signed-in angler's own row is written, `from` is matched against a fixed list, /admin shows counts only.
+Verdict: pass (privacy-auditor, 2024b4dc vs becd75fa, static read; earlier round 832dc738 also clean). No findings (0 high, 0 medium, 0 low): only the signed-in angler's own row is written, `from` is matched against a fixed list, /admin shows counts only.
