@@ -525,250 +525,158 @@ agents-write-github-checks:
       quote: "I haven't measured a whole session, so take that as a rough size."
 
 tdd-everything-code-agents-blog-post:
-  digest: "1c3ff90c0a5b84ab"
-  graded_on: 2026-12-29
+  digest: 7779987066247ee2
+  graded_on: 2027-01-01
   checks:
-    first_clear: {points: 2, quote: "Now an agent breaks my code on purpose once a week to find out."}
-    first_alone: {points: 2, quote: "My AI agents write the code and the tests"}
-    first_hook: {points: 2, quote: "I needed to know if those tests would notice a mistake"}
-    first_payoff: {points: 2, quote: "11 of 40 breaks got past them, and eight of those were real gaps"}
-    first_true: {points: 2, quote: "On its first run, 11 of 40 breaks got past them"}
-    every_word: {points: 1, quote: "all passing means a gap", fix: "The picture says 'You may have found a gap', and three of the 11 survivors were harmless. Write 'all passing may mean a gap' in the description."}
-    # Teaching
-    takeaway:
-      points: 2
-      quote: "Pick a line your tests cover where a mistake would hurt"
-    concept:
-      points: 2
-      quote: "When a script does that over and over, it's called mutation testing."
-    terms:
-      points: 2
-      quote: "Each broken copy is a mutant, and it's either \"killed\" by a failing test or it \"survived\"."
-    limits:
-      points: 2
-      quote: "Mutation testing wouldn't have found the original bug"
-    # Storytelling
-    opening:
-      points: 2
-      quote: "strips the GPS location out of every photo you upload, because anglers don't give away their spots"
-    stakes:
-      points: 2
-      quote: "left the location where it was"
-    turn:
-      points: 2
-      quote: "The tests for that code all still passed."
-    thread:
-      points: 2
-      quote: "the worst was the one I started with, where the cleanup job gets the wrong ID"
-    ending:
-      points: 2
-      quote: "In Part 2 I put a copy of the app under load to find out where it gives in."
-    # Writing
-    clear:
-      points: 2
-      quote: "The question I ask about a test now is whether it fails when I break the thing it's testing."
-    flow:
-      points: 1
-      quote: "Spot2Fish has a setting for how many seconds background jobs get to finish when the app restarts"
-      fix: "The example leaves the photo for a setting the reader has never heard of. Say why, or break the photo test instead."
-    no_filler:
-      points: 1
-      quote: "They're Markdown files next to the code, with their own tests"
-      fix: "Cut the part about how the posts are tested. It stops the story right before its end."
-    # Professionalism
-    tone:
-      points: 2
-      quote: "My first draft of this example didn't have that case."
-    standalone:
-      points: 2
-      quote: "Spot2Fish, my fishing app"
-    fair:
-      points: 2
-      quote: "check its license if your code isn't open source"
-    organised:
-      points: 2
-      quote: "The first is that the code and its test agree on the wrong thing."
-    # Hireability
-    judgment:
-      points: 2
-      quote: "I could have the app refuse those photos instead"
-    result:
-      points: 2
-      quote: "The agent wrote six new tests, and now all eight get caught."
-    ownership:
-      points: 2
-      quote: "There was already a test for that case, and it was passing."
-    role:
-      points: 2
-      quote: "It isn't allowed to touch the app's code, and I'm the one who merges."
-    impact:
-      points: 2
-      quote: "somebody loses their fish picture to a bug in my code"
-    # Impress
-    surprise:
-      points: 2
-      quote: "The file with that fix had 100% line coverage."
-    depth:
-      points: 2
-      quote: "both happened to be the same number, so the test was comparing the right thing and couldn't tell it from the wrong one"
-    weight:
-      points: 1
-      quote: "The script made 40 changes, and my tests missed 11 of them."
-      fix: "It's one file. After a few weekly runs, add the total, which will carry more weight."
-    fresh:
-      points: 2
-      quote: "calling one harmless is also the easy way to be done with it"
-    repeatable:
-      points: 2
-      quote: "whether it fails when I break the thing it's testing"
-    # Proof
-    method:
-      points: 2
-      quote: "That first run took my agent 7 minutes and about 110,000 tokens, for a file of 113 lines."
-    sources:
-      points: 2
-      quote: "[Stryker](https://stryker-mutator.io/)"
-    checkable:
-      points: 1
-      quote: "Mine is a small script of my own."
-      fix: "Link the script and the pull request with the six tests."
-    gaps:
-      points: 2
-      quote: "I've only broken files in my own repo so far."
+    # First impression: Does every sentence of the title and summary make sense on the first read?
+    first_clear: {points: 2, quote: "so now one agent breaks my code on purpose once a week, one small change at a time, to see if a test fails", fix: ""}
+    # First impression: Can someone who hasn't read the post follow it, with no word or idea only the post explains?
+    first_alone: {points: 2, quote: "My AI agents write my code and its tests, using test-driven development (TDD)", fix: ""}
+    # First impression: Does the summary's first sentence make a clear point, or hold something that happened, a surprise or a problem the reader has?
+    first_hook: {points: 2, quote: "Passing tests don't prove much if nobody has checked that they can fail.", fix: ""}
+    # First impression: Does it say what the post found or what the reader takes away, in concrete words?
+    first_payoff: {points: 2, quote: "On its first run the tests missed 11 of 40 changes. Three were harmless, and eight were real gaps.", fix: ""}
+    # First impression: Does the post deliver every part of it?
+    first_true: {points: 2, quote: "You can copy the prompt and set up the same agent for your app.", fix: ""}
+    # Teaching: Can a reader name something they can now do in their own app?
+    takeaway: {points: 2, quote: "Pick a line your tests cover where a mistake would hurt, like a permission check or a limit.", fix: ""}
+    # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
+    concept: {points: 2, quote: "It's like a smoke alarm. The green light tells you it has power, and you only find out if it goes off by giving it some smoke.", fix: ""}
+    # Teaching: Is every word a newer developer may not know explained the first time?
+    terms: {points: 2, quote: "Each broken copy is a mutant, and it's either \"killed\" by a failing test or it \"survived\".", fix: ""}
+    # Teaching: Does it say when the advice doesn't apply, or what it costs?
+    limits: {points: 2, quote: "Stick to one file at a time, because every mutant is another test run. That first run took my agent 7 minutes and about 110,000 tokens", fix: ""}
+    # Storytelling: Does the post open with a clear point of its own or inside something that happened, with the story under way by the third paragraph?
+    opening: {points: 2, quote: "If you want to know what a test is worth, break the code it's testing. If the test still passes, it may not be checking what you think it is.", fix: ""}
+    # Storytelling: Is it clear what would be lost if the problem stayed?
+    stakes: {points: 2, quote: "The app strips the GPS location out of every photo you upload, because anglers don't give away their spots.", fix: ""}
+    # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
+    turn: {points: 2, quote: "One of those mistakes handed the job the wrong ID, so it would have cleaned some other photo, or nothing at all, and left the location where it was. The tests for that code all still passed.", fix: ""}
+    # Storytelling: Is there one idea, told through one story, from the first paragraph to the last?
+    thread: {points: 2, quote: "the worst was the one I started with, where the cleanup job gets the wrong ID", fix: ""}
+    # Storytelling: Does the post come back to its point and leave the reader one thing to do?
+    ending: {points: 2, quote: "You don't need the agent to find out what a test of yours is worth. Break the code it's testing:", fix: ""}
+    # Writing: Does every sentence make sense on the first read?
+    clear: {points: 2, quote: "The question I ask about a test now is whether it fails when I break the code it's testing.", fix: ""}
+    # Writing: Does each paragraph hold one idea and follow from the one before it?
+    flow: {points: 1, quote: "I sign off on these posts the same way.", fix: "The paragraph about how the blog posts are tested and approved interrupts the move from keeping the merge to Part 2. Cut it, so 'each of those needs a reason I can check' leads into 'A broken line is only one way an app can let people down'."}
+    # Writing: Would the post lose something if any paragraph were cut?
+    no_filler: {points: 1, quote: "They're Markdown files next to the code, with their own tests, like one that fails if I tell you to run a script that isn't in my repo.", fix: "Cut the paragraph that starts 'I sign off on these posts the same way'. It is about how the blog is made, and nothing about checking tests is lost without it."}
+    # Writing: Do the words outside the paragraphs (title, headings, pictures and their descriptions, code and its comments) read as clearly as the rest, and match it?
+    every_word: {points: 2, quote: "Mutation testing on if count >= 5: a failing test kills a mutant, all passing may mean a gap. The agent's first run: 11 of 40 survived", fix: ""}
+    # Professionalism: Is it free of boasting, hype and blame?
+    tone: {points: 2, quote: "My first draft of this example didn't have that case.", fix: ""}
+    # Professionalism: Can a stranger follow it without knowing the app or the other posts?
+    standalone: {points: 2, quote: "One of mine was supposed to protect the photos in Spot2Fish, my fishing app.", fix: ""}
+    # Professionalism: Does it treat users, their data and other people's products with care?
+    fair: {points: 2, quote: "(check its license if your code isn't open source)", fix: ""}
+    # Professionalism: Is it laid out so a reader can find their place?
+    organised: {points: 2, quote: "### Set one up for your app", fix: ""}
+    # Hireability: Does it show a choice, what was given up and why?
+    judgment: {points: 2, quote: "I could have the app refuse those photos instead, but then somebody loses their fish picture to a bug in my code.", fix: ""}
+    # Hireability: Is there a result with a before and an after?
+    result: {points: 2, quote: "and now all eight get caught", fix: ""}
+    # Hireability: Does he own what went wrong or isn't done?
+    ownership: {points: 2, quote: "If all five fail, the photo stays up with the location in it until I deal with the alert.", fix: ""}
+    # Hireability: Is it clear what he decided and what the agents did?
+    role: {points: 2, quote: "My agent isn't allowed to touch the app's code, but it does get to say which survivors can't matter", fix: ""}
+    # Hireability: Does it tie the work to users or money?
+    impact: {points: 2, quote: "The app would keep the photo with the location still in it, send me an alert, and leave it that way until I ran a script by hand.", fix: ""}
+    # Impress: Is there a finding an experienced engineer wouldn't have guessed?
+    surprise: {points: 2, quote: "In a nearly empty test database, both happened to be the same number. So the test was comparing the right thing and couldn't tell it from the wrong one.", fix: ""}
+    # Impress: Does it get to the real cause, under the symptom?
+    depth: {points: 2, quote: "They'd failed when there was no job at all, which didn't tell me they'd fail if the job got the wrong photo.", fix: ""}
+    # Impress: Is there a number or an outcome big enough to remember?
+    weight: {points: 2, quote: "Its first run was on the file with that photo fix, the one with 100% line coverage. The script made 40 changes, and my tests missed 11 of them.", fix: ""}
+    # Impress: Does it say something most posts on the topic don't?
+    fresh: {points: 2, quote: "calling one harmless is also the easy way to be done with it. So each of those needs a reason I can check.", fix: ""}
+    # Impress: Is there a line worth repeating to a colleague?
+    repeatable: {points: 2, quote: "The green light tells you it has power, and you only find out if it goes off by giving it some smoke.", fix: ""}
+    # Proof: Does it say how its results were measured?
+    method: {points: 2, quote: "It changes one line, runs the tests, writes down whether any of them failed, puts the line back and moves on to the next change.", fix: ""}
+    # Proof: Do outside tools and facts link to where they come from?
+    sources: {points: 2, quote: "Mutation testing has been around [since the 1970s](https://www.cerias.purdue.edu/apps/reports_and_papers/view/919)", fix: ""}
+    # Proof: Can a reader open the code or the change it talks about?
+    checkable: {points: 2, quote: "[six new tests](https://github.com/scottmascio2115/spot2fish_v7/pull/497)", fix: ""}
+    # Proof: Does it say what its results don't show, and answer the fairest objection?
+    gaps: {points: 2, quote: "The code and its test agreed with each other, so the tests could have caught every single break and the bug would still be there.", fix: ""}
 
 tdd-everything-heroku-load-testing:
-  digest: "4164c97fa0372415"
-  graded_on: 2026-12-30
+  digest: 919ede7e5b4e996c
+  graded_on: 2027-01-01
   checks:
-    first_clear: {points: 2, quote: "So I filled a copy with 5,000 made-up anglers and gave it the traffic of a busy evening."}
-    first_alone: {points: 1, quote: "Here's what fixed it", fix: "Say what the fix was. This is the 'here's what did' ending the A+ rules out, and only the post explains it."}
-    first_hook: {points: 1, quote: "My fishing app felt fast, but only a handful of people use it.", fix: "Open with the load test and the slow pages. This sentence is background, and the title already says the users aren't there yet."}
-    first_payoff: {points: 2, quote: "I found a page that loaded 5,000 spots just to show 20"}
-    first_true: {points: 2, quote: "with a short script you can run on your own app"}
-    every_word: {points: 2, quote: "Would a second server have helped?"}
+    # First impression: Does every sentence of the title and summary make sense on the first read?
+    first_clear: {points: 2, quote: "One page was loading 5,000 spots just to show 20.", fix: ""}
+    # First impression: Can someone who hasn't read the post follow it, with no word or idea only the post explains?
+    first_alone: {points: 2, quote: "a small test, written with test-driven development (TDD), that keeps the problem from coming back", fix: ""}
+    # First impression: Does the summary's first sentence make a clear point, or hold something that happened, a surprise or a problem the reader has?
+    first_hook: {points: 2, quote: "A slow app doesn't always need a bigger server.", fix: ""}
+    # First impression: Does it say what the post found or what the reader takes away, in concrete words?
+    first_payoff: {points: 2, quote: "95 out of 100 pages came back within 0.13 seconds on the same machine", fix: ""}
+    # First impression: Does the post deliver every part of it?
+    first_true: {points: 2, quote: "The post has a short script that helps you find pages like these in your own app", fix: ""}
     # Teaching: Can a reader name something they can now do in their own app?
-    takeaway:
-      points: 2
-      quote: "look for code that loads everything and then picks, like mine did"
+    takeaway: {points: 2, quote: "Fill the table with as many rows as you hope to have in a year (a loop in `rails console` will do), and run it again.", fix: ""}
     # Teaching: Is the idea explained so it makes sense without Spot2Fish's code?
-    concept:
-      points: 2
-      quote: "In the second one the database does the sorting, which it's very good at, and hands over 20."
+    concept: {points: 2, quote: "The first one is like having every book in the library carried to your desk so you can find the 20 newest, and the second one is like asking the librarian for them.", fix: ""}
     # Teaching: Is every word a newer developer may not know explained the first time?
-    terms:
-      points: 1
-      quote: "an index, a sorted list the database keeps on the side"
-      fix: "Explain the two terms left bare: name `p95` in the script as the time 95 of 100 pages came back within, and say that `rails console` is a prompt for running Ruby against your app's data."
+    terms: {points: 2, quote: "needs an index, a sorted list the database keeps on the side", fix: ""}
     # Teaching: Does it say when the advice doesn't apply, or what it costs?
-    limits:
-      points: 2
-      quote: "Once there are, you won't be near the top if you haven't opened the app in months."
-    # Storytelling: Does the first paragraph start inside something that happened?
-    opening:
-      points: 2
-      quote: "Then, the Saturday after Christmas, I filled a copy of the app with 5,000 made-up anglers and 10,000 spots"
+    limits: {points: 2, quote: "You could say an app with a handful of users doesn't need to worry about this yet, and on most days you'd be right.", fix: ""}
+    # Storytelling: Does the post open with a clear point of its own or inside something that happened, with the story under way by the third paragraph?
+    opening: {points: 2, quote: "Before you pay for a bigger server, look at what your pages load. One of mine was loading a lot more than it showed.", fix: ""}
     # Storytelling: Is it clear what would be lost if the problem stayed?
-    stakes:
-      points: 2
-      quote: "it's fine while the app is small and at its worst on the first evening a lot of people come by"
+    stakes: {points: 2, quote: "The page gets a little slower with every spot somebody adds, so it's at its worst on the first evening a lot of people come by.", fix: ""}
     # Storytelling: Is there a surprise, a wrong guess or a mistake that changes the direction?
-    turn:
-      points: 2
-      quote: "It had been doing that all along. I just didn't have enough spots for anyone to feel it."
-    # Storytelling: Does one story run from the first paragraph to the last?
-    thread:
-      points: 2
-      quote: "so I still don't know how many people that $7 can handle"
-    # Storytelling: Does the end close the story or open the next one?
-    ending:
-      points: 2
-      quote: "In Part 3 a few people do, on a day when Azure is slow."
+    turn: {points: 2, quote: "It would've been easy to blame the server. But every time somebody opened Discover, the app loaded every public spot in the database, sorted them all, kept 20 and threw the rest away.", fix: ""}
+    # Storytelling: Is there one idea, told through one story, from the first paragraph to the last?
+    thread: {points: 1, quote: "If I had blamed the server, the usual answer would've been to add a second one, so I checked if I even could.", fix: "The second-server section leaves the story of pages that load too much for a separate finding about database connections, with its own picture and its own advice. Cut it to a short paragraph that says a second server wasn't an option either and would still have loaded every spot, and save the connection count for its own post."}
+    # Storytelling: Does the post come back to its point and leave the reader one thing to do?
+    ending: {points: 2, quote: "Pick one page that shows a list and count what it loads.", fix: ""}
     # Writing: Does every sentence make sense on the first read?
-    clear:
-      points: 2
-      quote: "every time somebody opened Discover, the app loaded every public spot in the database, sorted them all, kept 20 and threw the rest away"
-    # Writing: Does each paragraph follow from the one before it?
-    flow:
-      points: 2
-      quote: "If I had blamed the server, the usual answer would've been to add a second one, so I checked if I even could."
+    clear: {points: 2, quote: "In the second one the database does the sorting, which it's very good at, and hands over 20.", fix: ""}
+    # Writing: Does each paragraph hold one idea and follow from the one before it?
+    flow: {points: 2, quote: "The load test needs 10,000 spots and a few minutes, so it isn't something you'd run after every change. That's why the agent wrote a small test for this one mistake", fix: ""}
     # Writing: Would the post lose something if any paragraph were cut?
-    no_filler:
-      points: 2
-      quote: "If 90 pages are instant and 10 take five seconds, the average looks okay, and one in ten people is still sitting there waiting."
+    no_filler: {points: 2, quote: "If the script waited for each page before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is.", fix: ""}
+    # Writing: Do the words outside the paragraphs (title, headings, pictures and their descriptions, code and its comments) read as clearly as the rest, and match it?
+    every_word: {points: 2, quote: "Discover before and after: it loaded about 5,000 spots to show 20, now it loads the 20.", fix: ""}
     # Professionalism: Is it free of boasting, hype and blame?
-    tone:
-      points: 2
-      quote: "One reason is that my $7 plan only allows one, which I could have looked up."
+    tone: {points: 2, quote: "I just didn't have enough spots for anyone to feel it.", fix: ""}
     # Professionalism: Can a stranger follow it without knowing the app or the other posts?
-    standalone:
-      points: 2
-      quote: "Spot2Fish has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time."
+    standalone: {points: 2, quote: "Spot2Fish, my fishing app, has a page called Discover that shows you the newest fishing spots people have shared, 20 at a time.", fix: ""}
     # Professionalism: Does it treat users, their data and other people's products with care?
-    fair:
-      points: 2
-      quote: "It only runs against a copy on a test machine, and there's no way to point it at the live site."
+    fair: {points: 2, quote: "It only runs against a copy on a test machine, and there's no way to point it at the live site.", fix: ""}
     # Professionalism: Is it laid out so a reader can find their place?
-    organised:
-      points: 2
-      quote: "### Would a second server have helped?"
+    organised: {points: 2, quote: "### Try it on your own app", fix: ""}
     # Hireability: Does it show a choice, what was given up and why?
-    judgment:
-      points: 2
-      quote: "The test doesn't measure time, because that changes from one machine to the next. It counts records"
+    judgment: {points: 2, quote: "I left the average out on purpose. If 90 pages are instant and 10 take five seconds, the average looks okay, and one in ten people is still sitting there waiting.", fix: ""}
     # Hireability: Is there a result with a before and an after?
-    result:
-      points: 2
-      quote: "This time 95 out of 100 pages came back within 0.13 seconds, on the same machine"
+    result: {points: 2, quote: "With both pages fixed, 95 of 100 pages on the same busy evening went from 3.4 seconds to 0.13", fix: ""}
     # Hireability: Does he own what went wrong or isn't done?
-    ownership:
-      points: 2
-      quote: "Searching for an angler by name and looking for spots near you also still load more than they show"
+    ownership: {points: 2, quote: "Searching for an angler by name and looking for spots near you also still load more than they show, and the load test doesn't open those yet.", fix: ""}
     # Hireability: Is it clear what he decided and what the agents did?
-    role:
-      points: 2
-      quote: "Then one of my AI agents wrote [the script that checks it]"
+    role: {points: 2, quote: "I decided that 95 out of 100 should come back within half a second, and that none should fail.", fix: ""}
     # Hireability: Does it tie the work to users or money?
-    impact:
-      points: 2
-      quote: "The [next plan up](https://www.heroku.com/pricing/) is $25 a month and has the same amount of memory"
+    impact: {points: 2, quote: "The app used less than half the memory, so it fits on the server I already rent.", fix: ""}
     # Impress: Is there a finding an experienced engineer wouldn't have guessed?
-    surprise:
-      points: 1
-      quote: "The other five are for the program that hands out those jobs, which is more than the pages get."
-      fix: "Loading a whole table and running out of connections are both familiar to an experienced engineer, so develop the one odd finding: say why the program that hands out jobs needs five connections, more than the pages, and whether that number can come down."
+    surprise: {points: 2, quote: "The other five are for the program that hands out those jobs, which is more than the pages get.", fix: ""}
     # Impress: Does it get to the real cause, under the symptom?
-    depth:
-      points: 2
-      quote: "`to_a` tells the database to hand over everything, and Ruby builds an object for each of about 5,000 spots before it gets to the sorting"
+    depth: {points: 2, quote: "In the first one, `to_a` tells the database to hand over everything, and Ruby builds an object for each of about 5,000 spots before it gets to the sorting.", fix: ""}
     # Impress: Is there a number or an outcome big enough to remember?
-    weight:
-      points: 2
-      quote: "This time 95 out of 100 pages came back within 0.13 seconds"
+    weight: {points: 2, quote: "This time 95 out of 100 pages came back within 0.13 seconds, on the same machine.", fix: ""}
     # Impress: Does it say something most posts on the topic don't?
-    fresh:
-      points: 2
-      quote: "If the script waited for each page before asking for the next, a slow app would get fewer visitors, and it'd look a lot better than it is."
+    fresh: {points: 2, quote: "The test doesn't measure time, because that changes from one machine to the next. It counts records", fix: ""}
     # Impress: Is there a line worth repeating to a colleague?
-    repeatable:
-      points: 2
-      quote: "I'd look at what a page loads before I look at what the server costs."
+    repeatable: {points: 2, quote: "Before you pay for a bigger server, look at what your pages load.", fix: ""}
     # Proof: Does it say how its results were measured?
-    method:
-      points: 1
-      quote: "starts the app the same way Heroku does, and opens pages at that speed for 40 seconds"
-      fix: "Report the rest of what was measured: how many pages failed before and after (the goal was none), and the memory in MB before and after next to the server's limit, instead of only \"less than half\"."
+    method: {points: 2, quote: "It fills an empty database with made-up data, starts the app the same way Heroku does, and opens pages at that speed for 40 seconds.", fix: ""}
     # Proof: Do outside tools and facts link to where they come from?
-    sources:
-      points: 2
-      quote: "[Rails announces how many it built each time](https://guides.rubyonrails.org/active_support_instrumentation.html)"
+    sources: {points: 2, quote: "[Rails announces how many it built each time](https://guides.rubyonrails.org/active_support_instrumentation.html)", fix: ""}
     # Proof: Can a reader open the code or the change it talks about?
-    checkable:
-      points: 2
-      quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/commit/3dbba80a9ee0a81a2c09a094f07cfc98d87536ac)"
-    # Proof: Does it say what its results don't show?
-    gaps:
-      points: 2
-      quote: "The load test doesn't tell me everything. The machine it runs on isn't a Heroku server"
+    checkable: {points: 2, quote: "[the fix](https://github.com/scottmascio2115/spot2fish_v7/commit/3dbba80a9ee0a81a2c09a094f07cfc98d87536ac)", fix: ""}
+    # Proof: Does it say what its results don't show, and answer the fairest objection?
+    gaps: {points: 2, quote: "The machine it runs on isn't a Heroku server, so I still don't know how many people that $7 can handle.", fix: ""}
 
 tdd-everything-azure-load-testing:
   digest: 45c4a89ec1ee53c5
