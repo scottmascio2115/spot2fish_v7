@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
 risk: auto_merge/medium
 pr: 517
 ---
@@ -147,21 +147,30 @@ For the reviewer:
 
 Files: `config/routes.rb`, `app/controllers/my_baits_controller.rb`, `app/services/{my_baits,bait_tally}.rb`, `app/views/my_baits/show.html.erb`, `app/helpers/catches_helper.rb`, `app/views/catches/index.html.erb`, `docs/{app_map,feature_flags}.yml`, `spec/services/{my_baits,bait_tally}_spec.rb`, `spec/requests/{my_baits,season_reviews}_spec.rb`, `spec/routing/{location_privacy,native_variant,ownership}_sweep_spec.rb`, `e2e/{journeys.spec.ts,route_coverage.yml,support/gates.ts}`.
 
+Round 2, 2027-01-01, head `ceb2e691`, on top of the catch-up merge `4e78dfd5` (answers `## Findings after the catch-up`):
+1. I-341: fixed. The paragraph in `app/views/catches/index.html.erb` is now `d-flex flex-wrap gap-2`; no new CSS. The first "my baits" journey checks at 360 and 320 px that the two links are at least 4 px apart.
+- Red first: `bin/e2e e2e/journeys.spec.ts -g "my baits: what each bait"`, 2 of 2 failed: `the links do not touch at 360 px`, `Expected: >= 4`, `Received: 0`. The test is its own commit, before the fix.
+- Green: `bin/e2e` "my baits" and "season review" 10 of 10, desktop and mobile; `bin/verify --fast` (3784 examples, 0 failures, 64 pending); `bin/lint`.
+- `CI gate`: not watched on this head; it was pushed just before hand-off.
+
 ## Review
 Verdict: approve
 
-Round 1, 2027-01-01, `75c67b40f837bb668dff958d9a466223c5163637..37aecab901c785249990d852efbb93c5b1bf13a1`. No blocking findings.
+Round 2, 2027-01-01, `becd75faf9e3623eaf127a1aae477fe7a149c8e4..ceb2e691b8bff25e86c5e20188f6f02bbf4be7dc`, full diff read. No blocking findings.
+Earlier: round 1, approve, 0 findings, `75c67b40..37aecab9`.
+
+`CI gate` was still running on `ceb2e691` at the time of review (also `Playwright e2e`, both RSpec jobs and others; nothing had failed). This verdict does not replace it: it must be green before merge.
 
 What was checked:
-- `CI gate`: success on `37aecab9`. Run by the reviewer: the service, request, ownership and location specs plus `season_review`, `season_reviews` and `spot_patterns`, 272 examples, 0 failures. Playwright was read, not run here; its CI job passed on the same sha.
-- Scoping: no params are read; `MyBaits` starts from `user.catches`. Sign-in and terms gates are inherited. Flag off is a 404 with no logbook link.
-- Nil handling: `caught_at`, `fish_id` and the species name are NOT NULL and the species has a foreign key, so `name.downcase` and the month never meet nil. Bait text goes through plain ERB.
-- `BaitTally.top` is the same rule with `fold` and `label` taken out; its existing examples are unedited and pass.
-- Flag entry: added at the end with the five fields the card allows, metric text as the card gives it; no other entry changed.
-- Deviations accepted: `my_baits#show` in the ownership sweep is a plain `it`, since the sweep refuses a `rule_for` on a path without an id; `season_reviews_spec.rb`'s link finder is narrowed to `/logbook/2`, which still matches every season link, so nothing is loosened.
-- Red first: `0fa4fd45` holds specs only, before `37aecab9`. The later spec edits are a row count corrected to what the helper makes (9 to 6), the ownership form above and a `%w` rewrite.
+- Since round 1: `bin/catch-up-check` is not clean, as expected. Merge `4e78dfd5` has no hand edits, and its `e2e/journeys.spec.ts` change is exactly main's. After it, only that file and `app/views/catches/index.html.erb` changed.
+- Button gap: `d-flex flex-wrap gap-2` is already used the same way on `/discover` and `/spots`; no new CSS. The check at 360 and 320 px is its own commit (`ab4fb0e1`) before the fix (`ceb2e691`), with a `Red first:` entry in Dev (0 px received). No earlier assertion was loosened.
+- PR 513: zones now stored for bite-mode and late catches reach `MyBaits` through `caught_at_zone` and `CatchTime.local`, as on the logbook card. An unknown or missing zone reads as UTC in both places.
+- PR 488: nothing in the card touches `trip_emails`; the card has no migration.
+- Whole diff: reads only `current_user.catches`, no params, sign-in and terms gates inherited, 404 with the flag off, bait text escaped, spots only counted, at most two queries. The flag entry, app map and scope match the card.
+- Run by the reviewer on `ceb2e691`: the card's service and request specs, season review, spot patterns, catches requests and the ownership, location, native and e2e-coverage sweeps: 844 examples, 0 failures. `bin/app-map --check` ok. Playwright was read, not run.
+- Round 1 deviations still accepted: the plain `it` in the ownership sweep and the `/logbook/2` link finder in `season_reviews_spec.rb`.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form), 6 n/a, 7 n/a, 8 n/a, 9 ok (the one guard example that was never red is named in Dev), 10 n/a (own catches only), 11 ok (journeys run on desktop and mobile, 390 px checked; no new system spec), 12 ok
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form), 6 n/a, 7 n/a, 8 n/a, 9 ok (the one guard example that was never red is named in Dev), 10 n/a (own catches only), 11 ok (journeys on desktop and mobile, links checked at 390, 360 and 320 px; no new system spec), 12 ok
 
 ## QA
 Round 1, 2027-01-01, head `37aecab9`. No commits pushed.
@@ -227,3 +236,24 @@ Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, al
 - Surfaces: one new route behind sign-in and terms; no sitemap, JSON, stream, push, email or log output; 404 with the flag off.
 - Params: none read; catches come only from `current_user.catches`; a co-owner's catches are not counted.
 - User data: private and under-review catches reach only their owner; bait text is escaped; nothing new goes to Sentry, analytics or AI.
+
+## Conflicts
+Round 1, 2027-01-01. `origin/main` (`becd75fa`) merged as `4e78dfd5a479e7506613e973e9997819a77371cb`, committed in the worktree and not pushed: the developer pushes it with the fix below. No textual conflicts, no hand edits.
+
+Both sides changed:
+- `e2e/journeys.spec.ts`: main (S2F-231) adds bite-mode and waiting-catch time zone journeys; the card adds its "my baits" block at the end. Both kept whole.
+- `docs/app_map.yml`: main updates the Trips, catch time and admin notes; the card adds its route, files and note. Both kept whole.
+
+Behaviour: bite-mode and late catches now keep their zone, and `MyBaits` already takes the month from `CatchTime.local` with that zone, so nothing needs to change. The card's code doesn't use `trip_emails` (dropped by S2F-074).
+
+Quick checks on the merge: `yarn install` (lock changed) and test DB migrated; card specs, neighbours and `spec/routing` 1300 examples, 0 failures; `bin/app-map --check` ok; `bin/verify --fast` passed (64 pending: no Azurite here); `bin/e2e` "my baits", "season review", "catch times" 28 of 28 on desktop and mobile, with Chromium 1243 in place of the pinned 1260.
+
+Verdict: resolved
+
+Catch-up: not clean (old base `75c67b40f837bb668dff958d9a466223c5163637`, old head `37aecab901c785249990d852efbb93c5b1bf13a1`, new main `becd75faf9e3623eaf127a1aae477fe7a149c8e4`, new head `4e78dfd5a479e7506613e973e9997819a77371cb`)
+- main changed e2e/journeys.spec.ts, which the card's diff touches
+- the card's diff of e2e/journeys.spec.ts differs after the catch-up
+- (registry docs/app_map.yml changed on both sides: allowed)
+
+## Findings after the catch-up
+1. I-341 (visual-reviewer): at 360 and 320 px the season and "Your baits" buttons on the logbook wrap onto two lines with no gap, so the pills touch. Add a gap with existing utility classes on that paragraph in `app/views/catches/index.html.erb` (suggested: `d-flex flex-wrap gap-2`, untested); no new CSS. Prove it in the first "my baits" journey: at 360 px the two links do not touch. The full check round reruns anyway, because PR 513 changed `e2e/journeys.spec.ts`.
