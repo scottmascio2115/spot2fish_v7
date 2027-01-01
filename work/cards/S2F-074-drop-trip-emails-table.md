@@ -507,3 +507,85 @@ Optional: the three notes from the 493054b6 round still stand.
 Before merging: production must still run 75c67b40, and main must not have moved.
 
 Review-only principles: 1 ok, 2 n/a, 3 ok (no disabled check added), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 ok, 9 ok, 10 n/a, 11 n/a (no UI change), 12 ok
+
+## Privacy
+- 2027-01-01 privacy-auditor: **PASS** for PR 488 at head 2c295135ff739367616097b59cfeeef6777bb17b against main 3155ec72c30df059b525506f5f42b31b9cc9bc7a. No new findings.
+- Compared with the PR diff passed at e6c0fe1e (against 75c67b40): the only added or removed line that differs is `deployed_release` in `db/rollback_safety.yml`, now 3155ec72. It is a commit sha, with no address or personal data. Merge adf4db60 shows no hand resolution.
+- Earlier findings stand as recorded for 493054b6; none blocks the merge. Main's own incoming changes (PR 506), CI results and what production runs were not checked in this pass.
+
+## Review (head 2c295135ff739367616097b59cfeeef6777bb17b, main 3155ec72c30df059b525506f5f42b31b9cc9bc7a, 2027-01-01)
+Verdict: approve
+
+Earlier rounds: approve at 4fc49ed8 on bd096826; changes at 16df603d (diff-identity rule only); approve at 493054b6 on 7c71dc62; approve at e6c0fe1e on 75c67b40.
+
+Findings: none.
+
+- **Card's diff:** 75c67b40..e6c0fe1e against 3155ec72..2c295135 differs in one line, `deployed_release` in `db/rollback_safety.yml:11`. `bin/catch-up-check` exits 1 for that line alone, so this is not recorded as `Diff identity: same`; the line was reviewed here, and QA, migrations, privacy and risk are being recorded for this head.
+- **Merge adf4db60:** its tree equals a plain merge of e6c0fe1e and 3155ec72, so no hand edits. 2c295135 changes only the baseline line.
+- **Main's change (PR 506):** 23 files: blog posts, grades and images, announcements, and three spec files (`spec/blog/examples_spec.rb`, `spec/requests/blog_addresses_spec.rb`, `spec/agent_loop/contracts/gates_spec.rb`). Nothing under `app/models`, `lib/`, `config/`, `db/`, `script/`, `bin/` or `.github/`. No mention of `trip_emails` or the rollback harness; the only "trip" is a sentence of blog prose. The `gates_spec.rb` change is about index helpers and does not affect this card.
+- **Baseline:** 3155ec72 is main's tip. `deployed_schema_version` 20261228090000 matches its `db/schema.rb`, the same version as 75c67b40, so the drop is still the only newer migration.
+- **Production, 17:17Z:** `bin/release-watch current` does NOT show 3155ec72 yet. It still shows 75c67b40 (v342, succeeded).
+- **Checks, 17:17Z:** `CI gate` on this head is queued; 3 checks succeeded (ERB lint + migration guard, Redis specs, gitleaks), the rest are running or queued, none failed. Main's own `CI gate` on 3155ec72 is also still running. Run here: `bin/migration-guard --base 3155ec72` passes with the approved-drop warning; `bin/app-map --check` passes. No RSpec run here.
+- **PR body:** accurate for this head. "Production must still be running 3155ec72" is a condition for the merge, and is not true yet.
+
+Optional: the three notes from the 493054b6 round still stand.
+
+Before merging, all of: `CI gate` success on this head; `bin/release-watch current` shows 3155ec72 and its watch is over; main has not moved.
+
+Review-only principles: 1 ok, 2 n/a, 3 ok (no disabled check added), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 ok, 9 ok, 10 n/a, 11 n/a (no UI change), 12 ok
+
+## Migrations (head 2c295135ff739367616097b59cfeeef6777bb17b, main 3155ec72, 2027-01-01)
+Verdict: pass (no blocking finding; the drop destroys data, which Scott approved on 2026-12-17)
+
+Re-confirmation of the pass on e6c0fe1e.
+- **Identical to e6c0fe1e (blob ids):** the migration, `db/schema.rb`, `script/rollback_safety.rb`, everything under `script/rollback_safety/`, `rollback_roundtrip_spec.rb`, `drop_trip_emails_spec.rb`. In `db/` only `deployed_release` in `db/rollback_safety.yml` changed (75c67b40 to 3155ec72). `spec/agent_loop/contracts/gates_spec.rb` also differs from e6c0fe1e; that comes from main (no difference from 3155ec72).
+- **Baseline:** 3155ec72 / 20261228090000 equals origin/main's tip and its schema.rb version.
+- **Script:** `bin/migration-guard --base 3155ec72` exit 0, `WARN approved_table_drop` for `trip_emails`.
+- **Round trip** (scratch database `spot2fish_guard_s2f_074_mg2`, dropped; stored rows: 3 `trip_emails`, 3 trips, 3 trip_users, 1 user): load main's schema ok; migrate ok (`trip_emails` absent); `db/schema.rb` matches; rollback ok (`trip_emails` back with 0 rows); schema equals main's apart from the version line; migrate again ok; `db/schema.rb` matches. Counts and content digest of the other tables with rows were the same at every step. Two earlier attempts stopped while seeding (errors in my seed script, before any migration ran) and are not counted.
+
+Findings
+1. Before merging (releaser): at 17:17Z `bin/release-watch current` showed production on 75c67b40 (v342), not yet 3155ec72 (merged 17:15Z). Confirm 3155ec72 is released and stays before merging; if it does not, move the baseline first. 75c67b40..3155ec72 changes no file under `db/` and no app code (blog content, announcements, three specs), and both have schema version 20261228090000.
+
+The data-loss note, deploy-window race and lock findings in the earlier section still apply, since the migration is unchanged (not re-measured here).
+
+## QA (head 2c295135ff739367616097b59cfeeef6777bb17b, main 3155ec72, 2027-01-01)
+Fourth QA round, a confirmation: criteria 1 to 5 passed at e6c0fe1e (section above). Nothing committed.
+
+New since e6c0fe1e: main's blog post with its images, grades and specs, one reworked example in `spec/agent_loop/contracts/gates_spec.rb`, and `deployed_release` in `db/rollback_safety.yml` (now 3155ec72, main's tip). The migration, its specs, the rollback harness and all app code are identical; `app/`, `lib/` and `config/` are the same on main and on this branch.
+
+| Criterion | Result | Ran again on this head | Carried over |
+| --- | --- | --- | --- |
+| 1. Table, indexes, foreign key gone | pass | `drop_trip_emails_spec.rb`; real migrate from main's schema with 2 stored rows: table gone, `db/schema.rb` unchanged by the dump | Search for leftover relations (4fc49ed8) |
+| 2. Safe to run twice, lock timeout, audit | pass | `drop_trip_emails_spec.rb`, `sql_audit_spec.rb`; CI "Deployed schema migrates to this commit" success | Local `bin/ci-upgrade-path` (4fc49ed8) |
+| 3. Reversible | pass | `drop_trip_emails_spec.rb`, `rollback_roundtrip_spec.rb` against the new baseline | Hand-run rollback and migrate (493054b6) |
+| 4. Other tables keep every row | pass | "keeps every row through down and up"; CI upgrade path success | Count and checksum of every table (4fc49ed8) |
+| 5. Production's release works without the table | pass | Browser runs below; trip request, model, controller and system specs; CI "Old release on the new schema" success | Browser delete of trips that had stored addresses, and of an account with such trips (493054b6) |
+| 6. Post-deploy gate and Sentry watch | not tested | For the release-watcher | |
+
+- RSpec: every file in `spec/migrations` and `spec/upgrade_path`, the trip model, request and controller specs, the migration-guard and approved-drop specs, and the three spec files the merge changed: 340 examples, 0 failures. `spec/system/trips_spec.rb`: 12 examples, 0 failures.
+- Main's code (3155ec72), table dropped while its server was running: 14 passed (7 journeys, desktop and phone: trip create and delete, trip dates, delete confirm, the two forecast journeys, account deletion, account deletion with waiting catches). No 5xx and no database error in the server log. Two trips that had stored addresses, one without a creator, were then deleted through main's model code, not the browser.
+- This branch's code: the same 14 passed, no 5xx.
+- Both runs used this branch's Playwright files, because main's lack the select-helper fix.
+- Ran in scratch copies with separate databases and a separate Redis server, so the risk agent's run was not touched.
+
+Not run, as instructed: full RSpec, `bin/verify --fast`, `spec/redis`. Also not repeated: `bin/spec-for` and the SPEC_CLOCK runs. Not checked: which release production runs; the releaser must confirm it is 3155ec72, the new baseline.
+
+CI at 17:21 UTC: "RSpec (non-system)", "RSpec (system)", "Playwright e2e", "Runtime smoke" and `CI gate` were still running; every other check was success or skipped. `CI gate` must be green on this head before the merge.
+
+Verdict: pass
+
+## Risk (head 2c295135ff739367616097b59cfeeef6777bb17b, main 3155ec72c30df059b525506f5f42b31b9cc9bc7a, 2027-01-01)
+Verdict: hard_stop (`user_data_deletion`, approved by Scott 2026-12-17; he presses Merge). Not red: `CI gate` is success on this head.
+Earlier rounds: 16df603d red (one Playwright journey, since fixed); 493054b6 and e6c0fe1e hard_stop/medium.
+
+- Tier: medium, 27 structural points: schema 15 (`db/migrate/20261228100000_drop_trip_emails.rb`, `db/schema.rb`), size 12 (15 files, 466 lines).
+- Changed-line coverage: 100% as reported, but 0 of 0 lines measurable (no app or lib code in the diff); tier needs 90%.
+- Hard stop: `user_data_deletion`, `db/migrate/20261228100000_drop_trip_emails.rb` (drops stored user data). No other hard stop; no `gate_integrity` file in the diff.
+- `bin/migration-guard --base 3155ec72`: pass, `WARN approved_table_drop`.
+- Local `bin/rspec`, full suite including system specs, own database (`spot2fish_test_risk074c`, dropped afterwards), default Redis: 7853 examples, 0 failures, 64 pending; overall line coverage 98.46%.
+- CI: `CI gate` success; no check on the head is failed or unfinished (read 17:39Z).
+- Since e6c0fe1e: the PR's added and removed lines differ only in `deployed_release` in `db/rollback_safety.yml`; main's changes are blog content, its specs and `work/` files.
+- Baseline: `db/rollback_safety.yml` names 3155ec72, which is main and what `bin/release-watch current` shows as production (v343, succeeded, created 17:30:59Z). Its release watch was not checked here; if it is rolled back, the baseline must move before the merge.
+
+Gaps for QA: none (0).
+Noted, not a gap: the DELETE at `app/models/trip.rb:47` (unchanged line) is run by no spec; its removal is the card's deferred follow-up.
