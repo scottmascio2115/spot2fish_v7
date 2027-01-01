@@ -1,7 +1,7 @@
 ---
 id: S2F-074
 title: The email addresses once typed into the trip form are deleted for good (trip_emails table dropped)
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-074-drop-trip-emails-table
 depends_on: [S2F-072, S2F-073, S2F-062]   # S2F-072 RELEASED (production runs code that never touches trip_emails) and clean for a day; S2F-073 merged (CI accepts this one drop); S2F-062 released (one migration in flight; its migration must already be in the rollback baseline)
@@ -153,3 +153,109 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - Changed beyond the merge: the two values in `db/rollback_safety.yml` only. No new test: no behaviour changed.
 - Passed 2026-12-31: `bin/verify --fast` (3123 examples, 0 failures, 64 pending), `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`; trip and migration specs including system (191, 0 failures); `bin/ci-upgrade-path` (34 migrations since 954fc19); all Rollback safety steps run locally with bd096826 as the old release; `bin/e2e e2e/journeys.spec.ts -g trip` (10 passed).
 - Next per the judge: migrations, review, QA, privacy, risk and `CI gate` again.
+
+## Privacy
+- 2026-12-31 privacy-auditor: **PASS** for PR 488 at head 4fc49ed817b6435dfa9b44fba2f5dc2eabff9aa9 against main bd096826. 4 findings (0 high, 1 medium, 3 low); none is introduced by the diff, none blocks the merge.
+- No address reaches a log, Sentry event, migration output, seed, fixture or CI artifact: `db/migrate/20261228100000_drop_trip_emails.rb:17-31` only drops or recreates (no select, no print, no copy); addresses on added lines use only a reserved test domain; CI databases hold synthetic rows; `emails` params are filtered (`config/initializers/filter_parameter_logging.rb:6`).
+- No code reads or uses the stored addresses. `app/models/trip.rb:44-49` only deletes by trip_id and is a no-op without the table.
+- The privacy policy (`app/views/home/privacy_policy.html.erb`) makes no statement about trip_emails or invitee addresses; nothing in it becomes false. The retention section (from line 181) already says data may persist in routine backups.
+- MED (not in the diff; follow-up for Scott) the drop does not reach accounts the old invite job may have made. At 954fc19, `app/models/trip.rb` queued `TripSummaryKickoffJob` -> `AddUserToTrip`, which did `User.find_or_create_by(email:)` with `agreed_to_terms: true`. Any such row in `users` keeps the address of a person who never signed up, and `app/controllers/profiles_controller.rb:93` would list it in the Anglers directory under a name taken from the address (`app/models/user.rb:144-147`). Whether production has any was not checked. Do not describe this release as deleting every address typed into the trip form. Deleting accounts is a user_data_deletion stop.
+- LOW (pre-existing) `README.md:22` still says anglers can invite others to a trip and get a trip summary.
+- LOW (pre-existing) `docs/ios_app.md:63` still lists a "trip invite" push.
+- LOW (noted on the card) backups taken before the release hold the rows until they age out; any manual dump or copy of the database would too.
+
+## Review
+Verdict: approve
+
+Head `4fc49ed817b6435dfa9b44fba2f5dc2eabff9aa9`, main and merge base `bd096826ba220119f6f39a6777201448964063c9` (first review, 2026-12-31; no earlier rounds). All 14 files read in full. `CI gate` success on this head.
+
+Findings: none.
+
+**What was checked**
+- **Criteria 1-3:** own scratch copy and database: migration, trip, upgrade-path and approved-drop specs, 259 examples, 0 failures. Four deliberately weakened migrations (no lock timeout, no `if_exists`, `down` without the email index, `up` doing nothing) each failed the new or round-trip specs.
+- **Criteria 4-5:** read in the CI logs of this head. `Upgrade path`: 34 migrations, the drop audited ok. `Rollback safety`: bd096826 as the old release deleted a trip with a stored address and an account, side by side passed, schema identical after down and after up. Criterion 6 is for the release.
+- **Judge's 2026-12-28 list:** version 20261228100000 kept and newest; `catches.caught_at_zone` kept; baseline is bd096826 / 20261228090000, which contains S2F-230 and S2F-072, so the drop is the only newer migration.
+- **Approval:** `script/agent_loop/approved_table_drops.yml` is on main, not edited here, with one entry: exactly this migration file and `trip_emails`. `bin/migration-guard` passes with `WARN approved_table_drop`. `bin/risk-score` against bd096826: one hard stop, `user_data_deletion` (the approved one); no `gate_integrity` file in the diff.
+- **Remaining use on main:** only `Trip#delete_stored_invite_emails` (`app/models/trip.rb:44`), which looks for the table first. See the known risk.
+- **Harness changes outside the file list:** needed by the baseline move and sound. bd096826's schema has the unique indexes, NOT NULLs and foreign keys that refuse the removed seed rows, and its code reads all seven config vars removed from `NEW_RELEASE_CONFIG`. The stored-address trip delete is new coverage.
+- **Tests:** example counts are unchanged in all five edited spec files (49, 14, 6, 17, 7); nothing skipped. Renames and lost row assertions follow from the table being gone and are what the card prescribes. Failing specs (a1329203) precede the code (d5d54529).
+
+**Known risk, not blocking (the design is fixed by the card, and the code at issue is already in production)**
+- A trip delete that lands inside the drop itself (about 3 ms in CI) can pass the table check and then fail with `PG::UndefinedTable`. Reproduced: two threads deleting trips non-stop through 15 drops gave 9 and 12 errors in 600 deletes. That angler sees one error page; the transaction rolls back. With a reader blocking `trips` during the drop, the delete waited and succeeded. Release-watcher: a single such Sentry event timed at the release phase is this race; any later one is a real failure of criterion 6.
+
+**Before merging (releaser)**
+- Confirm production runs bd096826; I did not check production. If it does not, the baseline must move first.
+
+Optional:
+1. `docs/deploy_runbook.md` pre-flight step 3 (`SOLID_QUEUE_IN_PUMA`) and the step name and header comment in `.github/workflows/rollback-safety.yml` ("rows the new constraints forbid") are out of date once this merges. Both are gate files, so rightly left alone; they need a follow-up Scott approves.
+2. `docs/deploy_runbook.md` also asks for `DEPLOYED_SHA` to move with the baseline; the card defers it.
+
+Review-only principles: 1 ok (no location code), 2 n/a, 3 ok (no disabled check added), 4 n/a, 5 n/a, 6 n/a, 7 n/a, 8 ok (no backfill; no callbacks or mail), 9 ok (new specs fail on weakened migrations; the one stub fakes only the stale schema cache), 10 n/a, 11 n/a (no UI change), 12 ok (only example.test addresses; migration output prints none)
+
+## Migrations (head 4fc49ed817b6435dfa9b44fba2f5dc2eabff9aa9, main bd096826, 2026-12-31)
+Verdict: pass (no blocking finding; the drop destroys data, which Scott approved on 2026-12-17)
+
+**Script:** `bin/migration-guard --base bd096826` exit 0, `WARN approved_table_drop db/migrate/20261228100000_drop_trip_emails.rb: drops trip_emails for good` (approval read from `script/agent_loop/approved_table_drops.yml`, already on main; the branch does not change it).
+
+**Data loss, plainly:** every row of `trip_emails` (address, trip link, timestamps) is deleted for good.
+- A code rollback to bd096826 brings back nothing: the table stays dropped. bd096826 works without it.
+- `down` (only runnable from a build that has this file; bd096826 does not) recreates an empty table with its columns, two indexes and foreign key. No rows.
+- The only remaining copies would be database backups taken before the release, until they expire. Not checked (production not touched).
+
+**Findings (none needs a change to this head in the current merge order)**
+1. Order with S2F-241 (`users.season_review_seen_at`, branch version 20261231100000, `origin/card/S2F-241-season-review-admin-metric` at f25d8c95).
+   - Best: this card goes first. S2F-241 keeps its version, then catches up: schema.rb keeps trip_emails gone plus its column; move `db/rollback_safety.yml` to the release holding this drop (20261228100000); redo the round-trip expectations (they expect `trip_emails_exists => true`, which is false from that baseline) and list `users.season_review_seen_at` in `droppable_values`.
+   - If S2F-241 must go first: renumber ITS migration now to between 20261228090000 and 20261228100000 (e.g. 20261228095000). Then this file keeps its name and approval; only the baseline moves here (to the release holding S2F-241, version 20261228095000), schema.rb gains the column at version 20261228100000, and gates run again.
+   - If S2F-241 lands first as 20261231100000: **do not merge this head.** Checked by simulation: the drop is then older than the baseline and `rollback_roundtrip_spec.rb` fails 2 of 7 (lines 69, 79). Renaming the drop to a later version is `HARD_STOP data_deletion` (exit 2), because the approval names the exact file; `spec/agent_loop/approved_table_drops_spec.rb:44` names it too. That route needs Scott's own gate PR first.
+2. Baseline: `deployed_release` bd096826ba220119f6f39a6777201448964063c9 and `deployed_schema_version` 20261228090000 match production (`bin/release-watch current`: v338, succeeded) and that commit's schema.rb. At 23:56Z its 30-minute watch was NOT over (16 min). If it is rolled back, move the baseline first. Never roll production back to a release before S2F-072 once this has run: that code needs the table for trip delete.
+3. Small window at deploy (`app/models/trip.rb:45-48` on bd096826): the old code checks `to_regclass`, then deletes. A trip delete that lands while the drop holds its lock sees the table, waits, then fails with `PG::UndefinedTable` (reproduced): one error, delete rolled back, a retry works. Milliseconds when `trips` is free, up to 5 s per lock attempt when it is not. May show in the Sentry watch as an error naming trip_emails (criterion 6): one such event at release time is this, a repeating one is not.
+4. Lock behaviour (measured). The drop takes `trip_emails`, then `trips` (foreign key), ACCESS EXCLUSIVE, `lock_timeout` 5 s, 20 attempts.
+   - A transaction holding `trips` for 12 s: reads of `trips` stalled up to 5.0 s per attempt, then the migration succeeded.
+   - A transaction holding only `trip_emails`: `trips` reads unaffected; succeeded.
+   - Held for about 2 minutes: the release fails with the table intact, and trip pages stall repeatedly meanwhile.
+   - A transaction that read `trips` and then touched `trip_emails` deadlocks the migration (not retried; release fails safely, rerun is fine). No app path does this: trip delete reads `trips` before its transaction and reaches `trip_emails` first inside it.
+
+**Round trip** (own worktree and scratch database, base = bd096826 schema, 1 trip and 3 stored rows)
+
+| Step | Result |
+| --- | --- |
+| load main's schema, seed | pass |
+| migrate | pass; table absent, trip kept; `db/schema.rb` no diff |
+| `up` again | pass (no-op) |
+| rollback 1 | pass; schema dump equals main's apart from the version line; table back with 0 rows |
+| migrate again | pass; schema.rb no diff |
+| `down` run a second time | pass |
+
+**Old release on the new schema:** one bd096826 test-env process started before the migration and left running (stale schema cache), requests over the integration session: trip index, show, create, delete (including a trip that had a stored address) and account deletion all succeeded after migrate, after down, and after migrating again. This drove trips and accounts only; CI's `Old release on the new schema` (the wider journeys) is success on this head.
+
+**Also run:** `spec/migrations` + `approved_table_drops_spec.rb` 104 examples, 0 failures; `bin/app-map --check` OK; `CI gate` success on this head. Scratch database dropped, temporary worktrees removed, `/home/user/wt/S2F-074` untouched (clean at 4fc49ed8).
+
+## QA (head 4fc49ed817b6435dfa9b44fba2f5dc2eabff9aa9, main bd096826, 2027-01-01)
+First QA round. Tests only run, nothing committed.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| 1. Table, indexes and foreign key gone; not in `db/schema.rb` | pass | Own database on main's schema, 55 stored rows, migrated while main's server was running: no relation or constraint named after the table left; schema dump equals `db/schema.rb`, which has 0 mentions. `drop_trip_emails_spec.rb` "drops trip_emails with its rows, indexes and foreign key" |
+| 2. Safe to run twice, lock timeout, audit clean | pass | `bin/ci-upgrade-path`: 34 migrations since 954fc19, none unsafe, second release ran nothing, replay changed no row. Specs "is a no-op when run again" and "gives up after its attempts ..." |
+| 3. Reversible | pass | After the browser runs, `db:rollback`: table back with 0 rows, dump equals main's schema; migrated again, dump equals the branch's. Spec "down recreates the table empty, as it was"; `rollback_roundtrip_spec.rb` |
+| 4. Every other table keeps every row | pass | Count and checksum of every table except Solid Queue's: after the drop only `trip_emails` and `schema_migrations` differ; after down and up on the used data, no other table differs. `ci-upgrade-path` data check; "keeps every row through down and up" |
+| 5. Production's release works on the migrated schema | pass | Browser runs below, desktop and phone, no 5xx and no page error |
+| 6. Post-deploy gate and Sentry watch | not tested | For the release-watcher |
+
+**Browser runs for criterion 5** (desktop Chrome and Pixel 7 size), each on three servers: main's code already running when the table was dropped, main's code booted afterwards (a rollback), and this branch's code. All 12 passed on the final run.
+- Trips: open and delete a trip that had stored addresses, with a creator and with none; dismissed confirm keeps it; a form with no end date is refused; create with two spots; rename a spot on the trip and share it with a followed angler, who sees it; a member sees the trip but no delete link, also in the iOS shell's web pages; outsider refused; signed out goes to sign-in; delete.
+- Account: an angler with two trips that had stored addresses deletes the account and cannot sign in again; the shared trip stays and its other member can open and delete it.
+- A trip itself has no edit page and no share button (`/trips/:id/edit` is a 404, by design), so "edit" and "share" were tested on the trip's spot and through trip membership. The membership was planted, as invites are off.
+- The first attempt failed on two faults in my own script (wrong expected error text; a click 70 ms after navigation, while Turbo was swapping the page). Fixed, then everything was rerun from an empty database.
+
+**Also run:** `bin/verify --fast` passed (3123 examples, 0 failures, 64 pending); trip and account deletion journeys 14 passed; the card's migration, model, request and controller specs at SPEC_CLOCK utc-midnight, month-end, year-end, leap-day, 91 examples, 0 failures each; `spec/system/trips_spec.rb` passed. `bin/spec-for` was not run separately (`--fast` runs the mapped specs without browser specs). `CI gate` is success on this head. `ci-upgrade-path` ran with SKIP_STORAGE_VERIFY=1, in a full scratch clone because the worktree's clone is shallow.
+
+**Seen, not caused by this card** (app code is identical to main's)
+- Trip form with a missing date says "Please fix the highlighted fields below." but no date field is highlighted.
+- A trip with no spots says "You don't have attached to this trip!" (words missing).
+
+Not tested here: a trip delete landing inside the drop itself (already measured in Review and Migrations).
+
+Screenshots (this machine only): `/tmp/qa074/shots/`
+
+Verdict: pass

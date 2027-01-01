@@ -1014,3 +1014,5 @@ the bottom. Format:
 - 2026-12-31 21:21Z orchestrator: PR 499 at 939ff40f (on 61b2d645): review approve, QA pass, CI gate green with iPhone tests, risk hard_stop/high only for the check change Scott approved on 12-30. Ready for his Merge press through the merge thread.
 - 2026-12-31 23:19Z orchestrator: Scott merged PR 499 (with 490) at 23:19Z as bd096826; the merge thread watches it, rollback target v337. S2F-231 starts, and PR 488's catch-up; 488 can't merge before PR 510's watch ends.
 - 2026-12-31 23:51Z orchestrator: S2F-231 is PR 513 (2e8846d7), application.js 167,207 B, limit raised to the judge's 167,300 B. PR 488 is caught up at 4fc49ed8 with bd096826 as its rollback baseline. Both in review and privacy.
+- 2027-01-01 00:11Z release: PR 499 with 490 (S2F-233, S2F-230) live as v338 (bd096826) since 23:40Z; post-deploy gate and main's CI green, 30-minute watch healthy (watched by the merge thread).
+- 2027-01-01 00:30Z orchestrator: PR 488 caught up with 4f38f388 (510 and 508, clean) and its rollback baseline moved to it: head 16df603d. QA (488 at 4fc49ed8, 513 at 2e8846d7) and visual (513) passed. Order agreed: 488, 513, then S2F-241. Filed I-291.

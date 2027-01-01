@@ -2280,3 +2280,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: which years have a season page goes by the UTC year. In Auckland at 8:30 AM on January 1, the catch card says January 1, but the logbook links to last year's page and `/logbook/<new year>` is a 404 until midnight UTC. It lasts at most 14 hours a year, only in zones ahead of UTC, and corrects itself.
 - Proposal: also open the year of the angler's own latest catch.
 - Risks: small; the `season_review` flag is off.
+
+## I-291: Accounts the old trip form made for invited people may still exist
+- Date: 2027-01-01 · Kind: health · Source: privacy-auditor (PR 488) · Status: needs-scott
+- Problem: the July release (954fc19) made an account for each address typed into the trip form, with the terms marked as agreed. Dropping `trip_emails` (S2F-074) does not touch such accounts, so the address of someone who never signed up may still be stored, and the Anglers directory may list them under a name taken from it. Nobody has checked whether production has any.
+- Proposal: first count them (accounts that never signed in and have no content), counts only; then Scott decides whether to delete them.
+- Risks: user_data_deletion, so Scott approves it. A wrong rule could catch real members who never came back.

@@ -95,3 +95,80 @@ For the reviewer:
 - "Without the offline queue" in e2e takes the `offline-bite` controller off the page, because the e2e app runs with all flags on. The real flag-off page is covered by the request specs.
 - `privacy-auditor` must run: the zone is a new field on the phone.
 - Files: `bite_mode_controller.rb`, `admin_metrics.rb`, `bite_mode/show.html.erb`, `_catch_times.html.erb`, `catch_zone`, `offline_bite` and `offline_catch_form` controllers, `offline_queue/{queue,sender,reasons}.js`, `script/bundle_budget.mjs`, `docs/app_map.yml`, and their specs.
+
+## Privacy
+- 2026-12-31 privacy-auditor, PR 513 at head `2e8846d74bdcae897d51bf9ce160f93d4df661f5` (against main `bd096826`): PASS. No findings (0 high, 0 medium, 0 low). Read only; specs not re-run.
+- The zone leaves the phone only in POST bodies (`bite_mode/show.html.erb:45,57`, `offline_queue/sender.js:100,106`), never in DELETE, Change bait (GET), a redirect (`bite_mode_controller.rb` `respond_with_tally`), a JSON answer or the tally. Logs and Sentry: filtered parameter (`filter_parameter_logging.rb:33`); Sentry collects no request body or query values here.
+- `/admin` shows counts only (`admin_metrics.rb:74-81,411-415`, `_catch_times.html.erb`).
+- Other anglers: no zone name and no coordinates; more catches (bite mode, sent late) now show their day in the catch's zone on the views S2F-230 already covers. Date only.
+- Sign-out and account deletion: `sign_out.js` and `Queue#clear` unchanged; they remove the whole entry, zone included.
+- `spot_id` stays owner-scoped (`current_user.spots`, `ClientCatch.spot!`), `angler_id` is only compared with `current_user.id`.
+- Known and open: I-262 (privacy policy sentence, before the flag goes past admins).
+
+## Review
+Round 1, 2026-12-31. Head `2e8846d74bdcae897d51bf9ce160f93d4df661f5`, base and merge base `bd096826ba220119f6f39a6777201448964063c9`.
+
+Verdict: changes
+
+1. `script/bundle_budget.mjs:36-40`: the `application.js` limit goes from 167,200 to 167,300 B with no reason in the file's comment. The judge allowed the raise on that condition: "Give the reason in the file's comment, as earlier raises did" (S2F-230, Design decisions, which this card points to). The comment now ends at S2F-233's +100, so it no longer explains the number under it. The reason is only in the commit message and the PR text. Done: one more sentence there, for example "+100 for S2F-231, which adds 55 B (bite mode and waiting catches keep the angler's zone)". The number itself is right: measured 167,207 B, rounded up, at the ceiling. No other change is needed.
+
+Optional:
+- `app/javascript/controllers/catch_zone_controller.js:13`: the reflowed comment has one over-long line.
+
+Checked, in a scratch copy with its own database, Redis database and ports:
+- Criteria 1 to 6 are implemented and tested. The four changed request/service spec files plus `bite_mode_spec.rb`: 355 examples, 0 failures. Vitest: 601 pass. Playwright: 74 of 74, desktop and mobile (bite mode offline, waiting catches, catch form offline, catch times, season review, "the species buttons never move"). `yarn budget` and `bin/app-map --check` pass.
+- Red first: with main's `app/` and `script/` under the new specs, 21 Ruby and 12 Vitest examples fail, for the right reasons. The failing-spec commit `127392e8` comes before the code commit `92067bbc`.
+- No fish lost or doubled: UUIDs, storage, removal, undo, the order of checks and `ClientCatch.once` are unchanged; the entry only gains `zone`. The lost-reply, two-tab, expired-session and undo journeys pass.
+- "When?" put back after Back: still not overwritten. Three hand mutations of that logic in `catch_zone_controller.js` each fail existing S2F-230 tests, which the diff doesn't touch. The Back journey passes on both viewports.
+- Entries from the current release (no `zone`, with or without `Z`) are listed, sorted and sent, with no zone field.
+- Unknown zones: the server saves the catch without one, also for a 5,000-character name, a hash or an array. The browser falls back to the phone's zone, still lists the other catches and keeps the entry's zone.
+- Expectations changed on purpose are all justified: the bite page's controller list (three examples), the pinned list in `queue.test.js`, the form test that said no zone is stored (replaced by stricter ones), and the admin counts (`eq` became `include` in two examples, with the full set pinned by `eq` in the new ones).
+- `docs/feature_flags.yml`, `.github/`, `script/ci/` and migrations are untouched. Nothing is out of scope. No check is disabled.
+
+CI: `CI gate` on this head had not finished when this was written, so it is not a pass. Gate 2 needs it green on the new head. The `privacy-auditor` result is in its own section above.
+
+Review-only principles: 1 ok (the zone is only on the angler's own phone, in the request body and on their own row; no answer or address has it); 2 n/a; 3 n/a (none added); 4 n/a; 5 ok (no new failure path); 6 n/a; 7 ok; 8 n/a; 9 ok (the examples green from the start guard behaviour that must not change, and are listed in Dev); 10 n/a; 11 ok (hidden fields; journeys on both viewports); 12 ok.
+
+## Visual
+Round 1, 2027-01-01. Head `2e8846d74bdcae897d51bf9ce160f93d4df661f5` against main `bd096826ba220119f6f39a6777201448964063c9`, same seeded database, all flags on, phone zone America/Los_Angeles. Compared twice, same result both times.
+
+Verdict: pass
+
+Covered:
+- Card pages, desktop (1280) and phone (Pixel 7, 412), light and dark, no pixel difference allowed: bite mode (one-line and long spot name; before a tap, two taps waiting, both drawers open), the waiting catches card (a form and a bite mode entry; then six entries with an unknown zone, a time without `Z`, one too old, one with its spot gone), the catch form (closed, details open, saved on the phone), the logbook, a catch's edit form, the Catch times panel. Bite mode also with `catch_local_time` and `offline_catch_queue` off.
+- Key pages, desktop and phone, light only, standard 1% tolerance: `/`, `/discover`, feed, `/spots`, `/catches`, `/trophies`, `/trips`, `/profiles`, `/me/edit`, `/catches/new`, `/spots/510`, `/admin`.
+
+Bite mode: every button has the same position and size as on main, and none moves between the first view and two taps waiting. The four zone fields are hidden, take no room and are filled in.
+
+Differences:
+1. `/admin`, Catch times panel, all four variants: **intended** (criterion 6, "also shows, for the last 7 days, bite mode catches and catches sent late: how many, and how many have a time zone"). Four new tiles and a longer hint. Desktop: five tiles, then two; phone: two per row. The two "with a time zone" labels wrap to two lines; nothing is clipped, no sideways scroll, readable in dark. `/tmp/visual/S2F-231/s231/results-branch2/s231-admin-catch-times-*/`
+2. `/admin` below that panel: **intended**, pushed down 156 px (desktop) and 293 px (phone) by the taller panel. The remaining differences there are one-pixel rounding; the sampled rows have the same content. `/tmp/visual/S2F-231/results/visual-admin-admin-admin-{desktop,mobile}/`
+
+No other page differs. Breakages: none.
+
+Limits: map tiles are blocked here, so maps were masked. A catch whose zone differs from the phone's was not captured (the browser tests cover its text).
+
+Already on main, not this card: in the catch form, the Trophy Case hint is split into three narrow columns around its link, worst on a phone.
+
+## QA
+Round 1, 2027-01-01. Head `2e8846d74bdcae897d51bf9ce160f93d4df661f5`, against main `bd096826`.
+
+Verdict: pass
+
+| # | Criterion | Result | Evidence |
+|---|---|---|---|
+| 1 | A bite mode tap shows its own day and time | pass | Own browser runs, phone and desktop: taps just before and after midnight on New Year in 7 zones and around both 2027 clock changes in New York and Los Angeles. Card, edit form and stored zone are right, with and without the offline queue, and in the iOS variant's pages. Journeys "bite mode: a fish keeps the phone's time zone" pass. |
+| 2 | A waiting catch keeps its time and day | pass | Same runs: a waiting tap and a waiting form catch show the same time in the waiting card, and that time and day once sent, also in both 1:30 AMs, and when the phone is in Tokyo by then. The two named journeys pass. |
+| 3 | A missing or unknown zone costs no fish | pass | Entries stored by main's own pages and scripts, then sent by this code: listed as on main, saved with no zone, same minute. Browser zone `Mars/Olympus`, `Etc/Unknown`, blank, missing and 3,000 characters: all 4 catches listed and saved. The server knows all 423 zone names tried. |
+| 4 | Flag off or no JavaScript: as before | pass | All four combinations of `catch_local_time` and `offline_catch_queue`, real servers. An entry already waiting with a zone is sent with it in each. No JavaScript: request spec only. |
+| 5 | The zone is in no answer, address, log or tally | pass | Every address and every HTML, stream and JSON answer in the matrix, Undo and Back runs was searched for the zone: none. Change bait and Undo carry none. Server log: always `[FILTERED]`. |
+| 6 | Catch times panel on `/admin` | pass | One form catch, two taps (one without a zone) and one late catch raise the tiles by 1/1, 2/1 and 1/1. No names or zones; fits a phone. Anglers and signed-out visitors are refused. |
+
+- Neighbours, all pass on both viewports: two tabs (each fish sent once), sign-out with catches waiting (dismiss keeps them, accept clears them, zone included), Undo of a waiting and a saved fish, Change bait, Back by Turbo and by full page load. The season page counts tapped, form and late catches in the right year and month on both sides of New Year.
+- After a Turbo Back the catch form opens with the time now, not the one typed; after a full page load the typed time is kept. This card doesn't change that logic (read in the diff, not run on main).
+- Gates: `bin/verify --fast` 3,972 examples, 0 failures, 64 pending; `yarn test` 601 pass; `yarn budget` ok (application.js 167.2 of 167.3 kB); `spec/system/catches_spec.rb` 18 pass. The four changed Ruby spec files: 302 examples, 0 failures, with each of utc-midnight, month-end, year-end and leap-day. Journeys (bite mode, catch time, catch form offline, waiting catches, season review, admin, iOS app variant): 106 passed.
+- `bin/spec-for` was not run by itself: `bin/verify --fast` ran the mapped specs, and the one mapped browser spec was run separately.
+- `CI gate` is green on this head. No mutation subject is touched; eight faults put in by hand each failed a named example.
+- Method: a scratch copy of this head with its own database, Redis database and ports. The server's and the browser's clocks were moved for the date cases. Nothing committed; no tests added to the branch.
+- Screenshots: `/tmp/qash/admin-journeys-{desktop,mobile}.png`, `/tmp/qash/bite-*.png`. Scenarios: `/tmp/qash/qa.spec.ts`.
+- Left for the developer: only the reviewer's comment line in `script/bundle_budget.mjs`.
