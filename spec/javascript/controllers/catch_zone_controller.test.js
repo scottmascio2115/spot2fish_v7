@@ -143,6 +143,29 @@ describe("catch_zone_controller", () => {
     expect([zone().value, when().value]).toEqual(["", "2026-12-27T04:14"])
   })
 
+  // S2F-231: bite mode, where each form that logs a fish has the field.
+  describe("on a page of forms", () => {
+    const bite = () => mount("catch-zone", CatchZoneController, `<div data-controller="catch-zone">
+      <form><input type="hidden" name="caught_at_zone" value=""><input type="hidden" name="bait" value=""></form>
+      <form><input type="hidden" name="caught_at_zone" value="America/New_York"></form>
+      <form method="get"><input name="bait" value=""></form>
+      <form><input type="hidden" name="caught_at_zone" value=""></form></div>`)
+    const values = (name) => [...document.getElementsByName(name)].map(({ value }) => value)
+
+    it("fills every blank zone field and nothing else", async () => {
+      phoneIn("America/Los_Angeles")
+      await bite()
+      expect(values("caught_at_zone")).toEqual(["America/Los_Angeles", "America/New_York", "America/Los_Angeles"])
+      expect(values("bait")).toEqual(["", ""])
+    })
+
+    it("fills none when the browser gives no zone", async () => {
+      vi.spyOn(Intl, "DateTimeFormat").mockReturnValue({ resolvedOptions: () => ({ timeZone: undefined }) })
+      await bite()
+      expect(values("caught_at_zone")).toEqual(["", "America/New_York", ""])
+    })
+  })
+
   it("fieldTime is UTC for a form without a zone", () => {
     phoneIn("America/Los_Angeles")
     const moment = new Date("2026-06-01T06:00:20Z")

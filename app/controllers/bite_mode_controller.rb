@@ -15,6 +15,9 @@
 # ClientCatchAnswers): there the client also sends caught_at, and neither the
 # double-tap rule nor the flag applies, so turning bite_mode off cannot strand
 # a fish on a phone. A UUID on any other format is ignored.
+#
+# A tap also says the phone's time zone (S2F-231), taken whatever the flag; the
+# model drops a name it doesn't know. No answer or redirect carries it.
 class BiteModeController < ApplicationController
   include ClientCatchAnswers
 
@@ -91,7 +94,8 @@ class BiteModeController < ApplicationController
   def log_catch(fish, client_uuid: nil, **)
     new_catch = ClientCatch.once(current_user, client_uuid) do
       current_user.catches.create!(spot: @spot, fish: fish, public: false, bait_used: bait,
-                                   logged_via: 'bite_mode', client_uuid:, **)
+                                   logged_via: 'bite_mode', client_uuid:,
+                                   caught_at_zone: params[:caught_at_zone], **)
     end
     notice = "Logged #{fish.name}."
     # S2F-084: the first fish at a spot from the "Want to try" list takes it

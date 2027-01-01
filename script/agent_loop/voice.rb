@@ -44,7 +44,7 @@ module AgentLoop
       Measure.new(name: :second_person, per: :words, low: nil, high: 2.3,
                   too_high: 'talks at the reader ("you", "your"); he shows it beside his own story, no lecturing'),
       Measure.new(name: :numbers, per: :words, low: 0.5, high: nil,
-                  too_low: 'few real numbers; he names the count, the time or the date'),
+                  too_low: 'few real numbers; he names the count or how long it took'),
       Measure.new(name: :long_words, per: :words, low: nil, high: 1.5,
                   too_high: 'too many different long words; he uses plain ones'),
       Measure.new(name: :adverbs, per: :words, low: nil, high: 1.6,
@@ -66,16 +66,77 @@ module AgentLoop
     NUMBER = /\b(?:\d[\d:,.]*|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|hundred)\b/i
     SHORT_SENTENCE = 7
     LONG_WORD = 9
+    # A LinkedIn post's first line names its topic: "On load testing" (Scott, 2026-12-31).
+    TOPIC_LINE = /\A\s*On [^\n]{2,56}[^\s.!?:,;][ \t]*\n[ \t]*\n/
 
     # The words a reader sees as Scott's: no front matter, notes, headings,
-    # images, code, addresses, hashtags or the "Most viewed" list.
+    # images, code, addresses, hashtags, the "Most viewed" list or a LinkedIn
+    # post's topic line ("On load testing").
     def self.prose(markdown)
       text = markdown.sub(/\A---\s*\n.*?\n---\s*\n/m, '')
-      text = text[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1] || text
+      post = text[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1]
+      text = post.sub(TOPIC_LINE, '') if post
       text.sub(/^Most viewed Spot2Fish Engineering Blog posts\s*\n+(?:\d+\..*\n?)+/, '')
           .gsub(/^```.*?^```/m, '').gsub(/!\[[^\]]*\]\([^)]*\)/, '').gsub(/\[([^\]]*)\]\([^)]*\)/, '\1')
           .gsub(/^#+ .*$/, '').gsub(/^(?:#\w+\s*)+$/, '').gsub(/`[^`\n]*`/, 'code').gsub(%r{https?://\S+}, '')
           .tr("\u2019", "'").strip
+    end
+
+    # Scott, 2026-12-31: the only date on a post is its own. Posts from before
+    # then keep theirs. "May" and "March" need a day, since both are plain words.
+    NO_DATES_FROM = '2027-01-01'
+    MONTHS = 'January|February|April|June|July|August|September|October|November|December'
+    SHORT_MONTHS = 'Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec'
+    DATE = /\b(?:\d{4}-\d{2}-\d{2}
+              |(?:#{MONTHS}|May|March|(?:#{SHORT_MONTHS})\.?)\s\d{1,2}(?:st|nd|rd|th)?\b
+              |(?:#{MONTHS})\b
+              |Christmas(?:\s(?:Eve|Day))?|New\sYear(?:'s(?:\s(?:Eve|Day))?)?|Thanksgiving|Halloween|Easter
+              |Labor\sDay|Memorial\sDay|Independence\sDay|Fourth\sof\sJuly|Valentine's\sDay)/x
+
+    # Scott, 2026-12-31, chose short paragraphs for everything from then on. The
+    # posts from before average 2.9 to 3.5 sentences a paragraph, the one he
+    # chose 2.3. Lists, quotes and headings don't count.
+    TONE_FROM = '2027-01-01'
+    PARAGRAPH_SENTENCES = 2.7
+
+    # Sentences in each paragraph of the prose.
+    def self.paragraphs(markdown)
+      prose(markdown).split(/\n\s*\n/).grep_v(/\A\s*(?:>|-|\d+\.|\|)/)
+                     .map { |text| sentence_lengths(text.tr("\n", ' ')).size }.select(&:positive?)
+    end
+
+    # What is off about the paragraphs, or nil.
+    def self.long_paragraphs(markdown)
+      sizes = paragraphs(markdown)
+      average = sizes.sum.to_f / [sizes.size, 1].max
+      return if average <= PARAGRAPH_SENTENCES
+
+      "long paragraphs: #{average.round(1)} sentences on average, at most #{PARAGRAPH_SENTENCES}; " \
+        "he writes one to three (the longest has #{sizes.max})"
+    end
+
+    # The rules Scott added for posts dated 2027 and later.
+    def self.new_rules(text, date)
+      found = []
+      named = date >= NO_DATES_FROM ? dates(text) : []
+      found << "names a date in the wording: #{named.join(', ')}" if named.any?
+      # A post that isn't out yet gets the new tone before it is published.
+      return found if date < TONE_FROM || text.match?(/^published: false\s*$/)
+
+      found + [long_paragraphs(text)].compact
+    end
+
+    # Every date or holiday in what a reader sees.
+    def self.dates(markdown) = shown(markdown).scan(DATE).uniq
+
+    # The prose, headings, title, summary and picture descriptions. Code,
+    # addresses and notes don't count.
+    def self.shown(markdown)
+      front, body = markdown.match(/\A---\s*\n(.*?)\n---\s*\n(.*)\z/m)&.captures || ['', markdown]
+      shown = front.lines.grep(/\A(?:title|summary|cover_alt|\s+alt):/).join
+      text = shown + (body[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1] || body)
+      text.gsub(/^```.*?^```/m, '').gsub(/`[^`\n]*`/, '').gsub(/\]\([^)]*\)/, ']').gsub(%r{https?://\S+}, '')
+          .tr("\u2019", "'")
     end
 
     # { values: { measure => number }, words:, sentences: } for some prose.
@@ -179,7 +240,8 @@ module AgentLoop
     def matches?(path, out, numbers: false)
       text = read(path)
       prose = self.class.prose(text)
-      found = problems(text) + AiTells.found(prose, titles: AiTells.blog_titles(root))
+      found = problems(text) + AiTells.found(self.class.shown(text), titles: AiTells.blog_titles(root))
+      found += self.class.new_rules(text, File.basename(path)[/\A\d{4}-\d\d-\d\d/].to_s)
       out.puts "#{found.empty? ? 'ok  ' : 'FAIL'} #{path}"
       found.each { |problem| out.puts "  - #{problem}" }
       out.puts "  #{summary(prose)}" if numbers

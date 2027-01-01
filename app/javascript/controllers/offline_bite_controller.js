@@ -130,7 +130,8 @@ export default class extends Controller {
 
     this.taps.set(choice.value, now)
     const name = choice.selectedOptions ? choice.selectedOptions[0].text : form.querySelector("button").textContent.trim()
-    const item = newItem({ fishId: choice.value, fishName: name, spotId: this.spotValue, bait: elements.bait.value })
+    const item = newItem({ fishId: choice.value, fishName: name, spotId: this.spotValue, bait: elements.bait.value,
+      zone: elements.caught_at_zone?.value })
     this.mine.add(item.uuid)
     this.idle = ""
     if (queue.add(item)) {

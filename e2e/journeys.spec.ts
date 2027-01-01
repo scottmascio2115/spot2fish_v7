@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { test, expect, type Browser, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
   NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFitsScreen, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
@@ -1595,6 +1595,7 @@ test.describe('angler journeys', () => {
     // S2F-230: the catch times panel (counts only) shows whatever the catch_local_time flag stage.
     const catchTimes = admin.locator('#catch-times');
     await expect(catchTimes.getByRole('heading', { name: 'Catch times', exact: true })).toBeVisible();
+    for (const group of ['Bite mode catches', 'Catches sent late']) await expect(catchTimes).toContainText(group);
     await expect(catchTimes).toContainText('Share with a time zone');
     // S2F-062: the what works here panel (counts only) shows whatever the flag stage.
     const spotPatterns = admin.locator('#spot-patterns');
@@ -4359,10 +4360,10 @@ test.describe('catch form offline (S2F-203)', () => {
     expect(await page.evaluate(() => new Date().getTimezoneOffset())).not.toBe(0);
     await expect(form(page)).toContainText(HINT);
     await expect(status(page)).toHaveText('');
-    // S2F-230: in the phone's own time. The zone travels with the queue from S2F-231.
+    // In the phone's own time (S2F-230), which the catch keeps while it waits (S2F-231).
     const inPhoneTime = (text: string) => page.evaluate((local) => new Date(local).getTime(), text);
-    const opened = await inPhoneTime(await value(page, 'caught_at'));
-    expect(Math.abs(opened - Date.now())).toBeLessThan(3 * 60_000);
+    const opened = await value(page, 'caught_at');
+    expect(Math.abs(await inPhoneTime(opened) - Date.now())).toBeLessThan(3 * 60_000);
 
     await page.context().setOffline(true);
     await fill(page, name, { weight: '3.5', length: '18', bait_used: 'Wacky Senko' });
@@ -4389,8 +4390,10 @@ test.describe('catch form offline (S2F-203)', () => {
     await expect.poll(() => stored(page)).toBe(0);
     await logged(page, name, 1);
     await expect(cards(page, name)).toContainText('3.5 lb · 18.0 in');
+    await expect(cards(page, name)).toContainText(await page.evaluate((local) => new Date(local)
+      .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), opened));
     await page.goto(`/catches/${((await cards(page, name).getAttribute('id')) as string).replace('catch_', '')}/edit`);
-    expect(await value(page, 'caught_at')).toBe(new Date(opened).toISOString().slice(0, 16));
+    expect(await value(page, 'caught_at')).toBe(opened);
     expect(await value(page, 'bait_used')).toBe('Wacky Senko');
     expect(await value(page, 'spot_id')).toBe(String(spotId));
     await expect(share(page)).toHaveJSProperty('checked', true);
@@ -4949,6 +4952,114 @@ test.describe('catch times (S2F-230)', () => {
     await expect(cards(away, name)).toContainText(date);
     await away.goto(path);
     expect(await shown(away)).toBe(evening);
+  });
+
+  // S2F-231: bite mode, and catches the phone kept.
+  const speciesButton = (page: Page) => page.locator('.m3-bite-mode__species').getByRole('button').first();
+  const zones = (page: Page) => page.locator('.m3-bite-mode [name="caught_at_zone"]')
+    .evaluateAll((fields) => [...new Set(fields.map((input) => (input as HTMLInputElement).value))]);
+
+  async function biteModeIn(browser: Browser, testInfo: TestInfo, timezoneId: string) {
+    const { page, angler, name } = await phoneIn(browser, testInfo, timezoneId);
+    const spot = await backdoor<{ id: number }>('spot', { user_id: angler.id, name: `Evening Bite ${runId(testInfo)}`, lat: 28.4,
+      long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    return { page, name, bitePath: `/catches/bite?spot_id=${spot.id}` };
+  }
+
+  for (const zone of ['America/New_York', 'America/Los_Angeles']) {
+    test(`bite mode: a fish keeps the phone's time zone (${zone})`, async ({ browser }, testInfo) => {
+      const { page, name, bitePath } = await biteModeIn(browser, testInfo, zone);
+      const { evening, date } = await yesterday(page);
+      await page.clock.install({ time: await page.evaluate((text) => new Date(text).getTime(), evening) });
+      await page.goto(bitePath);
+      await expect.poll(() => zones(page)).toEqual([zone]);
+
+      await page.locator('.m3-bite-mode__bait-change summary').click();
+      await page.getByLabel('Bait / lure').fill('Spinnerbait');
+      await page.getByRole('button', { name: 'Use this bait' }).click();
+      await expect(page.locator('#bite_bait')).toHaveText('Bait: Spinnerbait');
+      expect(page.url()).not.toMatch(/zone|America/);
+      await expect.poll(() => zones(page)).toEqual([zone]);
+
+      const tapped = (await speciesButton(page).innerText()).trim();
+      await speciesButton(page).click();
+      await expect(page.locator('#bite_tally')).toContainText(`1 ${tapped}`);
+      await page.locator('.m3-bite-mode__other summary').click();
+      await page.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: name });
+      await page.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' }).click();
+      await expect(page.locator('#bite_tally')).toContainText(`1 ${name}`);
+
+      for (const fish of [tapped, name]) {
+        const path = await editPath(page, fish);
+        await expect(cards(page, fish)).toContainText(date);
+        await page.goto(path);
+        // The page's clock runs on while the test does.
+        expect(await shown(page)).toMatch(new RegExp(`^${evening.slice(0, 14)}3\\d$`));
+      }
+    });
+  }
+
+  // The time is the server's now, so the zone is one where it is another day
+  // than in UTC at the moment, whenever this runs.
+  test('bite mode: a fish keeps the phone\'s time zone, without the offline queue', async ({ browser }, testInfo) => {
+    const zone = new Date().getUTCHours() < 10 ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
+    const { page, bitePath } = await biteModeIn(browser, testInfo, zone);
+    await page.goto(bitePath);
+    await expect.poll(() => zones(page)).toEqual([zone]);
+    // What the page is with offline_catch_queue off: Turbo sends the taps.
+    await page.locator('.m3-bite-mode').evaluate((element) => element.setAttribute('data-controller', 'catch-zone'));
+
+    const today = () => page.evaluate(() => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+    const sent = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/catches/bite');
+    const days = [await today()];
+    const tapped = (await speciesButton(page).innerText()).trim();
+    await speciesButton(page).click();
+    expect((await sent).headers()['content-type']).toContain('application/x-www-form-urlencoded');
+    await expect(page.locator('#bite_tally')).toContainText(`1 ${tapped}`);
+    days.push(await today()); // another one just past midnight
+
+    const path = await editPath(page, tapped);
+    await expect(cards(page, tapped)).toContainText(new RegExp(days.join('|')));
+    await page.goto(path);
+    await opensNow(page);
+  });
+
+  test('waiting catches: the form and bite mode show one kind of time', async ({ browser }, testInfo) => {
+    const { page, name, bitePath } = await biteModeIn(browser, testInfo, 'America/Los_Angeles');
+    const noAnswer = (route: Route) => (route.request().method() === 'POST' ? route.abort('connectionreset') : route.fallback());
+    for (const url of ['**/catches', '**/catches/bite']) await page.context().route(url, noAnswer);
+
+    // Both in the minute the form opened.
+    await page.goto('/catches/new');
+    await opensNow(page);
+    const opened = await shown(page);
+    await page.clock.setFixedTime(await page.evaluate((text) => new Date(text).getTime() + 20_000, opened));
+    await pickSpecies(page, name);
+    await save(page);
+    await expect(form(page).getByRole('status')).toHaveText('Saved on this phone. It will be sent when you have signal.');
+    await page.goto(bitePath);
+    await expect.poll(() => zones(page)).toEqual(['America/Los_Angeles']);
+    const tapped = (await speciesButton(page).innerText()).trim();
+    await speciesButton(page).click();
+    await expect(page.locator('.m3-bite-mode__waiting')).toHaveText('Saved on this phone. 2 waiting for signal.');
+
+    await page.goto('/catches');
+    const waiting = page.locator('[data-controller~="offline-waiting"]');
+    const [time, date] = await page.evaluate((text) => [
+      new Date(text).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+      new Date(text).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })], opened);
+    await expect(waiting.locator('[data-slot="time"]')).toHaveText([time, time]);
+
+    // Sent, both have that time and day in the logbook.
+    for (const url of ['**/catches', '**/catches/bite']) await page.context().unroute(url);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(waiting.locator('[data-offline-waiting-target="title"]')).toHaveText('2 sent');
+    for (const fish of [name, tapped]) {
+      const path = await editPath(page, fish);
+      await expect(cards(page, fish)).toContainText(date);
+      await page.goto(path);
+      expect(await shown(page)).toBe(opened);
+    }
   });
 });
 

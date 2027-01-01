@@ -124,6 +124,27 @@ RSpec.describe 'The blog workflow' do
     expect(last_read).to include('the grade in step 5 again, and then this read again', "Don't send the draft")
   end
 
+  # Scott, 2026-12-31: a summary rewritten after its review reached him unread.
+  it 'judges the summary in the last read, and reviews the page again when the summary changes' do
+    last_read = skill[/^## 7\. .*?(?=^## 8\. )/m]
+    expect(last_read).to include('the title and summary first')
+    expect(skill).to include('**When the summary changes** after any review',
+                             '`blog-ux-reviewer` looks at the page again')
+    expect(announcer).to include('The summary is the first thing a reader sees')
+    expect(skill).to include('opens every picture to read the words in it', 'Its `FIRST LINES:` has to say A+')
+  end
+
+  # Scott, 2026-12-31, about a summary that every review had passed: "does
+  # 'barely changed what they found' make sense? who and what did they find?"
+  it 'has a reader who never saw the post check the title and summary' do
+    questions = read.call('.claude/skills/blog-post/cold-read.md')
+    expect(questions).to include('WHO:', 'WHAT:', 'RESULT:', 'SURE OF:', 'COLD READ: not clear',
+                                 "a result that's never named are never EXTRA")
+    expect(skill).to include('**Cold read of the title and summary**', 'prints and nothing else',
+                             'a new cold read, a fresh `blog-critic`')
+    expect(critic).to include('For every result', 'a blank is a no', 'barely changed what they found')
+  end
+
   it 'never lets a post earn its grade by moving the bar' do
     expect(skill).to include('Never raise a point without a change to the post', "a result that isn't true",
                              'never change the rubric to pass a post', 'never the earlier grades')
@@ -131,6 +152,11 @@ RSpec.describe 'The blog workflow' do
 
   it 'has the critic read the LinkedIn post too' do
     expect(critic).to include('LINKEDIN:')
+  end
+
+  it 'opens every LinkedIn post with its topic' do
+    expect([announcer, skill]).to all(include('"On load testing"'))
+    expect(critic).to include('after the topic line')
   end
 
   it 'runs on Mondays and Thursdays, for two LinkedIn posts a week' do

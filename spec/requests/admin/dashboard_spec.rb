@@ -202,8 +202,8 @@ RSpec.describe 'Admin::Dashboard', type: :request do
         graded = BlogGrade.for_all_posts.find(&:graded?)
         row = panel.css('tbody tr').find { |tr| tr.at_css('th').text.include?(graded.post.title) }
         expect(panel.css('thead th').map(&:text))
-          .to eq(['Post', 'Overall', 'Teaching', 'Storytelling', 'Writing', 'Professionalism', 'Hireability', 'Impress',
-                  'Proof', 'Easy to read'])
+          .to eq(['Post', 'Overall', 'First impression', 'Teaching', 'Storytelling', 'Writing', 'Professionalism',
+                  'Hireability', 'Impress', 'Proof', 'Easy to read'])
         expect(row.css('td').map { |td| td.text.strip })
           .to eq([graded, *graded.categories].map { |part| "#{part.letter}\u00A0#{part.score.floor}" })
         expect(panel.text).to include(graded.categories.flat_map(&:to_improve).first.fix)

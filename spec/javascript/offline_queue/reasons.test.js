@@ -159,6 +159,45 @@ describe("why a catch has not been sent", () => {
     expect(plain(caughtAt({ caught_at: "2026-03-08T02:30" }))).toBe("Mar 8, 2026, 2:30 AM")
   })
 
+  // S2F-231: also when the phone is in another zone by then.
+  describe("a catch with a zone", () => {
+    const shown = (caught_at, zone) => plain(caughtAt({ caught_at, zone }))
+
+    it("shows the time in the catch's own zone", () => {
+      process.env.TZ = "America/New_York"
+      expect(shown("2026-06-01T06:00:00.000Z", "America/Los_Angeles")).toBe("May 31, 2026, 11:00 PM")
+      expect(shown("2026-06-01T06:00:00.000Z")).toBe("Jun 1, 2026, 2:00 AM")
+      // Without Z it is as typed, whatever comes with it.
+      expect(shown("2026-06-01T06:00", "America/Los_Angeles")).toBe("Jun 1, 2026, 6:00 AM")
+    })
+
+    it.each([
+      ["2026-11-01T05:30:00.000Z", "Nov 1, 2026, 1:30 AM"],
+      ["2026-11-01T06:30:00.000Z", "Nov 1, 2026, 1:30 AM"], // the second one
+      ["2026-11-02T04:30:00.000Z", "Nov 1, 2026, 11:30 PM"],
+      ["2026-03-08T06:59:00.000Z", "Mar 8, 2026, 1:59 AM"],
+      ["2026-03-08T07:00:00.000Z", "Mar 8, 2026, 3:00 AM"],
+    ])("both clock changes: %s", (moment, local) => {
+      process.env.TZ = "Asia/Tokyo"
+      expect(shown(moment, "America/New_York")).toBe(local)
+    })
+
+    it("a zone the browser doesn't know falls back to the phone's zone", async () => {
+      process.env.TZ = "America/Los_Angeles"
+      expect(shown("2026-06-01T06:00:00.000Z", "Mars/Olympus")).toBe("May 31, 2026, 11:00 PM")
+
+      // The card still lists the others, and the catch is sent with its zone.
+      vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})))
+      const odd = keep({ zone: "Mars/Olympus" })
+      keep({ zone: "America/New_York" })
+      keep()
+      await mount("offline-waiting", OfflineWaitingController, WAITING_HTML)
+      expect([...document.querySelectorAll("[data-slot=time]")].map(({ textContent }) => plain(textContent)))
+        .toEqual(["May 31, 2026, 11:00 PM", "Jun 1, 2026, 2:00 AM", "May 31, 2026, 11:00 PM"])
+      expect(queue.find(odd.uuid).zone).toBe("Mars/Olympus")
+    })
+  })
+
   describe("bite mode's line", () => {
     const fish = (error) => ({ error })
     const line = (waiting, refused = [], advice = "") => biteLine({ waiting: waiting.map(fish), refused: refused.map(fish), advice })

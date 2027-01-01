@@ -69,13 +69,17 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     'COUNT(DISTINCT catches.user_id) FILTER (WHERE catches.sent_late)'
   ].freeze
 
-  # Catch times (S2F-230): the two counts catch_time_stats reads, in order:
-  # catches from the form (not bite mode, not sent late), those with a time zone.
-  CATCH_TIME_FORM_SQL = "NOT catches.sent_late AND catches.logged_via IS DISTINCT FROM 'bite_mode'"
-  CATCH_TIME_COUNTS_SQL = [
-    "COUNT(*) FILTER (WHERE #{CATCH_TIME_FORM_SQL})",
-    "COUNT(catches.caught_at_zone) FILTER (WHERE #{CATCH_TIME_FORM_SQL})"
-  ].freeze
+  # Catch times (S2F-230, S2F-231): the counts catch_time_stats reads, in order:
+  # for each group its catches and those with a time zone. A catch is in one
+  # group only: one sent late counts as late, however it was logged.
+  CATCH_TIME_GROUPS_SQL = {
+    form: "NOT catches.sent_late AND catches.logged_via IS DISTINCT FROM 'bite_mode'",
+    bite: "NOT catches.sent_late AND catches.logged_via = 'bite_mode'",
+    late: 'catches.sent_late'
+  }.freeze
+  CATCH_TIME_COUNTS_SQL = CATCH_TIME_GROUPS_SQL.values.flat_map do |group|
+    ["COUNT(*) FILTER (WHERE #{group})", "COUNT(catches.caught_at_zone) FILTER (WHERE #{group})"]
+  end.freeze
 
   # Smart catch form (S2F-101): the five counts smart_catch_form_stats reads,
   # in order: all catches, form catches (all but bite mode), prefilled form
@@ -402,11 +406,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
 
   # Catch times (S2F-230), last 7 days by created_at, real non-official anglers:
   # catches from the form, how many have a time zone, and that share as a whole
-  # percent (0 with none). Counts only, never which zones; one aggregate query.
+  # percent (0 with none); then catches from bite mode and catches sent late,
+  # and how many of each have one (S2F-231). Counts only, never which zones; one
+  # aggregate query.
   def catch_time_stats
-    form, zoned = personal_bests_catches.where(created_at: 7.days.ago..)
-                                        .pick(*CATCH_TIME_COUNTS_SQL.map { |sql| Arel.sql(sql) })
-    { form: form, form_zoned: zoned, form_pct: form.zero? ? 0 : (zoned * 100.0 / form).round }
+    form, form_zoned, bite, bite_zoned, late, late_zoned =
+      personal_bests_catches.where(created_at: 7.days.ago..).pick(*CATCH_TIME_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+    { form:, form_zoned:, form_pct: form.zero? ? 0 : (form_zoned * 100.0 / form).round,
+      bite:, bite_zoned:, late:, late_zoned: }
   end
 
   # What works here (S2F-062), last 7 days, real non-official anglers (the

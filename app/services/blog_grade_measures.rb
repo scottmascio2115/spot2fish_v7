@@ -25,6 +25,7 @@ class BlogGradeMeasures
 
   def voice
     off = self.class.voice.problems(@post.body) + AgentLoop::AiTells.found(prose, titles: BlogPost.all.map(&:title))
+    off += [long_paragraphs].compact
     [[2 - off.size, 0].max, "Rewrite what bin/voice-check names: #{off.join('; ')}."]
   end
 
@@ -41,7 +42,7 @@ class BlogGradeMeasures
 
   def numbers
     share = AgentLoop::Voice.measure(prose)[:values].fetch(:numbers)
-    [at_least(share, 1.5, 0.75), "Name more counts, times and dates: it has #{share.round(1)} per 100 words."]
+    [at_least(share, 1.5, 0.75), "Name more counts and how long things took: it has #{share.round(1)} per 100 words."]
   end
 
   def length = [at_most(@post.minutes, 8, 10), "Cut it to 8 minutes or less. It takes #{@post.minutes}."]
@@ -68,6 +69,11 @@ class BlogGradeMeasures
   end
 
   private
+
+  # Short paragraphs are part of the tone Scott chose for posts from 2027 on.
+  def long_paragraphs
+    AgentLoop::Voice.long_paragraphs(@post.body) if @post.date.to_s >= AgentLoop::Voice::TONE_FROM
+  end
 
   def at_most(value, yes, partly) = at_least(-value, -yes, -partly)
 

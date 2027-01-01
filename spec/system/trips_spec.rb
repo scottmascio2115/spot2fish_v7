@@ -29,7 +29,7 @@ RSpec.describe 'Trips', :js, type: :system do
         trip = user.trips.reload.last
         expect(trip.name).to eq('Keys Weekend')
         expect(trip.spots).to include(spot)
-        expect(ActiveRecord::Base.connection.select_value('SELECT COUNT(*) FROM trip_emails')).to eq(0)
+        expect(ActiveRecord::Base.connection.table_exists?('trip_emails')).to be(false)
 
         visit trips_path
         expect(page).to have_content('Keys Weekend')

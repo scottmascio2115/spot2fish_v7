@@ -516,15 +516,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_100000) do
     t.index ["user_id", "timestamp"], name: "index_throttle_logs_on_user_id_and_timestamp"
   end
 
-  create_table "trip_emails", force: :cascade do |t|
-    t.string "email", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.bigint "trip_id"
-    t.index ["email"], name: "index_trip_emails_on_email"
-    t.index ["trip_id"], name: "index_trip_emails_on_trip_id"
-  end
-
   create_table "trip_users", id: false, force: :cascade do |t|
     t.bigint "trip_id", null: false
     t.bigint "user_id", null: false
@@ -652,7 +643,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_100000) do
   add_foreign_key "spot_shares", "users"
   add_foreign_key "spot_trips", "spots", on_delete: :cascade
   add_foreign_key "spot_trips", "trips", on_delete: :cascade
-  add_foreign_key "trip_emails", "trips"
   add_foreign_key "trip_users", "trips", on_delete: :cascade
   add_foreign_key "trip_users", "users", on_delete: :cascade
   add_foreign_key "trips", "users", column: "creator_id", on_delete: :nullify

@@ -1389,11 +1389,28 @@ RSpec.describe 'Admin', type: :request do
 
         expect(response).to have_http_status(:ok)
         expect(section.at_css('.admin-section__title').text.strip).to eq('Catch times')
-        expect(tiles).to eq('Catches from the form' => '3', 'With a time zone' => '2',
-                            'Share with a time zone' => '67%')
+        expect(tiles).to include('Catches from the form' => '3', 'With a time zone' => '2',
+                                 'Share with a time zone' => '67%')
         expect(response.body).not_to include('Boise')
         expect(section.to_html).not_to include(angler.display_name, angler.email)
         expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      # S2F-231
+      it 'catch times panel shows form, bite mode and sent late' do
+        angler = create(:user)
+        zone = 'America/Boise'
+        [{}, { logged_via: 'bite_mode', caught_at_zone: zone }, { logged_via: 'bite_mode' },
+         { sent_late: true, caught_at_zone: zone }, { sent_late: true, logged_via: 'bite_mode', caught_at_zone: zone },
+         { sent_late: true }].each { |attrs| create(:catch, :spotless, user: angler, created_at: now - 1.day, **attrs) }
+
+        get admin_root_path
+
+        expect(tiles).to eq('Catches from the form' => '1', 'With a time zone' => '0', 'Share with a time zone' => '0%',
+                            'Bite mode catches' => '2', 'Bite mode with a time zone' => '1',
+                            'Catches sent late' => '3', 'Sent late with a time zone' => '2')
+        expect(section.at_css('.admin-chart__hint').text).not_to include('Not counted')
+        expect(response.body).not_to include('Boise')
       end
 
       it 'shows the panel, all zeros, with catch_local_time off' do
@@ -1402,7 +1419,7 @@ RSpec.describe 'Admin', type: :request do
 
         get admin_root_path
 
-        expect(tiles.values).to eq(%w[0 0 0%])
+        expect(tiles.values).to eq(%w[0 0 0% 0 0 0 0])
       end
     end
 
