@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
 risk: null
-pr: null
+pr: 517
 ---
 
 ## Why
@@ -117,3 +117,48 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2027-01-01 judge: approve (gate 1 round 2): six criteria, the three folds keep every behaviour, Verify path and test name; nothing else is open
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+- PR: https://github.com/scottmascio2115/spot2fish_v7/pull/517, head `37aecab9`.
+- Quick checks, 2027-01-01: `bin/verify --fast` passed (only the Azurite examples were skipped: no Azurite here), `bin/lint`, `bin/tests-accompany-code`, `bin/changed-lines-coverage --only ruby` (53 of 53 lines, 6 of 6 arms), `bin/app-map --check`. The service, request, ownership and location specs also pass with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`.
+- `CI gate`: green on `37aecab9` (2027-01-01).
+- `bin/e2e` ran here with the installed Chromium (1243, symlinked to the pinned 1260): "my baits" and "season review" journeys 10 of 10, desktop and mobile; `e2e/gates` angler pages (accessibility light and dark, page hygiene) 6 of 6.
+
+Red first (commit `test(S2F-250): failing specs for criteria 1..6`):
+- `bin/rspec spec/services/my_baits_spec.rb`: every example, `NameError: uninitialized constant MyBaits`.
+- `bin/rspec spec/services/bait_tally_spec.rb`: "folds one bait..." `undefined method 'fold' for module BaitTally`; "labels a key..." `undefined method 'label'`.
+- `bin/rspec spec/requests/my_baits_spec.rb`:
+  - "sums up each bait", "without a bait says where to add one": `expected 200 but it was :not_found (404)`.
+  - "signed out goes to sign-in", "asks for the terms first": `Expected a <3XX: redirect>, but was a <404: Not Found>`.
+  - "never counts another angler's...", "says baits are grouped as typed", "shows a bait as the text...", "2 catches show no best months", "names the biggest fish", "no size logged yet", "holds no spot name", "51 baits", "no log button": `undefined method ... for nil` (no `#my_baits` on the 404).
+  - "asks for nothing more with more baits": no rows, `got: [0, 0]`.
+  - "the logbook links to the page", "links there with season_review off too", "no link on an empty logbook...": no link found (`nil`).
+  - "404 and no logbook link with my_baits off": `No route matches [GET] "/logbook/baits"` instead of the app's own 404.
+  - "names the form fields as the catch form does" passed from the start: it guards the existing form's wording the empty page quotes.
+- `bin/rspec spec/routing`: `undefined local variable or method 'my_baits_path'` in the native, ownership and location sweeps (the new "shows no coordinate, place or spot text on the owner's own full baits page" included); the completeness examples of the native, location, ownership and e2e coverage specs named `my_baits#show` as a route that does not exist.
+- `bin/e2e e2e/journeys.spec.ts -g "my baits"`: 4 of 4 failed waiting for `getByRole('link', { name: 'Your baits' })`.
+
+After red, two of my own tests were corrected: the query-growth example expected 9 rows where the helper's two batches make 6, and the ownership example changed form (below).
+
+For the reviewer:
+- Deviation: the card asks for a `my_baits#show` rule in `ownership_sweep_spec.rb`. Its completeness example refuses a `rule_for` on a path without an id, so it is a plain `it` with the same key in its name.
+- Existing spec edited: `season_reviews_spec.rb`'s `logbook_link` matched any `/logbook/` link and would now find the baits link with the season flag off. Narrowed to `/logbook/2`; no expectation changed. PR 512 edits this file too.
+- Seen, not changed (out of scope): a very long one-word bait is cut off on the logbook's catch card at 390 px. It wraps on the new page.
+
+Files: `config/routes.rb`, `app/controllers/my_baits_controller.rb`, `app/services/{my_baits,bait_tally}.rb`, `app/views/my_baits/show.html.erb`, `app/helpers/catches_helper.rb`, `app/views/catches/index.html.erb`, `docs/{app_map,feature_flags}.yml`, `spec/services/{my_baits,bait_tally}_spec.rb`, `spec/requests/{my_baits,season_reviews}_spec.rb`, `spec/routing/{location_privacy,native_variant,ownership}_sweep_spec.rb`, `e2e/{journeys.spec.ts,route_coverage.yml,support/gates.ts}`.
+
+## Review
+Verdict: approve
+
+Round 1, 2027-01-01, `75c67b40f837bb668dff958d9a466223c5163637..37aecab901c785249990d852efbb93c5b1bf13a1`. No blocking findings.
+
+What was checked:
+- `CI gate`: success on `37aecab9`. Run by the reviewer: the service, request, ownership and location specs plus `season_review`, `season_reviews` and `spot_patterns`, 272 examples, 0 failures. Playwright was read, not run here; its CI job passed on the same sha.
+- Scoping: no params are read; `MyBaits` starts from `user.catches`. Sign-in and terms gates are inherited. Flag off is a 404 with no logbook link.
+- Nil handling: `caught_at`, `fish_id` and the species name are NOT NULL and the species has a foreign key, so `name.downcase` and the month never meet nil. Bait text goes through plain ERB.
+- `BaitTally.top` is the same rule with `fold` and `label` taken out; its existing examples are unedited and pass.
+- Flag entry: added at the end with the five fields the card allows, metric text as the card gives it; no other entry changed.
+- Deviations accepted: `my_baits#show` in the ownership sweep is a plain `it`, since the sweep refuses a `rule_for` on a path without an id; `season_reviews_spec.rb`'s link finder is narrowed to `/logbook/2`, which still matches every season link, so nothing is loosened.
+- Red first: `0fa4fd45` holds specs only, before `37aecab9`. The later spec edits are a row count corrected to what the helper makes (9 to 6), the ownership form above and a `%w` rewrite.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form), 6 n/a, 7 n/a, 8 n/a, 9 ok (the one guard example that was never red is named in Dev), 10 n/a (own catches only), 11 ok (journeys run on desktop and mobile, 390 px checked; no new system spec), 12 ok
