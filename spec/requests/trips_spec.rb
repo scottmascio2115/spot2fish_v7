@@ -9,19 +9,10 @@ RSpec.describe 'Trips', type: :request do
     { name: 'Weekend Trip', start_date: '2026-07-01 08:00', end_date: '2026-07-02 17:00' }
   end
 
-  # trip_emails holds the old Emails field's addresses and has no model any more
-  # (S2F-072): rows are written and counted with raw SQL.
-  def store_invite_email(trip, email)
-    ActiveRecord::Base.connection.execute(ActiveRecord::Base.sanitize_sql(
-                                            ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
-                                             'VALUES (?, ?, now(), now())', trip.id, email]
-                                          ))
-  end
-
-  def stored_invite_email_count(trip = nil)
-    sql = 'SELECT COUNT(*) FROM trip_emails'
-    sql = ActiveRecord::Base.sanitize_sql(["#{sql} WHERE trip_id = ?", trip.id]) if trip
-    ActiveRecord::Base.connection.select_value(sql)
+  # The old Emails field's addresses were deleted with their table (S2F-074), so
+  # there is nowhere left to store one.
+  def trip_emails_table?
+    ActiveRecord::Base.connection.table_exists?('trip_emails')
   end
 
   describe 'authentication guard' do
@@ -34,7 +25,7 @@ RSpec.describe 'Trips', type: :request do
       expect { post trips_path, params: { trip: base_attrs.merge(emails: 'a@example.com') } }
         .not_to change(Trip, :count)
       expect(response).to redirect_to(new_user_session_path)
-      expect(stored_invite_email_count).to eq(0)
+      expect(trip_emails_table?).to be(false)
     end
 
     it 'new sends a user without terms to the EULA page' do
@@ -70,9 +61,8 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).not_to include('bring your crew along')
       end
 
-      it 'lists a trip that already has stored emails' do
+      it 'lists a trip that once had stored emails' do
         trip = create(:trip, users: [user], name: 'Old Invites Run')
-        store_invite_email(trip, 'pal@example.com')
 
         get trips_path
         expect(response.body).to include('Old Invites Run')
@@ -128,7 +118,7 @@ RSpec.describe 'Trips', type: :request do
         expect(flash[:notice]).to eq('Trip was successfully created.')
         trip = user.trips.last
         expect(trip.spots).to contain_exactly(spot)
-        expect(stored_invite_email_count).to eq(0)
+        expect(trip_emails_table?).to be(false)
         expect(enqueued_jobs + performed_jobs).to be_empty
         expect(trip.users).to contain_exactly(user)
         expect(User.where(email: %w[a@example.com b@example.com])).to be_empty
@@ -155,25 +145,20 @@ RSpec.describe 'Trips', type: :request do
         expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
       end
 
-      it 'destroys a trip that has stored invite emails' do
+      it 'destroys a trip that once had stored invite emails, and no other trip' do
         trip = create(:trip, users: [user], creator: user)
         other = create(:trip)
-        store_invite_email(trip, 'pal@example.com')
-        store_invite_email(trip, 'mate@example.com')
-        store_invite_email(other, 'stays@example.com')
 
         expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
         expect(response).to redirect_to(trips_path)
         expect(Trip.exists?(trip.id)).to be(false)
-        expect(stored_invite_email_count(trip)).to eq(0)
-        expect(stored_invite_email_count(other)).to eq(1)
+        expect(Trip.exists?(other.id)).to be(true)
       end
 
-      # What S2F-074 leaves behind, and what a rollback to this release finds.
-      # The DROP runs inside the example's transaction, so it is rolled back.
+      # S2F-074 dropped the table; Trip's clean-up on delete copes without it.
       it 'deletes a trip when the trip_emails table is gone' do
         trip = create(:trip, users: [user], creator: user)
-        ActiveRecord::Base.connection.execute('DROP TABLE trip_emails')
+        expect(trip_emails_table?).to be(false)
 
         expect { delete trip_path(trip) }.to change(Trip, :count).by(-1)
         expect(response).to redirect_to(trips_path)
@@ -235,7 +220,7 @@ RSpec.describe 'Trips', type: :request do
         expect(response.body).to include('trip_name')
         expect(response.body).not_to include('trip[emails]')
         expect(response.body).not_to include('Participants')
-        expect(stored_invite_email_count).to eq(0)
+        expect(trip_emails_table?).to be(false)
       end
 
       it 'silently ignores an invalid address list: trip created, no alert, nothing stored' do
@@ -245,7 +230,7 @@ RSpec.describe 'Trips', type: :request do
         expect(response).to redirect_to(trips_path)
         expect(flash[:notice]).to eq('Trip was successfully created.')
         expect(flash[:alert]).to be_nil
-        expect(stored_invite_email_count).to eq(0)
+        expect(trip_emails_table?).to be(false)
       end
 
       it 'shows no Emails field in the iOS app variant' do
@@ -258,37 +243,34 @@ RSpec.describe 'Trips', type: :request do
       end
     end
 
-    # S2F-072 QA: the stored rows only go with a delete that actually happens,
-    # and a stray trip[emails] of any shape is ignored, never a 400 or 500.
+    # S2F-072 QA: a refused delete removes nothing, and a stray trip[emails] of any
+    # shape is ignored, never a 400 or 500.
     describe 'stored invite emails: QA unhappy paths' do
       let(:creator) { create(:user) }
 
-      it 'keeps the stored rows when a member who did not create the trip is refused' do
+      it 'keeps the trip when a member who did not create the trip is refused' do
         trip = create(:trip, users: [creator, user], creator: creator)
-        store_invite_email(trip, 'pal@example.com')
 
         expect { delete trip_path(trip) }.not_to change(Trip, :count)
         expect(response).to redirect_to(trip_path(trip))
-        expect(stored_invite_email_count(trip)).to eq(1)
+        expect(Trip.exists?(trip.id)).to be(true)
       end
 
-      it "keeps the stored rows when a non-member tries to delete someone else's trip" do
+      it "keeps the trip when a non-member tries to delete someone else's trip" do
         trip = create(:trip, users: [creator], creator: creator)
-        store_invite_email(trip, 'pal@example.com')
 
         expect { delete trip_path(trip) }.not_to change(Trip, :count)
         expect(response).to redirect_to(spots_path)
-        expect(stored_invite_email_count(trip)).to eq(1)
+        expect(Trip.exists?(trip.id)).to be(true)
       end
 
-      it 'keeps the stored rows when a signed-out visitor tries to delete the trip' do
+      it 'keeps the trip when a signed-out visitor tries to delete the trip' do
         trip = create(:trip, users: [user], creator: user)
-        store_invite_email(trip, 'pal@example.com')
         sign_out user
 
         expect { delete trip_path(trip) }.not_to change(Trip, :count)
         expect(response).to redirect_to(new_user_session_path)
-        expect(stored_invite_email_count(trip)).to eq(1)
+        expect(Trip.exists?(trip.id)).to be(true)
       end
 
       it 'ignores trip[emails] sent as an array or a hash: trip created, nothing stored' do
@@ -297,7 +279,7 @@ RSpec.describe 'Trips', type: :request do
             .to change(user.trips, :count).by(1)
           expect(response).to redirect_to(trips_path)
         end
-        expect(stored_invite_email_count).to eq(0)
+        expect(trip_emails_table?).to be(false)
         expect(User.where(email: 'a@example.com')).to be_empty
       end
     end
