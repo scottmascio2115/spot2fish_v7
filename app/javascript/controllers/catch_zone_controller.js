@@ -10,8 +10,8 @@ export const fieldTime = (date, zone) =>
 // form inside the element (S2F-231).
 //
 // The catch form also has a "When?", which the server opened in UTC: that
-// becomes the phone's time, in the attribute: Turbo's copy of the page after Back then has both,
-// and is left alone. A time already in the field stays, whether the angler typed
+// becomes the phone's time, in the attribute: Turbo's copy of the page after
+// Back then has both, and is left alone. A time already in the field stays, whether the angler typed
 // it or the browser put it back (Back after a full page load); Material's text
 // field lets a changed attribute overwrite the second.
 export default class extends Controller {
