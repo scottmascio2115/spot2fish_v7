@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 1 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 2, refine: 1 }
 risk: auto_merge/medium
 pr: 517
 ---
@@ -240,22 +240,24 @@ Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, al
 Round 2, head ceb2e691 on main becd75fa: pass, 0 findings. Same 19 files; only a layout class and a Playwright check are new; PR 513 and PR 488 change nothing here.
 
 ## Conflicts
-Round 1, 2027-01-01. `origin/main` (`becd75fa`) merged as `4e78dfd5a479e7506613e973e9997819a77371cb`, committed in the worktree and not pushed: the developer pushes it with the fix below. No textual conflicts, no hand edits.
+Round 2, 2027-01-01. PR 512's head (S2F-241, `2024b4dc`, which contains main `becd75fa`) merged as `c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5` and pushed. PR 517 may reach main only after PR 512.
+Earlier: round 1, `origin/main` `becd75fa` merged as `4e78dfd5`, no conflicts, resolved.
 
-Both sides changed:
-- `e2e/journeys.spec.ts`: main (S2F-231) adds bite-mode and waiting-catch time zone journeys; the card adds its "my baits" block at the end. Both kept whole.
-- `docs/app_map.yml`: main updates the Trips, catch time and admin notes; the card adds its route, files and note. Both kept whole.
+Conflicts, both settled by keeping both sides, S2F-241's entry first:
+- `config/routes.rb`: S2F-241 adds `/logbook/catches/new` (`new_season_catch`), the card adds `/logbook/baits` (`my_baits`), on the same lines. Both kept; S2F-241's comment stays right under the season route it refers to.
+- `docs/app_map.yml`, feature `catches`: the `routes` line lists both new routes; the summary keeps the card's "Your baits" sentence; the spec list keeps `season_review_marker_qa_spec.rb` and the two `my_baits` specs.
 
-Behaviour: bite-mode and late catches now keep their zone, and `MyBaits` already takes the month from `CatchTime.local` with that zone, so nothing needs to change. The card's code doesn't use `trip_emails` (dropped by S2F-074).
+Merged by git, read and compared: `e2e/journeys.spec.ts`, `season_reviews_spec.rb`, `location_privacy_sweep_spec.rb`, `native_variant_sweep_spec.rb`. Nothing lost or doubled. `git diff 2024b4dc HEAD` has the card's 19 files and exactly its old added and removed lines, except the shared `routes` line in the app map, which now holds both routes.
 
-Quick checks on the merge: `yarn install` (lock changed) and test DB migrated; card specs, neighbours and `spec/routing` 1300 examples, 0 failures; `bin/app-map --check` ok; `bin/verify --fast` passed (64 pending: no Azurite here); `bin/e2e` "my baits", "season review", "catch times" 28 of 28 on desktop and mobile, with Chromium 1243 in place of the pinned 1260.
+Quick checks on the merge, test DB migrated: both cards' specs, `spot_patterns_spec` and `spec/routing` 1742 examples, 0 failures; `bin/app-map --check` ok; `bin/lint` passed; `bin/verify --fast` passed (4231 examples, 0 failures, 64 pending; Vitest 325); `bin/e2e` "my baits", "season review" and the admin dashboard journey 12 of 12, desktop and mobile. `CI gate` not watched.
 
 Verdict: resolved
 
-Catch-up: not clean (old base `75c67b40f837bb668dff958d9a466223c5163637`, old head `37aecab901c785249990d852efbb93c5b1bf13a1`, new main `becd75faf9e3623eaf127a1aae477fe7a149c8e4`, new head `4e78dfd5a479e7506613e973e9997819a77371cb`)
-- main changed e2e/journeys.spec.ts, which the card's diff touches
-- the card's diff of e2e/journeys.spec.ts differs after the catch-up
-- (registry docs/app_map.yml changed on both sides: allowed)
+Catch-up: not clean (old base `becd75faf9e3623eaf127a1aae477fe7a149c8e4`, old head `ceb2e691b8bff25e86c5e20188f6f02bbf4be7dc`, new main `2024b4dc235b02169e399db0682879cbd7584b70` (PR 512's head, not main yet), new head `c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5`)
+- merging the old head with the new main conflicts
+- main changed `config/routes.rb`, `e2e/journeys.spec.ts`, `spec/requests/season_reviews_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb` and `spec/routing/native_variant_sweep_spec.rb`, which the card's diff touches
+- the card's diff of `config/routes.rb`, `docs/app_map.yml`, `e2e/journeys.spec.ts` and `spec/requests/season_reviews_spec.rb` differs after the catch-up
+- (registry `docs/app_map.yml` changed on both sides: allowed)
 
 ## Findings after the catch-up
 1. I-341 (visual-reviewer): at 360 and 320 px the season and "Your baits" buttons on the logbook wrap onto two lines with no gap, so the pills touch. Add a gap with existing utility classes on that paragraph in `app/views/catches/index.html.erb` (suggested: `d-flex flex-wrap gap-2`, untested); no new CSS. Prove it in the first "my baits" journey: at 360 px the two links do not touch. The full check round reruns anyway, because PR 513 changed `e2e/journeys.spec.ts`.
