@@ -1,7 +1,7 @@
 ---
 id: S2F-231
 title: Bite mode and catches sent later show the angler's own day and time too
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-231-bite-mode-and-waiting-catches-keep-the-zone
 depends_on: [S2F-230]
