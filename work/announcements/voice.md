@@ -4,6 +4,31 @@ Scott (2026-12-20) wants his blog posts and LinkedIn posts to read as if he wrot
 
 The stories are often about AI agents doing work, and that's fine to say plainly. What matters is that the *writing* sounds like a person telling a colleague what happened.
 
+## The tone (since 2027)
+
+Scott (2026-12-31) chose a new tone for every blog post and LinkedIn post from now on: "I like it better." The model is `content/blog/2027-01-01-adversarial-agents.md` and its LinkedIn post, `work/announcements/2027-01-01-adversarial-agents.md`. Read both in full before you write. The older approved posts still show his words and his honesty, but not the shape.
+
+- **The point comes first.** Open with a plain claim the post backs up, in one or two sentences a reader can use. "If there's one mistake you can't afford, tell your AI agent to look for it. Don't count on the agent to guess." Then go straight to what happened, within the next paragraph or two.
+- **Never claim more than the story shows.** The claim is his opinion from what happened to him, and the limits go further down the post, in plain words.
+- **Short paragraphs, one to three sentences.** One idea each. A sentence that matters can stand alone. Four is for a story or a step that falls apart when it's split. `bin/voice-check` refuses a text that averages more than 2.7 sentences a paragraph.
+- **Not a string of slogans.** No runs of one-word or three-word sentences, and no row of one-line paragraphs. The facts, numbers and examples stay, and so does everything in "What reads as AI-written".
+- **End firmly.** Come back to the claim and give the reader one thing to do. "Find yours, write it as one question, and give it to an agent that's allowed to tell you no." No summary, and don't say the opening again in the same words.
+- **How it felt comes from Scott.** A line about what went through his mind makes a post better, but never make one up. Ask him for it when you send the draft, with the exact spot it would go.
+- **The summary has the same tone:** the claim, then what happened, then what the reader gets. The first lines of the post sit right under it, so they can't say the same thing in the same words.
+- **LinkedIn too.** The topic line comes first, then the claim, then short paragraphs.
+
+### What he likes in the posts he reads
+
+Scott sent two posts by another engineer whose writing he likes (2026-12-31). Borrow these habits, never the sentences:
+
+- **One idea, all the way through.** Name it in plain words near the top, use the same words for it each time, and come back to it at the end. If a section doesn't serve that idea, it belongs in another post.
+- **A small true story right after the claim.** It works best when the obvious fix made things worse or hid the cause. Say what it looked like first, then what it turned out to be, and only when it really went that way.
+- **Open a section with its point,** the way the post opens, and then show it.
+- **Answer the reader who disagrees.** Once per post, say the fairest objection in a sentence and answer it, or admit it's right. No jabs at the people who hold it.
+- **An opinion is his, and sounds like it.** "I think that was right." Use "I" for what he did and thinks, "you" for what the reader can do, and "we" only for people who were really there. An opinion he hasn't given is a question for him.
+
+Don't borrow the rest of that style: one-word sentences in a row, "not this, but that" turns, a saying at the end of every section, big predictions, and claims about the industry without a source. His posts also keep what those leave out: real numbers, what didn't work, and something to copy.
+
 ## How Scott writes
 
 - First person, plain words, contractions ("I didn't", "it's"). Write the way he'd explain it over coffee to another engineer.
@@ -28,8 +53,8 @@ Scott (2026-12-21) wants the posts to build on each other. Start where the last 
 - The "X, not Y" closer used as a punchline ("a bug report, not a note"). Once in a long piece at most.
 - Lists of exactly three adjectives or three parallel clauses. Real lists are whatever length they are.
 - Every paragraph ending on a tidy one-line moral.
-- LinkedIn: no labelled lines like "Product lesson:" / "Technical lesson:", no one-sentence-per-line formatting, no emoji bullets, no bold. At most one question at the end, and only one Scott would actually want answers to. Three hashtags, from the set in `settings.yml`.
-- Openers that announce the post ("This is a short note about...", "Let's talk about..."). Start with what happened. On LinkedIn a short topic line goes above that ("On load testing"), because Scott asked for it (2026-12-31); the first sentence after it still starts with what happened.
+- LinkedIn: no labelled lines like "Product lesson:" / "Technical lesson:", no post made of one-sentence lines, no emoji bullets, no bold. At most one question at the end, and only one Scott would actually want answers to. Three hashtags, from the set in `settings.yml`.
+- Openers that announce the post ("This is a short note about...", "Let's talk about..."). Start with the point. On LinkedIn a short topic line goes above it ("On load testing", Scott, 2026-12-31).
 
 ## Never mention
 
@@ -50,7 +75,7 @@ Scott (2026-12-22) said the current posts are great, that it isn't clear AI made
 
 What they have in common, with lines to listen to:
 
-- They start in the middle of what happened. "The release was tiny: a new chart on an admin-only page."
+- The ones from before 2027 start in the middle of what happened, where the new ones start with the point. "The release was tiny: a new chart on an admin-only page."
 - He nearly always contracts. "I didn't want to buy a bigger computer for a side project."
 - A short sentence lands after a longer one. "The coding part had gotten fast. Everything around it hadn't."
 - Numbers are exact and ordinary. "The fix shipped about an hour and a half after the bad release."

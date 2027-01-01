@@ -108,6 +108,12 @@ RSpec.describe AgentLoop::Voice do
     end
   end
 
+  it 'counts the sentences of each paragraph, leaving out lists, quotes, headings and code' do
+    text = "## Problem\n\nIt broke. I fixed it.\nTwice.\n\n- One. Two.\n\n1. One. Two.\n\n> A. B.\n\n" \
+           "```\nA. B.\n```\n\nThen it held."
+    expect(described_class.paragraphs(text)).to eq([3, 1])
+  end
+
   # Scott, 2026-12-31: "remove specific dates from the wording [...] the only
   # date should be the created at date".
   describe '.dates' do
@@ -173,6 +179,18 @@ RSpec.describe AgentLoop::Voice do
         expect(cli(new)).to eq(1)
       end
       expect(out.string).to include('names a date in the wording: ', 'Christmas')
+    end
+
+    # Scott, 2026-12-31, of the tone with short paragraphs: "I like it better".
+    it 'refuses long paragraphs from January 2027 on, except in a post that is not out yet' do
+      long = approved('less-local-compute').gsub(described_class::DATE, 'Later')
+      Dir.mktmpdir do |dir|
+        write = ->(name, text) { File.join(dir, name).tap { |path| File.write(path, text) } }
+        expect(cli(write.call('2026-12-31-a.md', long))).to eq(0)
+        expect(cli(write.call('2027-01-08-draft.md', long.sub(/\A---\n/, "---\npublished: false\n")))).to eq(0)
+        expect(cli(write.call('2027-01-08-a.md', long))).to eq(1)
+      end
+      expect(out.string).to include('long paragraphs: ')
     end
 
     it 'reads the title, summary, headings and picture descriptions for stock phrases too' do

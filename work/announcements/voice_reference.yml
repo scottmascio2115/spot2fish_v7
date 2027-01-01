@@ -11,3 +11,10 @@ approved:
   - content/blog/2026-12-21-agents-out-of-each-others-way.md
   - work/announcements/2026-12-20-blog-launch.md
   - work/announcements/2026-12-21-agents-out-of-each-others-way.md
+# The tone Scott chose on 2026-12-31 ("I like it better") for every post from
+# then on: "The tone" in voice.md. Read these for the shape of a post. They are
+# not measured: their range is wide enough to let through the two drafts he had
+# rewritten because they read as AI.
+tone:
+  - content/blog/2027-01-01-adversarial-agents.md
+  - work/announcements/2027-01-01-adversarial-agents.md
