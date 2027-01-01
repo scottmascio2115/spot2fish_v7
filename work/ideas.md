@@ -2464,7 +2464,7 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 ## I-341: On a narrow phone the two logbook buttons touch when they wrap
 - Kind: health
 - Source: visual-reviewer (S2F-250)
-- Status: new
+- Status: shipped with S2F-250 (ceb2e691)
 - Problem: with both the season and "Your baits" links showing, at 360 and 320 px wide the buttons wrap onto two lines with no gap, so the pills touch. At 390 px they sit side by side.
 - Evidence: S2F-250 `## Visual`, 2027-01-01.
 - Proposal: `d-flex flex-wrap gap-2` on that paragraph in `app/views/catches/index.html.erb` (untested), no new CSS. Do it before `my_baits` goes past admins.

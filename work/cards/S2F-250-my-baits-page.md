@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -173,62 +173,62 @@ What was checked:
 Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form), 6 n/a, 7 n/a, 8 n/a, 9 ok (the one guard example that was never red is named in Dev), 10 n/a (own catches only), 11 ok (journeys on desktop and mobile, links checked at 390, 360 and 320 px; no new system spec), 12 ok
 
 ## QA
-Round 1, 2027-01-01, head `37aecab9`. No commits pushed.
+Round 2, 2027-01-01, head `ceb2e691`. No commits pushed.
+Earlier: round 1, pass on all six criteria, head `37aecab9` (fault injection and the `SPEC_CLOCK` sweep were done then, not repeated).
 
 | # | Result | Evidence |
 | --- | --- | --- |
-| 1 | pass | Named specs and the journey pass. Live page: "Green senko" 9 catches, 3 spots, 4 species with the top 3, biggest Walleye 24 in, as worked out beforehand. Another angler's 9 public catches at a shared spot are not counted |
-| 2 | pass | Live: four casings/spacings are one row; "jig & minnow" and "jig n minnow" are two; nil and blank baits are in none |
-| 3 | pass | Live: 3 catches in 3 months claim no month; two catches at 03:00 UTC on Mar 1 in Chicago count as Feb; a weight-only catch makes weight rank (judge ruling); the biggest-fish link opens that catch |
-| 4 | pass | Named specs; the live HTML has no spot name, city, state, coordinate, zone or spot link |
-| 5 | pass | Live: 73 baits give 50 rows and "of 73"; empty page with its button; no button for a suspended angler on the full page (the empty page by spec). 2 queries by spec |
-| 6 | pass | Live at 390 px: both links whole, 4 px apart, no sideways scroll (also none at 320 px and 1280 px). Flag off: 404 and no link. Signed out: sign-in. Terms lapsed: home page with the terms message. Journey follows the links |
+| 1 | pass | `my_baits_spec` (service, request) and the journey "my baits: what each bait has caught, from the logbook", desktop and mobile |
+| 2 | pass | `bait_tally_spec`, `my_baits_spec` (service, request); the same journey (two casings, one row) |
+| 3 | pass | Named specs. By hand, 3 bite-mode taps per zone, phone clock near midnight at the month's end: Los Angeles and Chicago, already Jan in UTC: cards "Dec 31, 2026", "Best month: Dec". Tokyo, still Dec in UTC: cards "Jan 1, 2027", "Best month: Jan" |
+| 4 | pass | `my_baits_spec` "holds no spot name, place, coordinate or zone"; `location_privacy_sweep_spec` |
+| 5 | pass | `my_baits_spec` (service, request); the journey "my baits: no bait yet, says where to add one" |
+| 6 | pass | `my_baits_spec` (link rules, flag-off 404, sign-in, terms), `ownership_sweep_spec`, the journey. By hand at 320, 360 and 390 px: 8 px between the buttons, neither cut off, no sideways scroll, both open their page |
 
-- Ran: the card's specs plus season review, spot patterns and `spec/routing` at the real clock and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day` (1,247 examples each, 0 failures); `bin/e2e e2e/journeys.spec.ts -g "my baits"` (4 of 4); `bin/verify --fast`; `bin/spec-for --no-system`. CI on the head: `CI gate`, `Tests accompany code` and RSpec (with the changed-lines gate) are green; no file in `config/mutation.yml` is touched.
-- Tests are worth the tick: 11 faults put in by hand (limits off by one, scoping dropped, zone ignored, suspension ignored, link conditions dropped) each failed at least one example. All reverted.
-- Also checked: markup in a bait shows as text; an 80-letter bait wraps; `?user_id=` is ignored; the page works with the app's user agent (no web nav); no browser console errors.
-- Note, not a failure: on a short window the app-wide "Mark Spot" button can float over "Log a catch" until the page is scrolled; at the end of the page it is clear.
-- Screenshots: `/mnt/project-files/my-baits/page-phone.png`, `/mnt/project-files/my-baits/page-desktop.png`.
+- Ran on this head: the card's service and request specs, season review, spot patterns, catch local time, offline queue and `spec/routing` (1,331 examples, 0 failures); `bin/e2e` "my baits", "season review" and "catch times" (28 of 28, desktop and mobile); `bin/verify --fast` and `bin/spec-for --no-system` (3,784 examples, 0 failures, 64 pending, no Azurite here). `CI gate` is green on the head.
+- The hand checks were a temporary Playwright script, removed afterwards. They used Dec 31 / Jan 1 only: bite mode refuses a catch sent more than 7 days late.
+- Note, not a failure: at 320 and 360 px the buttons now sit side by side with each label on two lines inside its pill, rather than stacking. At 390 px both labels are on one line.
+- Screenshots: `/mnt/project-files/my-baits/logbook-buttons-{320,360,390}.png`.
 
 Verdict: pass
 
 ## Visual
-Round 1, 2027-01-01, head `37aecab9` against `origin/main` `75c67b40`. Images are in `/tmp/visual-S2F-250/` (this session only).
+Round 2, 2027-01-01, head `ceb2e691` against main `becd75fa`. Images are in `/tmp/visual-S2F-250-r2/` (this session only).
+Earlier: round 1, pass, head `37aecab9` against `75c67b40`; it noted the touching pills (I-341), fixed since.
 
-Covered, limited to the pages the diff can change:
-- Diff against main, light and dark, desktop (1280) and Pixel 7 (412), at zero pixel tolerance: `/catches` (18 catches, 1 catch, none) with `season_review` on and off, and `/logbook/2026` with it on. One run with `my_baits` off, two with it on.
-- No baseline on main, so judged by eye: `/logbook/baits` full, 73 baits, no bait, and posting suspended, in the same themes and sizes; the flag-off 404. Not every image was opened; all were measured for sideways scroll and page errors, and there were none.
-- `/catches` and `/logbook/baits` also at 390, 360 and 320 px, and at 390 px with the app's user agent, light and dark.
-- Not covered: the spot panel, whose bait list now goes through `BaitTally.fold` and `label`.
-
-Differences:
+Covered:
+- Diff against main at zero pixel count tolerance, light and dark, desktop (1280) and Pixel 7 (412): `/catches` with 20 catches, 1 catch and none, in all four combinations of `my_baits` and `season_review`. Twice with `my_baits` on, once with it off.
+- The default page list, desktop and phone, both flags on, usual 1% tolerance: 20 of 20, twice.
+- No baseline on main, so judged by eye: `/logbook/baits` full and without a bait, both themes. `/catches` and `/logbook/baits` also at 390, 360 and 320 px. Not every image was opened; all were measured: no sideways scroll, no page errors.
+- Not repeated from round 1: 73 baits, posting suspended, the flag-off 404, the app's user agent, `/logbook/2026`.
 
 | Page | Runs | Class | What |
 | --- | --- | --- | --- |
-| `/catches`, `/logbook/2026`, `my_baits` off | 1 | none | Same as main, apart from the noise row |
-| `/catches`, both flags on | 2 of 2 | intended | Criterion 6: "The logbook links to the page, next to the season link". Only the new tonal button's own box differs. `results-season-on/` |
-| `/catches`, `season_review` off | 2 of 2 | intended | Same criterion: the button stands alone and the list moves down 56 px. `results-season-off/` |
-| `/catches` without a catch, desktop light | every run | noise | 2 pixels on the "Log a Catch" icon's edge. Main compared with its own baseline shows the same 2 pixels. `results-flag-off/` |
+| `/catches`, `my_baits` off | 1 | none | Pixel-identical to main, season link on or off |
+| `/catches`, both flags on | 2 of 2 | intended | Criterion 6: "The logbook links to the page, next to the season link". Only the new button's own box differs; the season button and the list have not moved. `results-br-on-on-*/` |
+| `/catches`, `season_review` off | 2 of 2 | intended | Same criterion: the button stands alone and the list moves down 56 px. `results-br-off-on-*/` |
 
-New page: the card, type, buttons and icons match the rest of the app in both themes. An 80-letter bait, a long bait name and long species names wrap inside the card down to 320 px. At the end of the page "Log a catch" and "Back to your logbook" are clear of "Mark Spot" and the bottom bar. `season-on/`, `widths-and-app/`
+Two-line labels at 320 and 360 px: acceptable, not breakage (`logbook-light-320-360-390-412.png`).
+- Both labels are whole and centred beside their icon, breaking between words ("Your 2026 / season", "Your / baits"). The pills are the same height (52 px), 8 px apart, and stay inside the page edge.
+- `/discover` already does this with the same classes: "Find Anglers" and "Find spots near me" take two lines at 320, 360 and even 390 px (`discover-320-360-390.png`).
+- It is better than round 1's stacked, touching pills. At 390 and 412 px both labels are on one line, 8 px apart; with the season link off, "Your baits" is on one line at every width.
 
-Criterion 6 at 390 px: season link 16 to 204 px, baits link 208 to 345 px; neither is cut off and they don't overlap.
-
-Note, not blocking: at 360 and 320 px the two logbook buttons wrap onto two lines with no gap, so the pills touch (`widths-and-app/360-light_catches.png`). Both are whole and tappable, and the card sets 390 px. `d-flex flex-wrap gap-2` on that paragraph, as `/discover` uses, should fix it without new CSS.
+`/logbook/baits` still matches the rest of the app in both themes; a 68-letter bait wraps inside the card at 320 px. `baits-page-phone.png`, `desktop.png` (the floating "Mark Spot" over a row is only the full-page capture; it scrolls clear).
 
 Verdict: pass
 
 ## Risk
 Verdict: auto_merge
 
-Round 1, 2027-01-01, head `37aecab9` on base `75c67b40` (origin/main), PR 517. To be re-scored after a catch-up merge.
+Round 2, 2027-01-01, head `ceb2e691` against origin/main `becd75fa` (contained in the branch), PR 517.
+Earlier rounds: round 1, head `37aecab9` on `75c67b40`: auto_merge, medium, 53/53, 0 gaps.
 
-- Script: `bin/risk-score` exit 0, auto_merge. Tier medium, 25 structural points (+5 routes `config/routes.rb`, +20 size: 19 files, 880 lines). JSON: `/home/user/wt/S2F-250/tmp/risk-S2F-250.json`.
+- Script: `bin/risk-score` exit 0, auto_merge. Tier medium, 25 structural points (+5 routes `config/routes.rb`, +20 size: 19 files, 893 lines). JSON: `/home/user/wt/S2F-250/tmp/risk-S2F-250.json`.
 - Changed-line coverage: 100% (53/53); medium tier needs 90%.
-- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome for system specs): 7591 examples, 0 failures, 64 pending. An earlier run was cut off by my own 590 s `timeout`; its one failure (`season_review_spec.rb:122`) was caused by that SIGTERM, and the example passed in the full rerun.
-- CI on `37aecab9`: `CI gate` success, no failed check (system specs: `RSpec (system)` success; `Playwright e2e` success).
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome for system specs): 7630 examples, 0 failures, 64 pending.
+- CI on `ceb2e691`: `CI gate` success, no failed check (`RSpec (system)` and `Playwright e2e` success).
 - Hard stops: none.
-- Gaps: none (0). Sanity check found no reason to raise: the new page reads only `current_user.catches`, loads no spot, and has request specs for flag off, signed out and terms, plus location, ownership and native sweep entries.
+- Gaps: none (0). Nothing to raise: since round 1 the card's own app code changed only by the spacing of the two logbook links (`app/views/catches/index.html.erb`), with an e2e check.
 
 ## Privacy
 Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, all 19 changed files read, no specs run.
@@ -236,6 +236,8 @@ Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, al
 - Surfaces: one new route behind sign-in and terms; no sitemap, JSON, stream, push, email or log output; 404 with the flag off.
 - Params: none read; catches come only from `current_user.catches`; a co-owner's catches are not counted.
 - User data: private and under-review catches reach only their owner; bait text is escaped; nothing new goes to Sentry, analytics or AI.
+
+Round 2, head ceb2e691 on main becd75fa: pass, 0 findings. Same 19 files; only a layout class and a Playwright check are new; PR 513 and PR 488 change nothing here.
 
 ## Conflicts
 Round 1, 2027-01-01. `origin/main` (`becd75fa`) merged as `4e78dfd5a479e7506613e973e9997819a77371cb`, committed in the worktree and not pushed: the developer pushes it with the fix below. No textual conflicts, no hand edits.
