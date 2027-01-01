@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -162,3 +162,23 @@ What was checked:
 - Red first: `0fa4fd45` holds specs only, before `37aecab9`. The later spec edits are a row count corrected to what the helper makes (9 to 6), the ownership form above and a `%w` rewrite.
 
 Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 n/a (no form), 6 n/a, 7 n/a, 8 n/a, 9 ok (the one guard example that was never red is named in Dev), 10 n/a (own catches only), 11 ok (journeys run on desktop and mobile, 390 px checked; no new system spec), 12 ok
+
+## QA
+Round 1, 2027-01-01, head `37aecab9`. No commits pushed.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | pass | Named specs and the journey pass. Live page: "Green senko" 9 catches, 3 spots, 4 species with the top 3, biggest Walleye 24 in, as worked out beforehand. Another angler's 9 public catches at a shared spot are not counted |
+| 2 | pass | Live: four casings/spacings are one row; "jig & minnow" and "jig n minnow" are two; nil and blank baits are in none |
+| 3 | pass | Live: 3 catches in 3 months claim no month; two catches at 03:00 UTC on Mar 1 in Chicago count as Feb; a weight-only catch makes weight rank (judge ruling); the biggest-fish link opens that catch |
+| 4 | pass | Named specs; the live HTML has no spot name, city, state, coordinate, zone or spot link |
+| 5 | pass | Live: 73 baits give 50 rows and "of 73"; empty page with its button; no button for a suspended angler on the full page (the empty page by spec). 2 queries by spec |
+| 6 | pass | Live at 390 px: both links whole, 4 px apart, no sideways scroll (also none at 320 px and 1280 px). Flag off: 404 and no link. Signed out: sign-in. Terms lapsed: home page with the terms message. Journey follows the links |
+
+- Ran: the card's specs plus season review, spot patterns and `spec/routing` at the real clock and with `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day` (1,247 examples each, 0 failures); `bin/e2e e2e/journeys.spec.ts -g "my baits"` (4 of 4); `bin/verify --fast`; `bin/spec-for --no-system`. CI on the head: `CI gate`, `Tests accompany code` and RSpec (with the changed-lines gate) are green; no file in `config/mutation.yml` is touched.
+- Tests are worth the tick: 11 faults put in by hand (limits off by one, scoping dropped, zone ignored, suspension ignored, link conditions dropped) each failed at least one example. All reverted.
+- Also checked: markup in a bait shows as text; an 80-letter bait wraps; `?user_id=` is ignored; the page works with the app's user agent (no web nav); no browser console errors.
+- Note, not a failure: on a short window the app-wide "Mark Spot" button can float over "Log a catch" until the page is scrolled; at the end of the page it is clear.
+- Screenshots: `/mnt/project-files/my-baits/page-phone.png`, `/mnt/project-files/my-baits/page-desktop.png`.
+
+Verdict: pass
