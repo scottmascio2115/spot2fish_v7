@@ -909,6 +909,17 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Value: medium  ·  Effort: S
 - Risks: the iOS shell has its own way back after a delete (`refresh_or_respond_with_success`); leave it as it is. Touches schema: no. iOS: check only.
 
+## I-320: An angler's first catch or first spot pops up a stray message that only says "catch" or "spot"
+- Kind: polish
+- Source: flag-review (catch_local_time off -> admins, 2027-01-01)
+- Status: new
+- Problem: `ApplicationController#flag_first_create` and `SpotsController#respond_to_created_spot` put an internal marker in `flash[:first_create]` so the page can show the "what's next" card. `app/views/layouts/_flash_messages.html.erb` renders every flash entry, so the marker also shows as its own message, just the word "catch", above "Catch was successfully logged."
+- Why anglers would use it: every new angler meets it at their first catch, one of the first things they do here, and it looks broken.
+- Evidence: seen in the running app on a phone for the first catch (/mnt/project-files/flag-reviews/catch_local_time/admins-2027-01-01/3-logbook-phone.png). Not caused by that flag. First spot and the iOS shell (a redirect with the same flash, rendered by the app layouts) follow from the code; not tried. So does `flash[:quick_marked] = true` (SpotsController, after a one-tap Mark Spot), which would show as "true".
+- Proposal: `_flash_messages` skips `first_create` and `quick_marked` (or renders only the message types it knows), and the "what's next" card keeps reading it. Request specs for a first catch and a first spot, both as a Turbo Stream and after the redirect (standalone form, iOS shell): one message, and the next-step card still there. The same for a one-tap Mark Spot.
+- Value: medium  ·  Effort: S
+- Risks: a whitelist must keep every type used today (notice, alert, error, warning). Touches schema: no. iOS: no code (the shell shows the same web page).
+
 ## I-088: A refused bite report re-renders the spot page without Mark Spot and the Spots tab highlight
 - Kind: polish
 - Source: flag-review (spot_bite_reports off -> admins, 2026-12-20)
