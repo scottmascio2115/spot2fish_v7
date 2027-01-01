@@ -1016,3 +1016,5 @@ the bottom. Format:
 - 2026-12-31 23:51Z orchestrator: S2F-231 is PR 513 (2e8846d7), application.js 167,207 B, limit raised to the judge's 167,300 B. PR 488 is caught up at 4fc49ed8 with bd096826 as its rollback baseline. Both in review and privacy.
 - 2027-01-01 00:11Z release: PR 499 with 490 (S2F-233, S2F-230) live as v338 (bd096826) since 23:40Z; post-deploy gate and main's CI green, 30-minute watch healthy (watched by the merge thread).
 - 2027-01-01 00:30Z orchestrator: PR 488 caught up with 4f38f388 (510 and 508, clean) and its rollback baseline moved to it: head 16df603d. QA (488 at 4fc49ed8, 513 at 2e8846d7) and visual (513) passed. Order agreed: 488, 513, then S2F-241. Filed I-291.
+- 2027-01-01 01:02Z orchestrator: PR 488's CI gate went red on 16df603d from one trip journey. Cause found: the test's click landed on a select menu that was still closing; the app is fine. Fixed in the test helper (b70dabbf), no wait or retry added.
+- 2027-01-01 02:30Z orchestrator: PR 488 caught up with 7c71dc62 (505 and 514, work/ only) and the rollback baseline moved to it: head 493054b6. Review, QA, migration, privacy and risk are recorded again for this head.

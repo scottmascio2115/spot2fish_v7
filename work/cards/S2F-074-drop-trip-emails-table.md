@@ -1,7 +1,7 @@
 ---
 id: S2F-074
 title: The email addresses once typed into the trip form are deleted for good (trip_emails table dropped)
-status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-043
 branch: card/S2F-074-drop-trip-emails-table
 depends_on: [S2F-072, S2F-073, S2F-062]   # S2F-072 RELEASED (production runs code that never touches trip_emails) and clean for a day; S2F-073 merged (CI accepts this one drop); S2F-062 released (one migration in flight; its migration must already be in the rollback baseline)
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, test, privacy-audit]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: red/medium
 pr: 488
 ---
 
@@ -259,3 +259,56 @@ Not tested here: a trip delete landing inside the drop itself (already measured 
 Screenshots (this machine only): `/tmp/qa074/shots/`
 
 Verdict: pass
+
+## Review (head 16df603dafadba469c20271df15d6716e3b55161, main 4f38f38889ee302ffaad23db00ca879721123a2a, 2027-01-01)
+Verdict: changes (by the diff-identity rule only; no code change is needed)
+
+Earlier round: 2026-12-31, approve at 4fc49ed8 on main bd096826 (section above).
+
+Diff identity: **not the same**. Old bd096826ba220119f6f39a6777201448964063c9..4fc49ed817b6435dfa9b44fba2f5dc2eabff9aa9, new 4f38f38889ee302ffaad23db00ca879721123a2a..16df603dafadba469c20271df15d6716e3b55161.
+- `bin/catch-up-check` is clean for the merge commit cdf219ff, but exits 1 for the head. The only differing file is `db/rollback_safety.yml`, and the only differing line is `deployed_release`.
+
+Findings:
+1. `db/rollback_safety.yml:11`: the card's diff differs from the approved one, so `docs/agent_workflow.md` step 7 does not let the earlier QA, Migrations and Privacy results carry over, and the judge's 2026-12-28 note says the same of a baseline move. Done looks like: this head unchanged, with review, QA, migrations, privacy and risk recorded for it and `CI gate` green. It was still running at 00:31Z.
+
+**The change itself is right**
+- The value is the full sha of main's tip, and `bin/release-watch current` shows production on it (v339, succeeded). `deployed_schema_version` 20261228090000 matches that commit's `db/schema.rb`, so the drop is still the only newer migration.
+- 4f38f388 contains S2F-230 and S2F-072's guarded trip delete.
+- bd096826..4f38f388 is blog content, blog grading and voice tooling. Nothing in it touches trips or `trip_emails`; `db/`, `bin/`, `config/`, `.github/`, models, controllers, jobs, the rollback harness and `script/upgrade_path` are identical.
+- On this head, in a scratch database since dropped: round-trip, drop and approved-drop specs, 16 examples, 0 failures. `bin/migration-guard` against 4f38f388 exits 0 with `WARN approved_table_drop`.
+- The PR body is accurate for this head.
+
+**Before merging:** v339 was created at 00:13:53Z, so its 30-minute watch was not over when this was written. If it is rolled back, the baseline must move first.
+
+Review-only principles: unchanged from the round above (the new line is a commit sha).
+
+## Risk (head 16df603dafadba469c20271df15d6716e3b55161, main 4f38f38889ee302ffaad23db00ca879721123a2a, 2027-01-01)
+Verdict: red (`CI gate` failed on this head). `bin/risk-score` itself says `hard_stop`, and that stop stands whatever CI later shows.
+First risk round.
+
+- Tier: medium, 27 structural points: schema 15 (`db/migrate/20261228100000_drop_trip_emails.rb`, `db/schema.rb`), size 12 (14 files, 446 lines).
+- Changed-line coverage: 100% as the script reports it, but 0 of 0 lines measurable (the diff has no app or lib code); tier needs 90%.
+- Hard stop: `user_data_deletion`, `db/migrate/20261228100000_drop_trip_emails.rb` (drops or deletes stored user data). Approved by Scott 2026-12-17; he presses Merge.
+- Other hard stops: none. `db/rollback_safety.yml`, `script/rollback_safety.rb` and `script/rollback_safety/*` are not in the script's `gate_integrity` paths, and no file in the diff is.
+- `bin/migration-guard --base 4f38f388`: pass, `WARN approved_table_drop`.
+- Local `bin/rspec`, full suite including system specs: 7838 examples, 0 failures, 64 pending (Azurite not running here). Line coverage overall 98.46%.
+- CI: `CI gate` failure. One failed check, `Playwright e2e`: 364 passed, 1 failed, 1 skipped. Failed: `e2e/journeys.spec.ts:706` "trips: create with spots, no emails field, only the creator can delete" (desktop), 120 s timeout waiting for the second spot select after "Add spot" (line 724). All other checks succeeded or were skipped as already passed.
+- The failure looks intermittent, which is an inference: the diff changes nothing under `app/`, `e2e/` or `config/`, and the same test run here at this head passed 10 of 10 (5 desktop, 5 mobile). Cause not established. It does not lift the red: `CI gate` has to be green on the head that is merged.
+- Baseline: `db/rollback_safety.yml` names 4f38f388, which `bin/release-watch current` shows as production (v340, succeeded).
+- Catch-up since 4fc49ed8: the branch's changed lines against main differ only in `deployed_release` in `db/rollback_safety.yml`.
+
+Gaps for QA: none (0).
+Noted, not a gap: the DELETE at `app/models/trip.rb:47` (unchanged line) is run by no spec, as there is no table in the test schema; its removal is the card's deferred follow-up.
+
+## Dev (CI failure on 16df603d, 2027-01-01)
+- PR 488, new head b70dabbf74ac7a7e00a08acf1b76e7d5fe4f2fc1: one commit, `e2e/support/journey.ts` only. `CI gate` was still running at hand-off.
+- **Cause: the test's own race.** When the spot select's menu closes (about 150 ms) it shrinks, then is back at full height for a moment before it is hidden. Playwright checks its target only as the mouse goes down, so the mouse can go down on "Add Spot" and come up on the menu. The browser then sends the click to the form, not the button, and no row is added. The second guess (click before the nested form connects) did not reproduce: 0 of 80 with application.js and fonts delayed.
+- CI's own trace could not be downloaded (artifact host blocked here), so the link to that run is the matching symptom, not its trace.
+- **Seen by chance:** 1 loss in 80 fresh forms with random server delays. Recorded events: pointerdown on the button, pointerup on a menu item, click on the form, then `closed`.
+- **Red first** (scratch spec, not committed; menu held at 149 ms of its close and ended while the mouse is down): `expect(locator).toHaveCount(expected) failed`, 10 of 10 at normal speed and 9 of 10 at 4x slower CPU, desktop and phone.
+- **Fix:** `chooseOption` also waits for the select's own `closed` event after picking. No sleep, retry, longer timeout or weaker assertion.
+- **After:** the forced case passed 80 of 80 and this journey 80 of 80 (each 20 desktop and 20 phone, normal and 4x slower); random server delays 0 lost of 160; all of `e2e/journeys.spec.ts` 208 passed.
+- **Could an angler hit it?** Not in practice. With an 80 ms press, every lost press landed on the still-visible menu within 0.15 s of picking a spot (up to 0.2 s at 6x slower CPU). Once the menu is gone every press worked, and a second press works. No app change proposed.
+- Also passed: ESLint, tsc, `bin/lint`, `bin/app-map --check`, `bin/tests-accompany-code`. Not run: `bin/verify --fast` (no Ruby changed).
+- For the orchestrator: main is now 7c71dc62, past the baseline 4f38f388 in `db/rollback_safety.yml`. Check what production runs before merging. Gate results recorded for 16df603d are for the older head.
+- Note on the second guess: in this journey the trip form opens in a frame on a page whose scripts already run, so delaying application.js only slowed the page before it.
