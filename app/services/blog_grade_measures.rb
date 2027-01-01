@@ -41,7 +41,7 @@ class BlogGradeMeasures
 
   def numbers
     share = AgentLoop::Voice.measure(prose)[:values].fetch(:numbers)
-    [at_least(share, 1.5, 0.75), "Name more counts, times and dates: it has #{share.round(1)} per 100 words."]
+    [at_least(share, 1.5, 0.75), "Name more counts and how long things took: it has #{share.round(1)} per 100 words."]
   end
 
   def length = [at_most(@post.minutes, 8, 10), "Cut it to 8 minutes or less. It takes #{@post.minutes}."]

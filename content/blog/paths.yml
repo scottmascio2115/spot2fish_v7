@@ -18,13 +18,15 @@
   description: >-
     Start with why I built a team of AI agents and how it grew in ten days, from me approving every step to
     a loop that runs on its own. Then see what breaks when several agents share one database and one main
-    branch, and what happens when a release goes wrong overnight. The last step is the whole workflow on one
-    page, with every agent and diagram. By the end you'll know which decisions to
-    keep for yourself, what agents can't share, and why I roll back before I debug.
+    branch, what happens when a release goes wrong overnight, and how a second agent argues against a change
+    before it ships. The last step is the whole workflow on one page, with every agent and diagram. By the end
+    you'll know which decisions to keep for yourself, what agents can't share, why I roll back before I debug,
+    and how to write an agent that looks for the reason to say no.
   posts:
     - how-i-built-my-ai-agent-workflow
     - agents-out-of-each-others-way
     - roll-back-first-debug-second
+    - adversarial-agents
     - agentic-flow
 
 - slug: ai-agents-without-a-supercomputer
@@ -48,14 +50,15 @@
   icon: verified
   teaser: >-
     A passing test only means something if you've seen it fail. Learn to check that yours would catch a real
-    problem in your code, your servers and the services you depend on.
-  summary: How to test your code, your servers and the services you depend on, and know each test can fail.
+    problem in your code, your servers and your AI agents' instructions.
+  summary: How to test your code, your servers and your AI agents' instructions, and know each test can fail.
   description: >-
     A passing test only means something if you've seen it fail. Start with the code and the agents that write
     it, using mutation testing to find tests that would miss a bug. Then load test a Heroku app for thousands
-    of users before they show up, and finish with a stand-in for Azure that is slow on purpose. By the end
+    of users before they show up, and write tests for the instructions your AI agents work from. By the end
     you'll be able to check whether your own tests would catch a real problem.
   posts:
     - tdd-everything-code-agents-blog-post
     - tdd-everything-heroku-load-testing
+    - tdd-everything-ai-agent-instructions
     - tdd-everything-azure-load-testing

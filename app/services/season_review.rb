@@ -13,7 +13,7 @@ class SeasonReview
   TOP_BAITS = 3
   # Catches a spot needs before the page calls it the top one.
   TOP_SPOT_AT = 2
-  COLUMNS = %i[id spot_id bait_used caught_at].freeze
+  COLUMNS = %i[id spot_id bait_used caught_at caught_at_zone].freeze
 
   Row = Struct.new(*COLUMNS)
   # Only what the page shows: no place or coordinate is ever loaded.
@@ -85,8 +85,8 @@ class SeasonReview
     TopSpot.new(id:, name:, count: counts[id]) if id
   end
 
-  # A day wider than the year on each side, so whichever day #day_of reads
-  # decides which rows are the year's.
+  # A day wider than the year on each side: more than any zone is from UTC, so
+  # #day_of alone decides which rows are the year's.
   def rows
     @rows ||= @user.catches.where(caught_at: Time.utc(year).advance(days: -1)...Time.utc(year + 1).advance(days: 1))
                    .pluck(*COLUMNS).map { |values| Row.new(*values) }
@@ -94,6 +94,6 @@ class SeasonReview
   end
 
   # The day a catch counts on, for the year and the month alike: the one its
-  # logbook card shows (catches/_catch). Change them together.
-  def day_of(row) = row.caught_at.to_date
+  # logbook card shows (Catch#local_caught_at). Change them together.
+  def day_of(row) = CatchTime.local(row.caught_at, row.caught_at_zone).to_date
 end

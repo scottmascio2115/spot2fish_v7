@@ -93,6 +93,38 @@ RSpec.describe SeasonReview do
 
       expect(review.catches_by_month[3, 2]).to eq([1, 1])
     end
+
+    # S2F-230: the card shows the day it was where the fish was caught.
+    it "8 pm on New Year's Eve in Chicago is December of the old year" do
+      log(when_caught: Time.utc(2026, 1, 1, 2), caught_at_zone: 'America/Chicago')
+
+      expect(review(2025).catches_by_month).to eq(([0] * 11) + [1])
+      expect(review(2026)).not_to be_any
+    end
+
+    it "8 am on New Year's Day in Auckland is January of the new year" do
+      log(when_caught: Time.utc(2025, 12, 31, 19), caught_at_zone: 'Pacific/Auckland')
+
+      expect(review(2026).catches_by_month).to eq([1] + ([0] * 11))
+      expect(review(2025)).not_to be_any
+    end
+
+    # UTC+14 and UTC-12: the furthest a catch's own day is from the UTC one.
+    it 'finds the first and last second of the year in the zones furthest from UTC' do
+      log(when_caught: Time.utc(2025, 12, 31, 9, 59, 59), caught_at_zone: 'Pacific/Kiritimati')
+      log(when_caught: Time.utc(2025, 12, 31, 10), caught_at_zone: 'Pacific/Kiritimati')
+      log(when_caught: Time.utc(2027, 1, 1, 11, 59, 59), caught_at_zone: 'Etc/GMT+12')
+      log(when_caught: Time.utc(2027, 1, 1, 12), caught_at_zone: 'Etc/GMT+12')
+
+      expect(review(2026).catches_by_month).to eq([1] + ([0] * 10) + [1])
+    end
+
+    it "a month end falls in the month of the catch's own zone, and so does the best's date" do
+      log(when_caught: Time.utc(2026, 6, 1, 3, 30), caught_at_zone: 'America/Los_Angeles', length: 20)
+
+      expect(review.catches_by_month[4, 2]).to eq([1, 0])
+      expect(review.species.sole.caught_at.to_date).to eq(Date.new(2026, 5, 31))
+    end
   end
 
   describe '#ready?' do
@@ -212,6 +244,15 @@ RSpec.describe SeasonReview do
 
       travel_to(Time.utc(2027, 3, 1))
       expect(described_class.linked_year(user)).to eq(2027)
+    end
+
+    it "links last year by the catch's own day" do
+      travel_to(Time.utc(2027, 1, 5))
+      log(when_caught: Time.utc(2026, 12, 31, 19), caught_at_zone: 'Pacific/Auckland')
+      expect(described_class.linked_year(user)).to eq(2027)
+
+      log(when_caught: Time.utc(2027, 1, 1, 2), caught_at_zone: 'America/Chicago')
+      expect(described_class.linked_year(user)).to eq(2026)
     end
 
     it 'asks nothing from March on' do
