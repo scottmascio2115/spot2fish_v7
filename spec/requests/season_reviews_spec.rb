@@ -40,6 +40,9 @@ RSpec.describe 'Season review', type: :request do
 
   def log_links = page.css("a[href='/logbook/catches/new']")
 
+  # Every link under /logbook/ but the log button.
+  def year_links = page.css('a[href^="/logbook/"]:not([href="/logbook/catches/new"])')
+
   def logbook_link(**)
     sign_in user
     get(catches_path, **)
@@ -384,14 +387,14 @@ RSpec.describe 'Season review', type: :request do
 
     it 'links to the other year' do
       open_season(2026)
-      expect(page.css('a[href^="/logbook/"]').map { |link| [link['href'], link.text.squish] })
+      expect(year_links.map { |link| [link['href'], link.text.squish] })
         .to match([['/logbook/2025', /Your 2025 season\z/]])
       expect(page.css("a[href='#{catches_path}']").size).to eq(1)
 
       3.times { log(on: Time.utc(2025, 5, 5)) }
       get '/logbook/2025'
       expect(section('season_totals')).to start_with('3 catches')
-      expect(page.css('a[href^="/logbook/"]').pluck('href')).to eq(['/logbook/2026'])
+      expect(year_links.pluck('href')).to eq(['/logbook/2026'])
       expect(page.css("a[href='#{catches_path}']").size).to eq(1)
     end
   end
