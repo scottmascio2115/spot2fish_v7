@@ -1,7 +1,7 @@
 ---
 id: S2F-231
 title: Bite mode and catches sent later show the angler's own day and time too
-status: deploying               # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released               # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-231-bite-mode-and-waiting-catches-keep-the-zone
 depends_on: [S2F-230]
@@ -267,3 +267,5 @@ Rollback: production at 18:34Z is Heroku v344, commit `589b1e78` (`bin/release-w
 ## Release
 - 2027-01-01 releaser, before merge: production is Heroku v344, commit `589b1e788a40f4dfb0bbfea1bc0fd2d674a5ceec` (`bin/release-watch current`, succeeded; `slot` free). This is the rollback target. No migration in PR 513. Merging with a merge commit, as Scott approved at 17:13Z.
 - 2027-01-01 18:39:26Z releaser: PR 513 merged at head `c718ae920e6ced9f272da312c88f2e6724ea0b6c` as merge commit `c746e13befa9d93fdf48ed5d5c3cb113e70da0c2`. Rollback target v344 (`589b1e78`), no migration. Release watch is done by another thread.
+
+Released 2027-01-01: live as v345 (becd75fa, with PRs 516 and 507). Post-deploy gate passed and the 30-minute Sentry watch ended healthy at 19:13Z, as reported by the merge-queue thread. Main's iPhone test was still waiting for a Mac runner then.
