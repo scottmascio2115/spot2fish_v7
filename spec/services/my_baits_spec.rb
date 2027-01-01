@@ -64,7 +64,7 @@ RSpec.describe MyBaits do
   end
 
   it 'orders baits by catches, ties by the folded text' do
-    ['Worm', 'crankbait', 'Jig', 'jig', 'Nightcrawler'].each { |bait| log(bait) }
+    %w[Worm crankbait Jig jig Nightcrawler].each { |bait| log(bait) }
 
     expect(labels).to eq(%w[Jig Crankbait Nightcrawler Worm])
   end

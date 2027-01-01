@@ -51,6 +51,8 @@ Rails.application.routes.draw do
 
   # "Your 2026 on the water" (S2F-240, flag season_review): the angler's own year.
   get 'logbook/:year', to: 'season_reviews#show', as: :season_review, constraints: { year: /\d{4}/ }
+  # What each bait in the signed-in angler's own logbook has caught (S2F-250).
+  get 'logbook/baits', to: 'my_baits#show', as: :my_baits
 
   resources :trophies, only: %i[index show] do
     resources :comments, only: %i[index create destroy]

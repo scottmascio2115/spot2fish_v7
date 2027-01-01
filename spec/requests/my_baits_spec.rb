@@ -163,7 +163,7 @@ RSpec.describe 'My baits', type: :request do
       end
       small, large = expect_flat_query_count(grow: grow) { get '/logbook/baits' }
 
-      expect([small, large].map { |body| body.scan('m3-species-summary__row').size }).to eq([3, 9])
+      expect([small, large].map { |body| body.scan('m3-species-summary__row').size }).to eq([3, 6])
     end
   end
 

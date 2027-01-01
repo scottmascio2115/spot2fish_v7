@@ -306,12 +306,15 @@ features:
       Behind season_review the logbook links to "Your 2026 on the water"
       (/logbook/:year): a private page that sums up the angler's own year
       (species, months, top spot, top baits).
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year]
+      Behind my_baits it also links to "Your baits" (/logbook/baits): a private
+      page that shows what each bait in the angler's logbook has caught.
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year, /logbook/baits]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/concerns/catch_cards.rb
       - app/controllers/bite_mode_controller.rb
       - app/controllers/season_reviews_controller.rb
+      - app/controllers/my_baits_controller.rb
       - app/controllers/concerns/client_catch_answers.rb
       - app/controllers/concerns/catch_form_from_phone.rb
       - app/services/client_catch.rb
@@ -320,6 +323,7 @@ features:
       - app/services/bite_mode_session.rb
       - app/services/season_review.rb
       - app/services/bait_tally.rb
+      - app/services/my_baits.rb
       - app/services/smart_catch_defaults.rb
       - app/services/smart_catch_prefill.rb
       - app/services/personal_bests.rb
@@ -327,6 +331,7 @@ features:
       - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
       - app/views/season_reviews/**
+      - app/views/my_baits/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
@@ -369,6 +374,8 @@ features:
       - spec/services/season_review_spec.rb
       - spec/services/bait_tally_spec.rb
       - spec/requests/season_reviews_spec.rb
+      - spec/services/my_baits_spec.rb
+      - spec/requests/my_baits_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
       - spec/services/smart_catch_prefill_spec.rb
       - spec/services/personal_bests_spec.rb
@@ -550,6 +557,15 @@ features:
       has a catch dated last year (CatchesHelper#season_link_year,
       SeasonReview.linked_year). BaitTally counts
       baits for this page and SpotPatterns.
+
+      Your baits (S2F-250, flag my_baits; off is a 404): GET /logbook/baits
+      takes no params. MyBaits reads only current_user.catches with a bait in at
+      most two queries (the catches, the species names) and never loads a spot:
+      the page gives spots as a number, with no name, place, coordinate or zone.
+      Baits are grouped by BaitTally.fold alone (capitals and spacing), never
+      by likeness. The biggest fish is PersonalBests.best_of over all species
+      on the bait; best months need 3 catches on the bait and 2 in the month.
+      CatchesHelper#my_baits_link? puts the link next to the season link.
 
   - id: trophies
     name: Trophy Case
