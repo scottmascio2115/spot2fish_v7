@@ -246,3 +246,20 @@ Rollback:
 ## Catch-up (head c718ae920e6ced9f272da312c88f2e6724ea0b6c, main 589b1e78, 2027-01-01)
 
 Diff identity: same. `bin/catch-up-check --old-base 75c67b40 --old-head 528e6c09 --new-main 589b1e78 --new-head c718ae92` says clean (only the docs/app_map.yml registry changed on both sides). Review, QA, visual and privacy carry over; CI gate and the risk score are read again on this head.
+
+## Risk (round 2)
+Head `c718ae920e6ced9f272da312c88f2e6724ea0b6c`, against main `589b1e788a40f4dfb0bbfea1bc0fd2d674a5ceec`. Scored 2027-01-01, about 18:34Z. Replaces the round above. Round 1 (`528e6c09`): auto_merge/medium, no hard stop, pending on `CI gate`.
+
+Verdict: auto_merge
+
+- Tier medium, 30 structural points: admin +5, size +25 (697 lines, 23 files). `bin/risk-score` exit 0.
+- Changed-line coverage: 100% of changed Ruby lines (5 of 5); the tier needs 90%. JS: CI `Changed JS lines are tested` is success.
+- Gaps: none.
+- Since `528e6c09`: a merge of main (PRs 506 and 488) only. `bin/catch-up-check` clean, exit 0 (`docs/app_map.yml` changed on both sides, allowed).
+- Full `bin/rspec`, system specs and `spec/redis` included, own database loaded from this head's schema, default Redis: 7,876 examples, 0 failures, 64 pending.
+- `yarn budget`: ok. `application.js` is 167,207 B gzipped of 167,300 B.
+- CI on this head: `CI gate` success (18:31Z), every other finished check success or skipped as already passed on its pull request; none failed or running, XCUITest included.
+
+Hard stops: none (`secrets`, `billing`, `user_data_deletion`, `app_store`, `gate_integrity`, `product`). The card's diff has no migration and nothing under `ios/`, `.github/`, `script/ci/` or `docs/feature_flags.yml`. The +100 B limit in `script/bundle_budget.mjs` is still not `gate_integrity`, for the reasons in the round above; it is still a looser CI limit, with no room left under the judge's ceiling.
+
+Rollback: production at 18:34Z is Heroku v344, commit `589b1e78` (`bin/release-watch current`, succeeded). That is the target unless another release goes out before this merge. No migration.
