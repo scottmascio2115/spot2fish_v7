@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -167,45 +167,43 @@ History: round 1, 2026-12-31, `bd096826..f25d8c95`: approve, no blocking finding
 ## QA
 Verdict: pass
 
-Round 2 (after the catch-up), 2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2`, 0 commits behind main. No findings against the card. Nothing was committed or pushed.
+Round 3 (the season buttons' new address), 2027-01-01, head `2024b4dc235b02169e399db0682879cbd7584b70`, 0 commits behind main. No findings against the card. Nothing was committed or pushed.
 
 | # | Criterion | Result | Evidence |
 | :-- | :-- | :-- | :-- |
-| 1 | Opening is recorded, at most once an hour | pass | The named request and unit examples pass. By hand: recorded with `season_review` on (4 of 4 anglers); off, the page was a 404 and nothing was recorded (4 of 4). The hourly limit and the untouched `updated_at` were proven by specs this round, by hand in round 1. |
-| 2 | Catch from the button is marked | pass | Named specs and the season journeys pass (desktop and phone). By hand in all four flag combinations, see below. |
-| 3 | `/admin` panel | pass | Season review and Catch times both matched separately written SQL at all 10 readings. Last reading: 5/4/4/80%, and 9/5/56%/2/1/2/1. Screenshots: `/mnt/project-files/season-review/S2F-241-round2-season-panel.png`, `S2F-241-round2-catch-times-panel.png`. |
+| 1 | Opening is recorded, at most once an hour | pass | Named request and unit examples pass. By hand: full page and thin year each recorded, web and iPhone. |
+| 2 | Catch from the button is marked; iPhone rules match | pass; not seen on a device or simulator | Named specs and the season journeys pass (desktop and phone). By hand below. Screenshots in `/mnt/project-files/season-review/`: `S2F-241-round3-web-form.png`, `-iphone-form.png`, `-iphone-refused.png`, `-iphone-flag-off.png`. |
+| 3 | `/admin` panel | pass | Named specs and the admin journey pass. By hand, the three counts matched separate SQL at both readings (last: 10/4/2, shown with 20%). |
 | 4 | Member refused `/admin` | pass | `e2e/pages.spec.ts` "admin pages are refused to a member" and the request examples pass. By hand: a member lands on the home page. |
-| 5 | Migration adds one empty column | pass | `spec/migrations` and `spec/upgrade_path`: 177 examples, 0 failures, with the new round trip expectations. `bin/migration-guard` passes. Upgrade path and Rollback safety were read as green in CI on this head, not run here. |
+| 5 | Migration adds one empty column | pass | `spec/migrations` and `spec/upgrade_path`: 177 examples, 0 failures; `bin/migration-guard` passes. Upgrade path and Rollback safety read as green in CI, not run here. |
 
-**With S2F-231, by hand** (browser in Los Angeles time, desktop and phone, each catch dated Dec 31, 8:30 PM; the first save was refused for a missing species, then corrected)
+**Criterion 2 by hand** (real browser in Los Angeles time; web at desktop size, and the iPhone app's user agent at 390 px, in Chromium; both gave the same result unless noted)
+- Both buttons, full page (2026) and thin year (2027), open `/logbook/catches/new`. That address matches the modal and no-pull-to-refresh rules, in the served rules and in the copy bundled in the app.
+- Refused save (no species): nothing logged; marker, spot and time kept. Corrected and saved: one catch, marked `season_review`. Editing it kept the marker.
+- Back from the form, from a refused save and after a save, Forward, and Cancel: every step ended the same as the same walk through plain `/catches/new`. Back never logged a second catch. In the iPhone variant a save answers with the address on which the native shell closes the modal; only the redirect was seen, not the closing.
+- `smart_catch_form`, `catch_local_time` and `offline_catch_queue` on: spot and bait filled in, zone `America/Los_Angeles` saved, and the season marker wins over the prefill marker. With all three off: still marked, no zone.
+- `season_review` turned off while the page was open: the button answers 200 with the plain form and the catch gets no season marker. The same for a form opened before the flag went off. The season page itself is a 404. At the admins stage only an admin's form is marked.
+- Signed out: sent to sign-in, no form shown; after signing in you land on the feed.
+- No signal on Save: "Saved on this phone", sent once when the signal is back, without the marker (as the card accepts). Pressing the button without signal gives the browser's own error page, same as the plain address.
+- `?from=` on the new address changes nothing. `/logbook/catches` and `/logbook/2026/catches/new` are 404.
 
-| `season_review` | `catch_local_time` | Marker saved | Zone saved | Stored time (UTC) |
-| :-- | :-- | :-- | :-- | :-- |
-| on | on | `season_review` | `America/Los_Angeles` | 2027-01-01 04:30 |
-| on | off | `season_review` | none | 2026-12-31 20:30 |
-| off | on | none | `America/Los_Angeles` | 2027-01-01 04:30 |
-| off | off | none | none | 2026-12-31 20:30 |
-
-- The refused save kept the marker, the zone and the time. An edit changed none of them. Every card showed Dec 31, 2026, and with the page on, the 2026 season page counted the catch.
-- A form opened with both flags on and saved with both off: no marker, zone and time kept.
-- Saved without signal from the season page's form address: sent late, no marker (as the card says), zone kept when its flag is on. It counts under "Catches sent late" and not in Season review. A bite mode tap kept its own marker.
-- A season page catch counts as a form catch in Catch times.
+**The iOS example fails on the old link:** yes. With `832dc738`'s season page in a throwaway copy, "both log buttons open as a modal without pull-to-refresh under the served iOS rules" fails on `/catches/new?from=season_review`, missing `context: modal` and `pull_to_refresh_enabled: false`. It also fails when only one of the two buttons has the old link, either one. Five other faults (plain link, route without `from`, flag not checked, marker lost on a refused save, modal rule that misses the new address) each failed at least one example.
 
 **What ran**
-- `bin/verify --fast`: passed (4173 examples, 0 failures, 64 pending; Vitest 325 passed). It includes `bin/spec-for --no-system`; the two mapped browser spec files were run separately: `spec/system/catches_spec.rb` passes, `spec/system/native_app_variant_spec.rb` has 1 failure, see the notes.
-- The card's specs plus `catch_local_time_spec.rb` under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end` and `leap-day`: 576 examples, 0 failures each.
-- `bin/e2e` on port 3043, season review, spot patterns, smart catch form, catch times, bite mode zone and admin: 35 passed (Chromium 1243 in place of 1260).
-- `bin/lint`, `bin/tests-accompany-code`, Brakeman: passed. `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed.
-- 9 faults put into a throwaway copy (flag check, marker lost on a refused save, no recording, window 27 and 29 days, season catches left out of Catch times, zone dropped, `down` keeping the column, round trip without a value): every one failed a spec.
+- `bin/verify --fast`: passed (4181 examples, 0 failures, 64 pending without Azurite; Vitest 325 passed). It includes `bin/spec-for --no-system`; the two mapped browser spec files, run separately, pass: `spec/system/catches_spec.rb` 18 and `spec/system/native_app_variant_spec.rb` 6 examples. The sign-out failure noted in rounds 1 and 2 did not appear; cause still not found.
+- The card's request, service, model, migration and sweep specs plus `catch_local_time_spec.rb` under `SPEC_CLOCK` `utc-midnight`, `month-end`, `year-end`, `leap-day`: 741 examples, 0 failures each.
+- `bin/e2e` on port 3043, season review, spot patterns, smart catch form, catch form offline and admin: 41 passed (Chromium 1243 in place of 1260).
+- `bin/lint`, `bin/tests-accompany-code`: passed. `bin/mutation-test --subject app/models/catch.rb`: 10 of 10 killed.
 - `CI gate`: success on this head.
 
-**Extra tests:** none proposed. Round 1's 8 examples are on the branch, and the marker and the zone are each covered by specs that failed when broken.
+**Extra tests:** none proposed; every fault above is caught by an example already on the branch.
 
 **Notes, none blocking**
-- `spec/system/native_app_variant_spec.rb:53` (iOS variant, sign out from the More menu) still fails on this machine, at the same step as in round 1, where `origin/main` of that day failed too. Not re-run on today's main. `RSpec (system)` is green in CI on this head. Cause not found.
+- After a catch is kept on the phone, the form stays open for the next fish but its marker is gone, so a second fish from that form is not marked either, even with signal. The offline form (S2F-203) does this on purpose, and it did so before this round. The panel can read slightly low.
+- On the web, Cancel empties the form and leaves the bare "Log a Catch" page. Plain `/catches/new` does the same (outside this card).
 - Still true from round 1: turning the flag off does not clear the panel, figures stay until they are 28 days old; admins count as anglers, so start the 4-week reading from the day members get the page; a catch without a species says "Please fix the highlighted fields below." but highlights nothing (outside this card).
 
-History: round 1, 2027-01-01, `f25d8c95`: pass, no findings.
+History: round 1, 2027-01-01, `f25d8c95`: pass, no findings. Round 2, 2027-01-01, `832dc738` (after the catch-up): pass, no findings; it did not see that the iPhone rules missed the button's query string.
 
 ## Conflicts
 Verdict: resolved
