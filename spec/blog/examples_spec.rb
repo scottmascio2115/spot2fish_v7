@@ -66,7 +66,26 @@ RSpec.describe 'Ruby examples in the blog posts' do
     expect(broken).to include('10 failed')
   end
 
-  it 'answers late, the way a slow service does (Part 3)' do
+  it 'has a timeout that starts over with each piece of an answer, as Part 4 says' do
+    server = TCPServer.new('127.0.0.1', 0)
+    trickle = Thread.new do
+      socket = server.accept
+      socket.readpartial(10_000)
+      socket.write("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\n")
+      5.times { sleep(0.7) && socket.write('x') } # sleep-ok: the slow answer is what is being tested
+      socket.close
+    end
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    response = HTTParty.get("http://127.0.0.1:#{server.addr[1]}/", timeout: 1)
+
+    expect(response.body).to eq('xxxxx')
+    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 3.4
+  ensure
+    trickle&.kill
+    server&.close
+  end
+
+  it 'answers late, the way a slow service does (Part 4)' do
     port = TCPServer.open('127.0.0.1', 0) { |server| server.addr[1] }
     pid = spawn(RbConfig.ruby, script('tdd-everything-azure-load-testing'), port.to_s, '1')
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

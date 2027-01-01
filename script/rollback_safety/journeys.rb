@@ -161,6 +161,7 @@ module RollbackSafety
         pages_answer(Browser.new(@server), PUBLIC_PAGES, 'public')
         angler = sign_in(@server, ANGLER)
         reads(angler)
+        delete_legacy_trip(angler)
         writes(angler)
         join_table_edges(angler)
         unsubscribe(angler)
@@ -177,6 +178,15 @@ module RollbackSafety
         friend = profile_id(angler, 'Rollback Friend')
         legacy += ["/profiles/#{friend}", "/profiles/#{friend}/followers", "/profiles/#{friend}/following"]
         pages_answer(angler, legacy, 'pre-migration record')
+      end
+
+      # The seed stored an invite address for this trip, in a table main's
+      # migrations drop (S2F-074): the old code's delete must not need it.
+      def delete_legacy_trip(angler)
+        trip = newest(angler, '/trips', 'trips')
+        check('old-release: the seeded trip is still listed') { shows?(angler, "/trips/#{trip}", 'Legacy trip') }
+        angler.delete("/trips/#{trip}", from: "/trips/#{trip}")
+        check('old-release: deletes a trip that had a stored invite address') { gone?(angler, "/trips/#{trip}") }
       end
 
       def writes(angler)
@@ -330,11 +340,11 @@ module RollbackSafety
             shows?(angler, "/catches/#{newest(angler, '/catches', 'catches')}", 'Old-code catch')
         end
         trip = newest(angler, '/trips', 'trips')
-        check('new-release: opens a trip the old release created (it has no creator)') do
+        check('new-release: opens a trip the old release created') do
           angler.get("/trips/#{trip}").code == '200'
         end
         angler.delete("/trips/#{trip}", from: "/trips/#{trip}")
-        check('new-release: a member can delete that creator-less trip') { gone?(angler, "/trips/#{trip}") }
+        check('new-release: its creator can delete that trip') { gone?(angler, "/trips/#{trip}") }
         pages_answer(sign_in(@new, ADMIN), ADMIN_PAGES, 'admin')
       end
 

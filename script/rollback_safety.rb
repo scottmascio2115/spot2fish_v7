@@ -64,14 +64,11 @@ module RollbackSafety
     }
   end
 
-  # Config vars that only the new release reads. The runbook has them set on
-  # the app around a deploy, and a platform rollback can leave them in place,
-  # so the old release is started with all of them: it has to ignore them.
-  NEW_RELEASE_CONFIG = {
-    'ACTIVE_JOB_QUEUE_ADAPTER' => 'async', 'SKIP_STORAGE_VERIFY' => '1', 'ALLOWED_HOSTS' => 'www.example.test',
-    'APP_HOST' => 'www.example.test', 'SENTRY_TRACES_SAMPLE_RATE' => '0',
-    'SOLID_QUEUE_SUPERVISOR_MODE' => 'async', 'SOLID_QUEUE_SHUTDOWN_TIMEOUT' => '15'
-  }.freeze
+  # Config vars that only the new release reads, name => value. A platform
+  # rollback can leave them in place, so the old release is started with all of
+  # them: it has to ignore them. None today: the deployed release reads every
+  # config var this branch does. List a var here when a change adds one.
+  NEW_RELEASE_CONFIG = {}.freeze
 
   def env_for(release)
     release.name == 'old-release' ? server_env.merge(NEW_RELEASE_CONFIG) : server_env
