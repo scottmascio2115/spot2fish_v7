@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_qa        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -139,27 +139,30 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/512, head `f25d8c954707
 ## Review
 Verdict: approve
 
-Round 2 (after the catch-up), 2027-01-01, `becd75faf9e3623eaf127a1aae477fe7a149c8e4..832dc738c8c8b35917099d5977527ffca57301f2`. No blocking findings.
-
-Diff identity: not the same, so the differences were reviewed. Old `bd096826ba220119f6f39a6777201448964063c9..f25d8c954707866f33674b7043f0d68821fff8fa`, new as above. `bin/catch-up-check` says not clean; comparing the two diffs line by line leaves only:
-- moved line numbers and `index` lines in `admin_metrics.rb`, `app_map.yml` and `journeys.spec.ts`, and the old version line in `db/schema.rb`. The card's own added and removed lines there are the same.
-- new: `spec/requests/season_review_marker_qa_spec.rb` with its app map line, `script/rollback_safety/migration_roundtrip.rb` and `spec/migrations/rollback_roundtrip_spec.rb`.
+Round 3 (after the risk scorer's gap 1 and the judge's ruling), 2027-01-01, `832dc738c8c8b35917099d5977527ffca57301f2..2024b4dc235b02169e399db0682879cbd7584b70`, base `becd75faf9e3623eaf127a1aae477fe7a149c8e4` (still the head of main). No blocking findings.
 
 What was checked:
-- Merge `5d447967`: the only hand edit is the `db/schema.rb` version line (git's own merge replayed and compared). Nothing of main is lost: the final `db/schema.rb` is main's plus the column and the version, with `trip_emails` gone; S2F-231's catch time groups and figures, bite mode and offline queue code are main's unchanged. S2F-231 did not touch `catches_controller.rb` or `catch.rb`. Season catches are not bite mode, so they count as form catches in its panel, as the card says.
-- Round trip (`d4a0039a` spec first, then `832dc738`): one of two users gets a value, so the count is of values, not rows; 1 before, 0 after, and no column left after `down`. Both expectations are stricter than before. The runbook points at this spec and stays true. `db/rollback_safety.yml` is untouched.
-- QA's 8 examples (`f51f0a06`): each asserts on a saved marker, a recorded angler or the panel's figures, with time frozen. The suspended angler example closes round 1's Optional 1.
-- Run by the reviewer on this head: `spec/migrations`, `spec/upgrade_path` and the seven touched Rails spec files, 666 examples, 0 failures; `bin/app-map --check`, `bin/migration-guard` and RuboCop on the new files pass; `bin/risk-score`: no hard stop. Playwright and system specs were not run here.
-- `CI gate`: success on `832dc738`, with Upgrade path, Rollback safety, Playwright and Mutation testing green.
+- The change is the judge's ruling and nothing more: both season buttons use `new_season_catch_path`, the route sets `from`, there is no year and no check in the action. `FROM_LINKS`, `from_link`, the hidden field and `create` are unchanged; `configurations_controller.rb`, `ios/`, `docs/feature_flags.yml` and the gate files are untouched.
+- Route: `/logbook/catches/new` cannot meet `/logbook/:year` (four digits only), and `catches#new` still generates `/catches/new`.
+- Sweeps: the sign-in, terms and action-exists checks are generated per route, so they pick the new address up by themselves. The location privacy and iPhone variant sweeps list it by hand. The ownership sweep has no rule for `catches#new`, as before: the form only builds the angler's own catch, and a `spot_id` of someone else's spot is ignored on both addresses.
+- iOS: `/catches/new$` and `/new$` match the new address in the served rules and in the bundled copy. The example takes each button's real `href`, on the full page and a thin year. Not run on a device or simulator.
+- Flag off: 200 with the plain form and no marker, whatever the query says.
+- Canonical link and `og:url` name the new address without the query. Harmless, as the page is behind sign-in.
+- Rate limits: none covers `GET /catches/new`, and no path rule in `rack_attack.rb` matches the new address, so nothing is bypassed. No JavaScript, Swift, log or Sentry code depends on the form's address.
+- "links to the other year" leaves out that one exact address; any other `/logbook/` link still fails it, and the log button has its own examples. Not loosened. The QA example for a suspended angler got stricter.
+- Red first: `ad6f077d` holds specs only and comes before `d278b909`. With `832dc738`'s route, view and controller in a throwaway copy, 8 of 208 request examples fail, the iOS one included. With the log button shown to a suspended angler, 2 fail.
+- Run by the reviewer on this head: the catches, season review and admin request specs and all of `spec/routing`, 1436 examples, 0 failures; `bin/app-map --check` and RuboCop on the changed files pass; `bin/risk-score`: `auto_merge`, no hard stop. Playwright and system specs were not run here.
+- `CI gate`: success on `2024b4dc`, Playwright, system specs, Upgrade path, Rollback safety and mutants included.
 
-Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok, 6 n/a, 7 ok, 8 ok (no backfill), 9 ok (QA's examples were written after the code, as extra guards), 10 n/a (own page and admin counts only), 11 ok, 12 ok
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok, 6 n/a, 7 ok, 8 ok (no backfill), 9 ok, 10 n/a (own page and admin counts only), 11 ok, 12 ok
 
 Optional:
 1. From round 1, still open: when `spot_patterns` or `season_review` is retired, `FROM_LINKS` in `app/controllers/catches_controller.rb` must be updated too, or the marker stops in production while specs stay green. Worth a line in the retirement card.
+2. `public/robots.txt` lists the signed-in areas but not `/logbook`. True since S2F-240 and harmless (crawlers only get the sign-in page); outside this card.
 
-For the releaser: main's `trip_emails` drop (S2F-074) is also newer than `deployed_schema_version` in `db/rollback_safety.yml`. The card says never to release two schema cards in one deploy or one watch, so confirm that drop is released and its watch is over before merging this.
+For the releaser: main's `trip_emails` drop (S2F-074) is also newer than `deployed_schema_version` in `db/rollback_safety.yml`. The card says never to release two schema cards in one deploy or one watch, so confirm that drop is released and its watch is over before merging this. QA, Risk and Visual below are for `832dc738`, not this head.
 
-History: round 1, 2026-12-31, `bd096826..f25d8c95`: approve, no blocking findings, two optional notes.
+History: round 1, 2026-12-31, `bd096826..f25d8c95`: approve, no blocking findings, two optional notes. Round 2, 2027-01-01, `becd75fa..832dc738` (after the catch-up): approve, no blocking findings; it missed that the iOS rules did not match the button's query string, which the risk scorer found.
 
 ## QA
 Verdict: pass
