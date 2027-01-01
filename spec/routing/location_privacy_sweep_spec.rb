@@ -43,6 +43,11 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
       create_list(:catch, 3, user: viewer, fish: species)
       [season_review_path(Date.current.year), season_review_path(Date.current.year - 1)]
     },
+    # The viewer's own baits; the owner's full page is searched below.
+    'my_baits#show' => lambda {
+      create_list(:catch, 3, user: viewer, fish: species, bait_used: 'Worm')
+      [my_baits_path]
+    },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
     'bite_mode#show' => lambda {
       [bite_catches_path(spot_id: private_spot.id), bite_catches_path(spot_id: honey_hole.id),
@@ -262,6 +267,19 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
       expect(response.parsed_body.at_css('#season_top_spot').text).to include('Privatehole')
       expect(leaks_in(response.body)).to eq(['Privatehole'])
       expect(response.body).not_to include('27.12', '82.65', 'Tampa')
+    end
+
+    it "shows no coordinate, place or spot text on the owner's own full baits page" do
+      create_list(:catch, 3, user: owner, fish: species, spot: private_spot, bait_used: 'Green Senko',
+                             caught_at: private_catch.caught_at, caught_at_zone: 'America/Chicago')
+      create(:catch, user: owner, fish: species, spot: honey_hole, bait_used: 'green senko')
+      sign_in owner
+
+      get my_baits_path
+      expect(response.parsed_body.at_css('#my_baits').text.squish)
+        .to include('Green senko 4 catches · 2 spots', 'Best month', 'Biggest: Sweepfish')
+      expect(leaks_in(response.body)).to eq([])
+      expect(response.body).not_to match(/27\.12|82\.65|28\.23|81\.76|Honeyhole|Tampa|Florida|Chicago/)
     end
 
     it 'shows the angler a spot was shared with its exact coordinates' do

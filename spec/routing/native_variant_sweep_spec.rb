@@ -42,6 +42,10 @@ RSpec.describe 'Every app page under the iOS app user agent', :route_sweep, type
       create(:catch, user: owner, fish: species, spot: private_spot)
       [season_review_path(Date.current.year), season_review_path(Date.current.year - 1)]
     },
+    'my_baits#show' => lambda {
+      create_list(:catch, 3, user: owner, fish: species, spot: private_spot, bait_used: 'Worm')
+      [my_baits_path]
+    },
     'catches#edit' => -> { [edit_catch_path(public_catch)] },
     'bite_mode#show' => -> { [bite_catches_path(spot_id: private_spot.id), bite_catches_path(spot_id: honey_hole.id)] },
     'trips#index' => -> { [trips_path] },

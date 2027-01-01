@@ -43,7 +43,7 @@ RSpec.describe 'Season review', type: :request do
   def logbook_link(**)
     sign_in user
     get(catches_path, **)
-    response.parsed_body.at_css('a[href^="/logbook/"]')
+    response.parsed_body.at_css('a[href^="/logbook/2"]')
   end
 
   def suspend!
