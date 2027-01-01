@@ -1,6 +1,7 @@
 ---
 source: blog:adversarial-agents
-status: approved
+status: posted
+urn: urn:li:share:7544749449340833792
 approved_by: scott
 blog: content/blog/2027-01-01-adversarial-agents.md
 images:

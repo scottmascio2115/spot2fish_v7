@@ -23,7 +23,8 @@ RSpec.describe 'The tone of new blog posts: the instructions' do
   end
 
   it 'keeps one idea through a post and answers the reader who disagrees' do
-    expect(tone).to include('One idea, all the way through', 'Answer the reader who disagrees', 'No jabs')
+    expect(tone).to include('One idea, all the way through', 'Answer the reader who disagrees', 'No jabs',
+                            'Teach from what he does', 'Explain a hard idea with one everyday thing')
     expect(critic).to include('Name the one idea that runs through the post', 'the fairest objection')
   end
 
@@ -46,8 +47,13 @@ RSpec.describe 'The tone of new blog posts: the instructions' do
       .to include("content/blog/#{model}", "work/announcements/#{model}")
   end
 
-  it 'has the grade take an opening with a point' do
+  it 'has the grade ask for it, from the summary to the ending' do
     checks = YAML.safe_load(read.call('content/blog/rubric.yml')).flat_map { |category| category['checks'] }
-    expect(checks.find { |check| check['key'] == 'opening' }['question']).to include('a clear point', 'the story')
+    asks = checks.to_h { |check| check.values_at('key', 'question') }
+    expect(asks['opening']).to include('a clear point', 'the story')
+    expect(asks['first_hook']).to include('a clear point')
+    expect(asks['thread']).to include('one idea')
+    expect(asks['ending']).to include('one thing to do')
+    expect(asks['gaps']).to include('the fairest objection')
   end
 end
