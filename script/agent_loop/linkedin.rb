@@ -168,7 +168,7 @@ module AgentLoop
       tells = AiTells.found(text, titles: AiTells.blog_titles(root))
       tells.each { |tell| out << "reads as AI-written (work/announcements/voice.md): #{tell}" }
       voice.problems("## Post\n\n#{text}").each { |p| out << "does not match Scott's voice (bin/voice-check): #{p}" }
-      out << Voice.long_paragraphs(text) if Voice.long_paragraphs(text)
+      out.concat([Voice.long_paragraphs("## Post\n\n#{text}")].compact)
       dates = Voice.dates(text)
       out << "names a date in the wording: #{dates.join(', ')}" if dates.any?
       suspects = UntrustedText.suspects(text)
