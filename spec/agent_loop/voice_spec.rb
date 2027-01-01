@@ -103,6 +103,26 @@ RSpec.describe AgentLoop::Voice do
     end
   end
 
+  # Scott, 2026-12-31: "remove specific dates from the wording [...] the only
+  # date should be the created at date".
+  describe '.dates' do
+    it 'names each date or holiday a reader would see, titles and picture descriptions included' do
+      text = "---\ntitle: A Christmas bug\ndate: 2027-01-08\n---\n\nOn Dec. 25th it broke, and on " \
+             "New Year\u2019s Eve I ran it.\n\n![Timeline for January 5](/blog/x/1.jpg)" \
+             "\n\nFixed on 2027-01-06, back in December."
+      expect(described_class.dates(text))
+        .to eq(['Christmas', 'Dec. 25th', "New Year's Eve", 'January 5', '2027-01-06', 'December'])
+    end
+
+    it 'leaves the post date, code, addresses, notes and plain time words alone' do
+      text = "---\ntitle: A bug\ndate: 2027-01-08\ncover: /blog/2027-01-08/1.jpg\n---\n\n## Post\n\nLate one night " \
+             'it may march on, 24 minutes later. A few days after that, `2027-01-08` in ' \
+             "[a log](https://x.com/2027-01-08).\n\n```\nDecember 25\n```\n\n" \
+             "## Notes for Scott\n\n- Planned for January 1"
+      expect(described_class.dates(text)).to eq([])
+    end
+  end
+
   it 'says a text is too short to compare instead of passing it' do
     expect(voice.problems("## Post\n\nI didn't.").join).to include('too few to compare')
     expect(voice.problems('').join).to include('too few to compare')
@@ -137,6 +157,31 @@ RSpec.describe AgentLoop::Voice do
         path = File.join(dir, 'post.md')
         File.write(path, "#{approved('less-local-compute')}\nI called it #{title}.\n")
         expect(cli(path)).to eq(0)
+      end
+    end
+
+    it 'refuses a date in the wording from January 2027 on, and leaves the older posts as they were' do
+      Dir.mktmpdir do |dir|
+        old, new = %w[2026-12-31-a.md 2027-01-01-a.md].map { |name| File.join(dir, name) }
+        [old, new].each { |path| File.write(path, "#{approved('less-local-compute')}\nIt broke on Christmas night.\n") }
+        expect(cli(old)).to eq(0)
+        expect(cli(new)).to eq(1)
+      end
+      expect(out.string).to include('names a date in the wording: ', 'Christmas')
+    end
+
+    it 'reads the title, summary, headings and picture descriptions for stock phrases too' do
+      extras = ['summary: A seamless fix', '## A seamless fix', '![A seamless fix](/blog/x/1.jpg)']
+      Dir.mktmpdir do |dir|
+        codes = extras.map do |extra|
+          path = File.join(dir, 'post.md')
+          text = voice.read(voice.reference_paths.find do |file|
+            file.include?('less-local-compute') && file.include?('blog/')
+          end)
+          File.write(path, extra.start_with?('summary') ? text.sub(/^summary: .*$/, extra) : "#{text}\n\n#{extra}\n")
+          cli(path)
+        end
+        expect(codes).to eq([1, 1, 1])
       end
     end
 

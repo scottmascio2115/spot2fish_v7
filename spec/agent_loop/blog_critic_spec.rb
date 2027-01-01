@@ -22,6 +22,24 @@ RSpec.describe 'The blog critic' do
     expect(text[/^Pass only if.*$/]).to include('flows and makes sense')
   end
 
+  # Scott, 2026-12-31, after a tangled summary got through every review: "I want
+  # the summary for each blog post and the linkedin post to be an A+ since its
+  # the first thing that users read".
+  it 'reads the title and summary first, on their own, and wants an A+ there' do
+    first = text[/^## First, the title.*?(?=^## )/m]
+    expect(first).to include('**Clear.**', '**Alone.**', '**Hook.**', '**Payoff.**', '**True.**', 'sends the post back')
+    expect(text.index('## First, the title and summary')).to be < text.index('## Does the writing work?')
+    expect(text).to include('SUMMARY: <A+ | not yet>', 'FIRST LINES: <A+ | not yet>')
+    expect(text[/^Pass only if.*$/]).to include('the title and summary are an A+', 'every word was read')
+  end
+
+  it 'reads every word on the page, the ones in pictures and code included' do
+    words = text[/^## Then every word.*?(?=^## )/m]
+    expect(words).to include('Open every picture', 'every heading', 'code with its comments',
+                             "an unread part isn't reviewed")
+    expect(text).to include('EVERY WORD:')
+  end
+
   it 'takes numbers that are directionally correct, and does not measure them again' do
     expect(text).to include('directionally correct', "Don't rerun test suites", 'within 10 minutes')
     expect(skill).to include('directionally correct', 'after 15 minutes')
