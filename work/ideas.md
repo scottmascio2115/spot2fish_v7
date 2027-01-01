@@ -2292,3 +2292,9 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Problem: the browser test helper now waits for a select's menu to close, so the journey "spots: Save straight after choosing a visibility ... even when the menu is still closing" no longer tests what its title says. `docs/test_reliability.md` has no row for the race (CI run 53062472263). Two RSpec runs at once on one machine also fail each other's `spec/redis` examples, because both flush the same Redis database, and Ruby crashed once in `spec/support/self_signed_tls_relay.rb:63` (not reproduced).
 - Proposal: make that journey press Save while the menu closes, add the row, and give each worktree its own Redis test database.
 - Risks: tests only.
+
+## I-293: The Redis test specs only work on database 15
+- Date: 2027-01-01 · Kind: health · Source: risk-scorer (PR 513) · Status: new
+- Problem: `spec/redis/tls_spec.rb` writes to Redis database 15 by number, so it fails for anyone who sets `REDIS_TEST_URL` to another database, which is what parallel worktrees need (see I-292).
+- Proposal: read the database number from `REDIS_TEST_URL`.
+- Risks: tests only.

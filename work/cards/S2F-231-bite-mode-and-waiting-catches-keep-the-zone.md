@@ -1,7 +1,7 @@
 ---
 id: S2F-231
 title: Bite mode and catches sent later show the angler's own day and time too
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-216             # the work/ideas.md entry this came from
 branch: card/S2F-231-bite-mode-and-waiting-catches-keep-the-zone
 depends_on: [S2F-230]
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [frontend, spot-privacy, admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 1 }
-risk: null
+risk: auto_merge/medium
 pr: 513
 ---
 
@@ -172,3 +172,73 @@ Verdict: pass
 - Method: a scratch copy of this head with its own database, Redis database and ports. The server's and the browser's clocks were moved for the date cases. Nothing committed; no tests added to the branch.
 - Screenshots: `/tmp/qash/admin-journeys-{desktop,mobile}.png`, `/tmp/qash/bite-*.png`. Scenarios: `/tmp/qash/qa.spec.ts`.
 - Left for the developer: only the reviewer's comment line in `script/bundle_budget.mjs`.
+
+## Review (round 2)
+Round 2, 2027-01-01. Head `528e6c0975582f2863801b507a91a7561370c95f`, base and merge base `75c67b40f837bb668dff958d9a466223c5163637`. Round 1 (`2e8846d7`): changes, one finding.
+
+Verdict: approve
+
+Findings: none. Round 1's finding is fixed: `script/bundle_budget.mjs` now gives the reason for the raised limit.
+
+- The comment's numbers are right, measured with the script itself: main 167,152 B, this head 167,207 B. That is 55 B added and 7 B over the old limit of 167,200. The new limit is 167,300; no bundle is over its budget.
+- Production builds of `2e8846d7` and this head give a byte-identical `application.js` (sha256 `fe78f721a6a6db06...`, 650,525 B). `abraham.js`, `admin.js`, `frame_missing.js` and `restore_scroll.js` are identical too. The QA, Visual and Privacy results from `2e8846d7` therefore hold for this card's code.
+- `bin/catch-up-check` (old `bd096826`..`2e8846d7`, new `75c67b40`..`9d86e3a3`): clean. The one commit after the merge changes only comments, in `script/bundle_budget.mjs` and `catch_zone_controller.js`. The PR's whole diff, old against new, differs only in those comment lines.
+- Application code that main brought in is blog only, including the blog grades panel on `/admin`, which the Visual run did not see next to this card's panel. The two don't share a file.
+
+CI: `CI gate` on this head was still running when this was written, so it is not a pass. It must be green on this head before the merge. No specs were run in this round.
+
+Optional: `catch_zone_controller.js:14` is still one over-long comment line (the reflow moved it down one line).
+
+Review-only principles (unchanged from round 1, only comments differ): 1 ok; 2 n/a; 3 n/a; 4 n/a; 5 ok; 6 n/a; 7 ok; 8 n/a; 9 ok; 10 n/a; 11 ok; 12 ok.
+
+## QA (round 2, confirmation)
+Round 2, 2027-01-01, 04:16 to 04:24 UTC (still December 31 in New York and Los Angeles). Head `528e6c0975582f2863801b507a91a7561370c95f`, against main `75c67b40`. Round 1 (pass at `2e8846d7`) is above.
+
+Verdict: pass
+
+Since round 1: a merge of main with no hand edits (git's own merge gives the same tree) and two comment edits. `application.js` built from both heads is byte for byte the same. The reviewer's one finding, the reason for the script limit in `script/bundle_budget.mjs`, is there.
+
+| # | Result | Ran again on this head | Carried over from round 1 |
+|---|---|---|---|
+| 1 | pass | Bite mode journeys (both zones, and without the offline queue); `catch_local_time_spec.rb` | Clock-change days, 7 zones around New Year, iOS variant pages |
+| 2 | pass | Waiting catches and offline form journeys; `catch_local_time_spec.rb`; Vitest, both clock changes included | Sending from Tokyo; clock-change days in a real browser |
+| 3 | pass | Vitest and request specs for a missing or unknown zone | Entries stored by main's own pages; odd zone names in a real browser |
+| 4 | pass | Request specs with the flag off and without JavaScript; Vitest | The four flag combinations on real servers |
+| 5 | pass | Request specs; the address check after Change bait; no zone name in the test and server logs outside SQL lines | The search of every answer and address |
+| 6 | pass | `admin_spec.rb`, `admin_metrics_spec.rb`; the admin journey (it checks the panel's text, not its numbers) | The tiles going up by the right numbers in a browser |
+
+- `yarn test`: 601 pass. `yarn budget`: ok, application.js 167.2 of 167.3 kB.
+- Journeys (bite mode, catch time, catch form offline, waiting catches, season review, admin): 106 of 106, 53 on desktop and 53 on phone.
+- The card's four changed Ruby spec files: 302 examples, 0 failures, on the real clock and with each of utc-midnight, month-end, year-end and leap-day.
+- Date: nothing failed because of it. 34 of those journeys ran again with the browser's default zone set to Los Angeles, so on December 31 there: 34 of 34. The New Year's Eve journey saves a catch at 8:30 PM Los Angeles time, which was still a few minutes ahead: it was accepted and counted in 2026.
+- Already on main, not this card: the season page counts "this year" in UTC (S2F-240), so at UTC midnight, still December 31 in the US, the 2027 page opens and the 2025 page closes.
+- Not run: `bin/verify --fast`, `bin/spec-for` and the full suite (the risk agent runs RSpec on this head), specs under `spec/redis`.
+- `CI gate` had not finished at 04:24 UTC (Playwright, non-system RSpec and XCUITest still running; everything else green), so it is not a pass yet.
+- Method: a scratch copy of this head with its own databases, Redis databases and ports, removed afterwards. Nothing committed.
+
+## Risk
+Head `528e6c0975582f2863801b507a91a7561370c95f`, against main `75c67b40f837bb668dff958d9a466223c5163637`. Scored 2027-01-01, about 04:30Z. First round.
+
+Verdict: auto_merge, **pending on `CI gate`**. Not mergeable until the gate is green on this head: at 04:30Z it was still running, waiting on `XCUITest (app + dev server)`.
+
+- Tier medium, 30 structural points: admin +5, size +25 (697 lines, 23 files). `bin/risk-score` exit 0.
+- Changed-line coverage: 100% of changed Ruby lines (5 of 5); the tier needs 90%. The script scores Ruby only; for JS, CI `Changed JS lines are tested` is success.
+- Gaps: none.
+- Full `bin/rspec`, system specs included, own database: 7,866 examples, 1 failure, 64 pending. The failure was `spec/redis/tls_spec.rb:18` and came from my setup: I had set `REDIS_TEST_URL` to database 13, while that spec writes to 15. The file run again with the default (same seed): 4 examples, 0 failures. Coverage above is from the full run.
+- CI on this head: RSpec (system and non-system), Playwright e2e, Vitest, changed JS lines, RuboCop, Brakeman, gitleaks and the other finished checks are success; none failed.
+- The diff from `2e8846d7` for this card's files is two comments (`script/bundle_budget.mjs`, `catch_zone_controller.js`), plus the merge of main.
+
+Hard stops: none.
+- `secrets`: none (gitleaks success in CI).
+- `billing`: none.
+- `user_data_deletion`: none (no migration).
+- `app_store`: none (nothing under `ios/`).
+- `gate_integrity`: none. The `application.js` limit in `script/bundle_budget.mjs` goes from 167,200 to 167,300 B. The file matches no path in `bin/risk-score` and is not named in the hard-stop table, and the judge has ruled before that it is not gate_integrity (`work/decisions.md`, S2F-201, S2F-202/203, S2F-220). The number is at the judge's ceiling for S2F-230 and S2F-231 (Design decisions of S2F-230), and the file's comment now gives the reason. It is still a CI limit made looser (`e2e/gates/bundle_budget.spec.ts` reads it), and no room is left under that ceiling. No test is skipped, focused or deleted; `docs/feature_flags.yml` is untouched.
+- `product`: none.
+
+Rollback:
+- Production at 04:29Z: Heroku v342, commit `75c67b40` (`bin/release-watch current`, succeeded). That is the rollback target, unless another release goes out before this merge.
+- No migration. `catches.caught_at_zone` is from S2F-230, so the old code keeps working with zones this release stores, and they stay.
+- Entries waiting on a phone with a `zone`: by the diff, the old sender and waiting card don't read the field, so they are still sent, without a zone, and shown in the phone's time. A page still running the new script may send `caught_at_zone` to the old server, which ignores it for a bite mode tap and already accepts it from the form. Read from the code, not run.
+- Flag `catch_local_time`: turning it off removes the bite page's zone fields, and also returns the S2F-230 form to UTC. Catches already waiting are still sent with their zone.
+- Not a merge blocker: I-262 (privacy policy sentence) is open before the flag goes past admins.
