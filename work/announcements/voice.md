@@ -17,6 +17,18 @@ Scott (2026-12-31) chose a new tone for every blog post and LinkedIn post from n
 - **The summary has the same tone:** the claim, then what happened, then what the reader gets. The first lines of the post sit right under it, so they can't say the same thing in the same words.
 - **LinkedIn too.** The topic line comes first, then the claim, then short paragraphs.
 
+### What he likes in the posts he reads
+
+Scott sent two posts by another engineer whose writing he likes (2026-12-31). Borrow these habits, never the sentences:
+
+- **One idea, all the way through.** Name it in plain words near the top, use the same words for it each time, and come back to it at the end. If a section doesn't serve that idea, it belongs in another post.
+- **A small true story right after the claim.** It works best when the obvious fix made things worse or hid the cause. Say what it looked like first, then what it turned out to be, and only when it really went that way.
+- **Open a section with its point,** the way the post opens, and then show it.
+- **Answer the reader who disagrees.** Once per post, say the fairest objection in a sentence and answer it, or admit it's right. No jabs at the people who hold it.
+- **An opinion is his, and sounds like it.** "I think that was right." Use "I" for what he did and thinks, "you" for what the reader can do, and "we" only for people who were really there. An opinion he hasn't given is a question for him.
+
+Don't borrow the rest of that style: one-word sentences in a row, "not this, but that" turns, a saying at the end of every section, big predictions, and claims about the industry without a source. His posts also keep what those leave out: real numbers, what didn't work, and something to copy.
+
 ## How Scott writes
 
 - First person, plain words, contractions ("I didn't", "it's"). Write the way he'd explain it over coffee to another engineer.

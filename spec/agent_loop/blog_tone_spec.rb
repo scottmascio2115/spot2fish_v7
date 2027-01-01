@@ -22,6 +22,11 @@ RSpec.describe 'The tone of new blog posts: the instructions' do
                             'Never claim more than the story shows')
   end
 
+  it 'keeps one idea through a post and answers the reader who disagrees' do
+    expect(tone).to include('One idea, all the way through', 'Answer the reader who disagrees', 'No jabs')
+    expect(critic).to include('Name the one idea that runs through the post', 'the fairest objection')
+  end
+
   it 'never lets a writer make up how Scott felt' do
     expect(tone).to include('never make one up')
     expect(critic).to include('A feeling needs to come from him')
