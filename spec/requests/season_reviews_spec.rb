@@ -38,7 +38,7 @@ RSpec.describe 'Season review', type: :request do
     end
   end
 
-  def log_links = page.css("a[href='#{new_catch_path(from: 'season_review')}']")
+  def log_links = page.css("a[href='/logbook/catches/new']")
 
   def logbook_link(**)
     sign_in user
@@ -309,6 +309,31 @@ RSpec.describe 'Season review', type: :request do
       open_season
       expect(User.where.not(season_review_seen_at: nil)).to eq([user])
       expect(other.reload.season_review_seen_at).to be_nil
+    end
+  end
+
+  # S2F-241: in the iPhone app the form must open as it does from any other log button. Hotwire Native
+  # matches path plus query, every rule that matches adds its properties, and a later one wins.
+  describe 'the log buttons in the iPhone app' do
+    def ios_properties(url)
+      matching = response.parsed_body['rules'].select do |rule|
+        rule['patterns'].any? { |pattern| Regexp.new(pattern).match?(url) }
+      end
+      matching.pluck('properties').reduce({}, :merge)
+    end
+
+    it 'both log buttons open as a modal without pull-to-refresh under the served iOS rules' do
+      3.times { log }
+      buttons = [2026, 2025].to_h do |year|
+        open_season(year)
+        [year, page.css('a').select { |link| link.text.squish.end_with?('Log a catch') }.sole['href']]
+      end
+
+      get configurations_ios_v1_path
+      buttons.each do |year, href|
+        expect(ios_properties(href))
+          .to include('context' => 'modal', 'pull_to_refresh_enabled' => false), "#{year}: #{href}"
+      end
     end
   end
 

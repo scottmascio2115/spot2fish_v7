@@ -5180,7 +5180,7 @@ test.describe('season review (S2F-240)', () => {
     await expectReadable(angler);
     await season(angler).getByRole('link', { name: /log a catch/i }).click();
     // S2F-241: the button's marker reaches the form, for the admin count.
-    await expect(angler).toHaveURL(/\/catches\/new\?from=season_review$/);
+    await expect(angler).toHaveURL(/\/logbook\/catches\/new$/);
     await expect(angler.locator('form[action="/catches"] input[type="hidden"][name="from"]')).toHaveValue('season_review');
     await saveCatch(angler, { species: 'Walleye', day: caught.iso });
 

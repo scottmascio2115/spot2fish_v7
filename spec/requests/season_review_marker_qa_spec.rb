@@ -52,7 +52,8 @@ RSpec.describe 'Season review marker', type: :request do
     sign_in user
     get season_review_path(2026)
 
-    expect(response.parsed_body.css("#season_review a[href^='#{new_catch_path}']")).to be_empty
+    expect(response.parsed_body.css('#season_review').size).to eq(1)
+    expect(response.parsed_body.css('#season_review a[href*="/catches/new"]')).to be_empty
     expect(openers).to eq([user])
   end
 
