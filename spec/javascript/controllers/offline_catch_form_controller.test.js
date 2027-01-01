@@ -598,10 +598,9 @@ describe("offline_catch_form_controller", () => {
       fill()
       noAnswer()
       await tapSave(noSignal)
-      expect(waiting()).toMatchObject([{ caught_at: "2026-06-01T06:00:00.000Z" }])
-      expect(waiting()[0]).not.toHaveProperty("caught_at_zone")
-      expect(JSON.stringify(waiting())).not.toContain("Los_Angeles")
-      expect(server.calls[0].body.catch.caught_at).toBe("2026-06-01T06:00:00.000Z")
+      // With its zone since S2F-231.
+      expect(waiting()).toMatchObject([{ caught_at: "2026-06-01T06:00:00.000Z", zone: "America/Los_Angeles" }])
+      expect(server.calls[0].body.catch).toMatchObject({ caught_at: "2026-06-01T06:00:00.000Z", caught_at_zone: "America/Los_Angeles" })
     })
 
     it("the cleared form shows the phone's time", async () => {
@@ -648,6 +647,7 @@ describe("offline_catch_form_controller", () => {
       noAnswer()
       await tapSave(noSignal)
       expect(waiting()).toMatchObject([{ caught_at: OPENED }])
+      expect(waiting()[0]).not.toHaveProperty("zone")
       expect(field("caught_at").value).toBe(OPENED)
     })
   })

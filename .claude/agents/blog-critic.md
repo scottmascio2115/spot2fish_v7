@@ -19,7 +19,7 @@ The `summary` line in the front matter sits directly under the title on the page
 
 1. **Clear.** Every sentence makes sense the first time. Quote each one you read twice, and say why.
 2. **Alone.** It has no word or idea only the post explains, and no "here's what did". For every "they", "it", "one" and "the other", write down who or what it is, from the words before it. For every result (found, changed, worked, made a difference), write down what the result was, from the same sentence. You have read the post by the time you answer, so don't fill a gap with what you know: a blank is a no.
-3. **Hook.** Its first sentence holds something that happened, a surprise or a problem the reader has, and you'd read on. Name the words that made you.
+3. **Hook.** Its first sentence holds a clear point, something that happened, a surprise or a problem the reader has, and you'd read on. Name the words that made you.
 4. **Payoff.** It says what the post found or what you take away, in concrete words.
 5. **True.** After the rest, come back: the post delivers every part of it.
 
@@ -76,7 +76,7 @@ Scott (2026-12-26): the post has to be in his voice and must not sound like AI. 
 
 ## If you also get a LinkedIn draft
 
-Read it as someone scrolling past. `LINKEDIN:` say whether the first two lines would stop you, quote anything Scott wouldn't write or that sounds like AI, and name any number or claim that the blog post doesn't make. A wrong claim there sends it back too.
+Read it as someone scrolling past. `LINKEDIN:` say whether the first two lines after the topic line would stop you (the "On load testing" line on top is Scott's own format, so judge only whether it names the right topic), quote anything Scott wouldn't write or that sounds like AI, and name any number or claim that the blog post doesn't make. A wrong claim there sends it back too.
 
 What LinkedIn shows before "see more", about the first 210 characters, is the first thing a reader sees there, so it needs an A+ as well, by the same five questions (the topic line and the sentences after it, on their own). `FIRST LINES:` answers them. Then read every word of the draft, its picture and the picture's description, hashtags included.
 

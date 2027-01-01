@@ -1661,13 +1661,34 @@ RSpec.describe AdminMetrics do
       count = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
       stats = ActiveSupport::Notifications.subscribed(count, 'sql.active_record') { metrics.catch_time_stats }
 
-      expect(stats).to eq(form: 3, form_zoned: 2, form_pct: 67)
+      expect(stats).to include(form: 3, form_zoned: 2, form_pct: 67)
       expect(queries.size).to eq(1)
+    end
+
+    # S2F-231: a late catch counts only as late, so the groups add up to all.
+    it 'catch_time_stats counts each catch once' do
+      angler = create(:user)
+      zone = 'America/New_York'
+      log_catch(angler, zone:)
+      3.times { |i| log_catch(angler, logged_via: 'bite_mode', zone: (zone if i < 2)) }
+      2.times { log_catch(angler, logged_via: 'bite_mode', sent_late: true, zone:) }
+      4.times { |i| log_catch(angler, sent_late: true, zone: (zone if i.zero?)) }
+      log_catch(angler, sent_late: true, zone:, at: now - 7.days)
+      # Too old, or not a real angler's.
+      [{ sent_late: true }, { logged_via: 'bite_mode' }].each do |attrs|
+        log_catch(angler, zone:, at: now - 7.days - 1.second, **attrs)
+        log_catch(create(:user, :smoke_test), zone:, **attrs)
+      end
+
+      stats = metrics.catch_time_stats
+      expect(stats).to eq(form: 1, form_zoned: 1, form_pct: 100, bite: 3, bite_zoned: 2, late: 7, late_zoned: 4)
+      expect(stats.values_at(:form, :bite, :late).sum).to eq(angler.catches.where(created_at: 7.days.ago..).count)
     end
 
     it 'catch_time_stats is all zeros with no form catches' do
       log_catch(create(:user), logged_via: 'bite_mode')
-      expect(metrics.catch_time_stats).to eq(form: 0, form_zoned: 0, form_pct: 0)
+      expect(metrics.catch_time_stats)
+        .to eq(form: 0, form_zoned: 0, form_pct: 0, bite: 1, bite_zoned: 0, late: 0, late_zoned: 0)
     end
   end
 

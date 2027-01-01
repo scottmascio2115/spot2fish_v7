@@ -6,9 +6,11 @@
 #   cd <old release checkout> && bundle exec rails runner <this file>
 #
 # So the data is what production holds at deploy time: rows written by the old
-# code, plus (planted with raw SQL, which is the only way to create them) the
-# rows the new constraints forbid. `db:migrate` from main then has to cope with
-# all of it unattended, and the old code has to keep working on what is left.
+# code, plus, with raw SQL, rows its code no longer writes but its schema still
+# holds. `db:migrate` from main then has to cope with all of it unattended, and
+# the old code has to keep working on what is left. (The duplicate, orphaned and
+# NULL join rows this used to plant are refused by the deployed schema itself
+# now; the upgrade path still starts from a schema that allows them.)
 #
 # Uses only models and columns the old release has. Passwords are throwaway
 # values for a throwaway database.
@@ -51,25 +53,25 @@ angler.catches.create!(fish: bass, spot: spot, caught_at: Time.utc(2026, 7, 2, 1
 # An account that will be deleted through the old code: it owns a spot, is on
 # a trip with it, and has posted.
 leaver_spot = Spot.create!(name: 'Leaver spot', lat: 26.1224, long: -80.1373, user_ids: [leaver.id])
-Trip.create!(name: 'Leaver trip', start_date: Date.new(2026, 7, 4), end_date: Date.new(2026, 7, 5),
-             user_ids: [leaver.id]).spots << leaver_spot
+leaver_trip = Trip.create!(name: 'Leaver trip', start_date: Date.new(2026, 7, 4), end_date: Date.new(2026, 7, 5),
+                           user_ids: [leaver.id])
+leaver_trip.spots << leaver_spot
 leaver.posts.create!(body: 'Post by an account that gets deleted')
 
 EmailProspect.create!(email: 'prospect@example.test')
 
-# Rows the new constraints forbid. The old schema allowed every one of them.
+# Addresses the old Emails field stored for a trip. S2F-074 drops the table, and
+# the old code must still delete that trip and that account afterwards. Skipped
+# once the deployed release's own schema no longer has the table.
 connection = ActiveRecord::Base.connection
-now = connection.quote(Time.now.utc)
-connection.execute(<<~SQL)
-  INSERT INTO user_spots (user_id, spot_id, created_at, updated_at)
-    VALUES (#{angler.id}, #{spot.id}, #{now}, #{now});
-  INSERT INTO trip_users (trip_id, user_id) VALUES (#{trip.id}, #{angler.id});
-  INSERT INTO spot_trips (trip_id, spot_id) VALUES (#{trip.id}, #{spot.id});
-  INSERT INTO spot_trips (trip_id, spot_id) VALUES (#{trip.id}, NULL), (2000000000, #{spot.id});
-  INSERT INTO trip_users (trip_id, user_id) VALUES (NULL, #{friend.id}), (#{trip.id}, 2000000000);
-  INSERT INTO email_prospects (email, email_enrolled, created_at, updated_at)
-    VALUES ('prospect@example.test', false, #{now}, #{now}), (NULL, true, #{now}, #{now});
-SQL
+if connection.table_exists?('trip_emails')
+  [trip, leaver_trip].each do |stored_for|
+    connection.execute(ActiveRecord::Base.sanitize_sql(
+                         ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
+                          "VALUES (?, 'guest@example.test', now(), now())", stored_for.id]
+                       ))
+  end
+end
 
 puts "Seeded with #{Rails.version}: #{User.count} users, #{Spot.count} spots, #{Trip.count} trips, " \
-     "#{public_spot.name.inspect} public, and the rows the new constraints forbid."
+     "#{public_spot.name.inspect} public."

@@ -186,9 +186,10 @@ RSpec.describe 'The playbook and the gate scripts' do
     end
 
     it 'has the migration guard ask for the index helpers the migration skill teaches' do
-      helpers = %w[build_lookup_index build_unique_index]
+      # Read from the skill, so a helper added there and not to the guard fails.
+      helpers = AgentDocs.skill('migration').body.scan(/\bbuild_\w+/).uniq
+      expect(helpers).to include('build_lookup_index', 'build_unique_index')
       expect(AgentDocs.read('lib/db_integrity/safe_constraints.rb')).to include(*helpers.map { |h| "def #{h}" })
-      expect(AgentDocs.skill('migration').body).to include(*helpers)
       expect(AgentDocs.agent('migration-guard').body).to include(*helpers)
     end
   end

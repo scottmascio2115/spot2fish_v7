@@ -7,3 +7,16 @@ posts_per_week: 2
 # developer portal's token tool), update LINKEDIN_ACCESS_TOKEN in the cloud
 # environment, then this date.
 token_expires: 2027-02-17
+# Every post ends with three hashtags (Scott, 2026-12-31: engaging and the same
+# from post to post): one topic that says what this post is about, then the two
+# in `always`, in that order. A new subject gets a new topic here first.
+hashtags:
+  always: ['#SoftwareEngineering', '#BuildInPublic']
+  topics:
+    - '#AIAgents'        # agents, prompts, reviews by agents
+    - '#SoftwareTesting' # TDD, mutation testing, end-to-end tests
+    - '#LoadTesting'     # traffic, slow services, capacity
+    - '#DevOps'          # deploys, rollbacks, CI, hosting
+    - '#RubyOnRails'     # Rails code and Postgres
+    - '#CareerChange'    # his path from trader to developer
+    - '#Fishing'         # a feature for anglers

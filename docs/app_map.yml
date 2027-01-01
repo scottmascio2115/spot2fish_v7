@@ -230,9 +230,8 @@ features:
     name: Trips
     summary: >-
       Group your spots into a trip with dates; members can view it and only
-      the creator can delete it. Deleting a trip also deletes any addresses
-      the old Emails field stored for it in trip_emails (no model; the table
-      is dropped by S2F-074). Members see an NWS forecast card for trips
+      the creator can delete it. The old Emails field's addresses were deleted
+      with the trip_emails table (S2F-074). Members see an NWS forecast card for trips
       under way or starting within 7 days (flag trip_forecast).
     routes: [/trips, /trips/:id, /trips/:id/forecast]
     code:
@@ -302,7 +301,8 @@ features:
       list (count of species, each with its catch count and best catch).
       Behind catch_share_link the owner's own public catches carry a Share
       button (see catch_share). Behind catch_local_time "When?" opens in the
-      phone's own time and the catch is shown on the day it was there (S2F-230).
+      phone's own time and the catch is shown on the day it was there (S2F-230),
+      as are one from bite mode and one the phone sent late (S2F-231).
       Behind season_review the logbook links to "Your 2026 on the water"
       (/logbook/:year): a private page that sums up the angler's own year
       (species, months, top spot, top baits).
@@ -482,8 +482,14 @@ features:
       catch_zone_controller.js fills in; create takes a zone whatever the flag,
       update never does, and drops a "When?" equal to what the form showed (no
       seconds, no second 1:30 AM). The zone hints at where the angler is: it is on
-      no page but the angler's own new form, in no JSON answer and filtered from logs.
-      Bite mode and the phone's queue don't keep it yet (S2F-231).
+      no page but the angler's own new form and bite page, in no JSON answer or
+      address, and filtered from logs.
+      Bite mode (S2F-231): each form that logs a fish carries the same blank field,
+      never Change bait (a GET, its fields go into the address); the server's time
+      stays now, or the phone's. The queue keeps the zone in an entry's `zone`,
+      absent without one (entries from before S2F-231, no JavaScript, flag off),
+      and sends it in the body only. The waiting card shows a time in its
+      own zone, in the phone's when the browser doesn't know that zone.
       Bite-mode bait (S2F-041): the `bait` param the page carries on every form
       (stripped, max 100, blank = none), else BiteModeSession#last_bait, which
       only takes a bait caught in the last 12 hours (BAIT_WINDOW) or logged
@@ -1129,9 +1135,10 @@ features:
       Catch times panel (S2F-230, the catch_local_time metric):
       admin/dashboard/_catch_times, right after the catches sent late panel,
       renders AdminMetrics#catch_time_stats (one aggregate query, last 7 days,
-      AnglerActivity.anglers only: catches from the form, not bite mode or sent
-      late, how many have a time zone, form_pct a whole percent, 0 with none) on
-      every dashboard load, whatever the flag stage. Never which zones.
+      AnglerActivity.anglers only: catches from the form, from bite mode and sent
+      late, each catch in one group, late first; how many of each have a time
+      zone; form_pct a whole percent, 0 with none) on every dashboard load,
+      whatever the flag stage. Never which zones.
       What works here panel: spot_patterns_seen_at + logged_via spot_patterns
       (S2F-062: admin/dashboard/_spot_patterns renders
       AdminMetrics#spot_patterns_stats, two aggregate queries, last 7 days,

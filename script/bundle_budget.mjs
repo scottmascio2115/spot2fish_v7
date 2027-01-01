@@ -36,8 +36,10 @@ export const BUDGETS = {
   // survive a filter), which adds about 200 B after its listeners moved to the
   // page's HTML. +100 for S2F-233, which adds 55 B (a quick Back keeps the
   // reader's place) on top of S2F-230 (catch times in the angler's zone), merged
-  // first, which alone leaves 3 B under the old limit.
-  "application.js": 167_200,
+  // first, which alone leaves 3 B under the old limit. +100 for S2F-231, which
+  // adds 55 B (bite mode and waiting catches keep the angler's zone): 7 B over
+  // the old limit after trimming.
+  "application.js": 167_300,
   "admin.js": 100_000,       // admin layout only: Chart.js, Chartkick, date adapter
   "abraham.js": 19_500,      // onboarding tour runtime: Shepherd
   "frame_missing.js": 300,

@@ -147,13 +147,25 @@ export async function retype(page: Page, selector: string, text: string): Promis
 // is and select nothing (reproduced locally, about one time in six, with the
 // select near the bottom of the viewport). So open it, wait for its public
 // `opened` event (fired after the animations), then click.
+//
+// Then wait for its `closed` event too. The menu shrinks as it closes, and for
+// a moment before it is hidden it is back at full height, over whatever is
+// below the select. Playwright checks what it hits only as the mouse goes down:
+// a click made meanwhile can go down on a button below and come up on the menu,
+// and the button never gets it (a trip's "Add Spot", CI run 53062472263).
 export async function chooseOption(select: Locator, option: Locator): Promise<void> {
-  const opened = select.evaluate((element) => new Promise<void>((resolve) => {
-    element.addEventListener('opened', () => resolve(), { once: true });
-  }));
+  const heard = (name: 'opened' | 'closed') => select.evaluateHandle((element, type) => {
+    const fired = new Promise<void>((resolve) => {
+      element.addEventListener(type, () => resolve(), { once: true });
+    });
+    return { fired };
+  }, name);
+  const opened = await heard('opened');
   await select.click();
-  await opened;
+  await opened.evaluate(({ fired }) => fired);
+  const closed = await heard('closed');
   await option.click();
+  await closed.evaluate(({ fired }) => fired);
 }
 
 // Clicks a Turbo form's submit control once and proves the click started a
