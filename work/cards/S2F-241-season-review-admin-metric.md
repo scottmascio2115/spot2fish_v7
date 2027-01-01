@@ -112,6 +112,8 @@ PR: https://github.com/scottmascio2115/spot2fish_v7/pull/512, head `f25d8c954707
 - `CatchesController#from_link` picks from `FROM_LINKS`, so the raw param never reaches `@from` or `logged_via`. `spot_patterns` behaves as before; its existing examples are unchanged.
 - The card does not name the panel's tile labels. I chose "Anglers who opened it", "Catches from its link", "Anglers who logged from it" and "Openers who logged".
 
+**Finding 1 after the catch-up, 2027-01-01, head `832dc738c8c8b35917099d5977527ffca57301f2`:** fixed. `migration_roundtrip.rb` seeds `users.season_review_seen_at` on one of its two users, lists it in `droppable_values` and reports it in `added_columns_left`; `rollback_roundtrip_spec.rb` expects 1 before, 0 after and no column left after `down`. Both outdated "today" comments corrected, and the one about "the one newer migration". `db/rollback_safety.yml` and the runbook (it points at the spec) are unchanged. Red first: `bin/rspec spec/migrations/rollback_roundtrip_spec.rb`, 7 examples, 2 failures: `expected: {"users.season_review_seen_at" => 1} got: {}` and `added_columns_left` missing. Then `spec/migrations` and `spec/upgrade_path`: 177 examples, 0 failures; `bin/rubocop`, `bin/lint`, `bin/app-map --check` passed; `bin/risk-score`: no hard stop. `CI gate` on this head: not finished at hand-off.
+
 ## Review
 Verdict: approve
 
@@ -190,3 +192,6 @@ Catch-up: not clean
 - `script/rollback_safety/migration_roundtrip.rb` asks that a column dropped by a newer migration's `down` be seeded and listed in `droppable_values`. `users.season_review_seen_at` now qualifies (`deployed_schema_version` is 20261228090000) and is not listed. Nothing fails; the comments there and in `rollback_roundtrip_spec.rb` ("the one newer migration") are out of date.
 
 History: none (first round).
+
+## Findings after the catch-up
+1. `script/rollback_safety/migration_roundtrip.rb`: its own rule says a column that a newer migration's `down` drops is set in `seed` and listed in `droppable_values`. `users.season_review_seen_at` now qualifies. Follow the rule, update the expectations in `spec/migrations/rollback_roundtrip_spec.rb` (stricter, never looser) and correct the two comments that say "None today". Leave `db/rollback_safety.yml` alone.
