@@ -25,6 +25,13 @@ module CatchesHelper
     SeasonReview.linked_year(current_user)
   end
 
+  # Whether the logbook links to "Your baits" (S2F-250), by the season link's
+  # rules. It does not ask whether any catch has a bait: the page says where to
+  # add one.
+  def my_baits_link?(catches)
+    !turbo_frame_request? && catches.any? && FeatureFlag.enabled?(:my_baits, current_user)
+  end
+
   # The cards a create/update/destroy stream replaces because their PB status
   # changed, other than the one the stream already renders.
   def personal_best_replacements

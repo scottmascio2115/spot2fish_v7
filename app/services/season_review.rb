@@ -13,6 +13,8 @@ class SeasonReview
   TOP_BAITS = 3
   # Catches a spot needs before the page calls it the top one.
   TOP_SPOT_AT = 2
+  # How often an angler's "opened" marker may be rewritten (S2F-241).
+  SEEN_THROTTLE = 1.hour
   COLUMNS = %i[id spot_id bait_used caught_at caught_at_zone].freeze
 
   Row = Struct.new(*COLUMNS)
@@ -29,6 +31,17 @@ class SeasonReview
     today = Date.current
     last_year = today.year - 1
     today.month <= 2 && new(user, last_year).any? ? last_year : today.year
+  end
+
+  # Records that `user` opened a season page, for the admin Season review panel
+  # (S2F-241): users.season_review_seen_at, written at most once per
+  # SEEN_THROTTLE and without bumping updated_at. Only
+  # SeasonReviewsController#show calls it, once the page is going to render.
+  def self.mark_shown!(user, now: Time.current)
+    seen_at = user.season_review_seen_at
+    return if seen_at && seen_at > now - SEEN_THROTTLE
+
+    user.update_column(:season_review_seen_at, now)
   end
 
   attr_reader :year
