@@ -1,7 +1,7 @@
 ---
 id: S2F-241
 title: Admins see how many anglers opened their season page and how many catches were logged from it
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-037
 branch: card/S2F-241-season-review-admin-metric
 depends_on: [S2F-240]   # the page, its log button and the flag must be on main
@@ -311,3 +311,6 @@ History: 2027-01-01, `832dc738`: pass, no findings. 2027-01-01, `2024b4dc`: pass
 
 ## Privacy
 Verdict: pass (privacy-auditor, 2024b4dc vs becd75fa, static read; earlier round 832dc738 also clean). No findings (0 high, 0 medium, 0 low): only the signed-in angler's own row is written, `from` is matched against a fixed list, /admin shows counts only.
+
+## Release
+- 2027-01-02: PR 512 (2024b4dc) shipped inside PR 520 (9bdea374), live as v348 since 14:34Z. The merge-queue thread ran the watch: post-deploy gate and main's CI gate green, 30-minute Sentry watch healthy (weak evidence while I-163 is open). Rollback leaves the column in place.
