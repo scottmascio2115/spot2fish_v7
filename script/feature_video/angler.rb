@@ -19,16 +19,15 @@ AbrahamHistory.find_or_create_by!(creator_id: angler.id, controller_name: 'feed'
                                   tour_name: 'skipper_intro')
 
 angler.catches.destroy_all
-spots = [['Lily Pad Cove', 40.2, -82.95], ['North Shore Dock', 40.18, -82.94]].map do |name, lat, long|
-  Spot.find_by(seed_key: "video:#{name}") ||
-    Spot.create!(seed_key: "video:#{name}", name:, lat:, long:, city: 'Westerville', state: 'Ohio',
-                 country: 'United States', visibility: :private_spot, freshwater: true)
-        .tap { |spot| angler.spots << spot }
+angler.spots.destroy_all
+spots = [['Lily Pad Cove', 26.9512, -80.8034], ['Tall Reeds Point', 27.0123, -80.8451]].map do |name, lat, long|
+  Spot.create!(name:, lat:, long:, city: 'Okeechobee', state: 'Florida', country: 'United States',
+               visibility: :private_spot, freshwater: true).tap { |spot| angler.spots << spot }
 end
 
 # Newest first; the last one is a few hours old, so the logbook looks used.
 catches = [['Largemouth Bass', 'Green pumpkin worm', 0], ['Largemouth Bass', 'Spinnerbait', 0],
-           ['Bluegill', 'Nightcrawler', 1], ['Walleye', 'Jig and minnow', 1],
+           ['Bluegill', 'Nightcrawler', 1], ['Channel Catfish', 'Cut bait', 1],
            ['Largemouth Bass', 'Green pumpkin worm', 0], ['Bluegill', 'Nightcrawler', 1],
            ['Largemouth Bass', 'Green pumpkin worm', 0]]
 catches.each_with_index do |(species, bait, spot), i|

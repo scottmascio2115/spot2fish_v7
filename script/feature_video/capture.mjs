@@ -8,6 +8,7 @@
 //   await p.tap("open", p.page.getByRole("link", { name: "Bite mode" }))
 //   await p.page.waitForSelector(".m3-bite-mode")
 //   await p.shot("start")
+//   await p.mark("tally", p.page.locator("#bite_tally"))  // a box to highlight
 //   await p.close()                                       // screens.json, points.json
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -63,6 +64,11 @@ export async function phone(dir, { url = "http://localhost:3000", email = "sam.c
     points[name] = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
     await locator.click()
   }
+  // Remembers where something is on the screen (for `highlights`).
+  const mark = async (name, locator) => {
+    const { x, y, width, height } = await locator.boundingBox()
+    points[name] = { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) }
+  }
   const close = async () => {
     writeFileSync(join(dir, "screens.json"), JSON.stringify(screens, null, 1))
     writeFileSync(join(dir, "points.json"), JSON.stringify(points, null, 1))
@@ -74,5 +80,5 @@ export async function phone(dir, { url = "http://localhost:3000", email = "sam.c
   await page.fill("input[type=password]", password)
   await page.press("input[type=password]", "Enter")
   await page.waitForURL((to) => !to.pathname.includes("sign_in"))
-  return { page, visit, shot, tap, close }
+  return { page, visit, shot, tap, mark, close }
 }

@@ -54,6 +54,14 @@ describe("the feature video timeline", () => {
       .toEqual(["tap at 2 s is off the screen", "tap at 7 s is behind the end card"])
   })
 
+  it("keeps highlights on the screen and gone before the end card", () => {
+    const box = { from: 3, to: 5, x: 20, y: 200, width: 300, height: 60 }
+    expect(found({ highlights: [box] })).toEqual([])
+    expect(found({ highlights: [{ ...box, width: 380 }, { ...box, to: 8 }] })).toEqual([
+      "highlight at 3 s is off the screen", "highlight at 3 s has to end after it starts, before the end card",
+    ])
+  })
+
   it("refuses a screen whose text was never recorded, so no one could have read it", () => {
     expect(found({}, { screens: { spot: [] } }))
       .toEqual(["shot at 3 s: start was not taken with capture.mjs, so its text was not recorded"])

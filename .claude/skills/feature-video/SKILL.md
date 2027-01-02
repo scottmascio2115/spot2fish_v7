@@ -10,7 +10,7 @@ Scott asked for this on 2027-01-02. When a feature anglers can see reaches every
 `$ARGUMENTS` is a flag name from `docs/feature_flags.yml`. Drafts live in `/mnt/project-files/feature-videos/<flag>/`, the folder `bin/flag announce` checks.
 
 1. **Is it a video?** Read the flag's entry, its views and its card. Every new thing an angler can see or do gets one. Only a change nobody would notice (a fix, a safety prompt, a corrected time) doesn't: write one line with the reason to `skipped.md` in that folder, say so in the run summary so Scott can ask for it anyway, and stop.
-2. **Set up.** Boot the app with the flag on (`FEATURE_<NAME>=on`, `.claude/skills/run-app`) on a development database, and run `bin/rails runner script/feature_video/angler.rb`. Start `bin/feature-video setup` at the same time. Work in `/tmp/feature-videos/<flag>/`.
+2. **Set up.** Boot the app (`.claude/skills/run-app`) with `FEATURE_<NAME>=on` for this flag and every other one `bin/flag status` shows as `on`, or the screens show forms anglers no longer see, on a development database, and run `bin/rails runner script/feature_video/angler.rb`. Start `bin/feature-video setup` at the same time. Work in `/tmp/feature-videos/<flag>/`.
 3. **Made-up data** (Scott, 2027-01-02: it must look realistic and not be offensive in any way). Use the angler, spots and baits `script/feature_video/angler.rb` makes. Anything you add follows the rules at the top of that file: plain and believable, sizes and seasons a real angler would log, no jokes, double meanings, slurs, politics, alcohol or drugs, and no real person, business, tribe or known fishing spot. Seeded users and their posts don't belong in the picture, and neither do photos of people.
 4. **Film it.** Write a short script with `script/feature_video/capture.mjs` (its header shows how). Walk the feature the way an angler would, and take a shot after every step. Maps stay out of the picture: their tiles don't load here.
 5. **Write `video.json`** (format below). Hook first: the moment on the water this is for. Then about six short lines, one idea each, in an angler's words. Say only what the screens show and the code does, for anglers it is on for today; read the code before promising "private", "offline" or "automatic". Write "Spot to Fish" in `say`, "Spot2Fish" in captions.
@@ -31,10 +31,11 @@ Times are seconds; the whole video is at most 30, and the end card gets the last
   "lines": [{ "at": 0.2, "say": "The fish are biting. Nobody wants to stop and fill in a form." }],
   "captions": [{ "at": 0, "text": "The fish are biting. Nobody wants to stop and fill in a form." }],
   "shots": [{ "at": 0, "image": "form", "top": 480 }, { "at": 7.9, "image": "start", "scroll": 98, "top": 336 }],
-  "taps": [{ "at": 7.6, "x": 305, "y": 134 }]
+  "taps": [{ "at": 7.6, "x": 305, "y": 134 }],
+  "highlights": [{ "from": 10.4, "to": 13, "x": 36, "y": 270, "width": 318, "height": 56 }]
 }
 ```
 
 - `top` is where the phone starts on the 1080 x 1350 picture: 336 under a two-line caption, 480 to 565 under a longer one. Text in a caption must end above it.
-- `scroll` hides that many points of the screen's top, for the app's own bar. `x` and `y` come from `points.json`. A tap comes about 0.2 s before the shot it leads to.
+- `scroll` hides that many points of the screen's top, for the app's own bar. `x` and `y` come from `points.json`. `highlights` (optional) draw a box around something to read, from `mark`. A tap comes about 0.2 s before the shot it leads to.
 - The voice is fixed in `script/feature_video/voice.py`. A paid voice needs Scott's yes.

@@ -15,7 +15,7 @@ const rising = (list) => list.every((item, i) => i === 0 || item.at > list[i - 1
 // { image name: [lines of visible text] }, written by capture.mjs.
 export function problems(video, { spoken, screens }) {
   const found = []
-  const { lines, captions, shots, taps = [], end, length } = video
+  const { lines, captions, shots, taps = [], highlights = [], end, length } = video
 
   for (const [name, list] of Object.entries({ captions, shots })) {
     if (list[0]?.at !== 0) found.push(`${name} have to start at 0`)
@@ -42,6 +42,10 @@ export function problems(video, { spoken, screens }) {
   for (const { at, x, y } of taps) {
     if (!(x >= 0 && x <= SCREEN.width && y >= 0)) found.push(`tap at ${at} s is off the screen`)
     if (at >= end) found.push(`tap at ${at} s is behind the end card`)
+  }
+  for (const { from, to, x, y, width, height } of highlights) {
+    if (!(from < to && to <= end)) found.push(`highlight at ${from} s has to end after it starts, before the end card`)
+    if (!(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= SCREEN.width)) found.push(`highlight at ${from} s is off the screen`)
   }
   for (const image of new Set(shots.map((shot) => shot.image))) {
     for (const text of screens[image] ?? []) {
