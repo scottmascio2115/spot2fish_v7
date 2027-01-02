@@ -2505,3 +2505,23 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: the phone sends its time zone with the location, as the catch form already does (`CatchTime`), and the name uses it, with a request spec for an evening mark. Then add `app/controllers/spots_controller.rb` to `config/mutation.yml`; the seven mistakes that make no difference, with their reasons, are in the pull request of that run. Small and nearby: `catch_ids` holding an object instead of an id answers 500 after the spot is saved (`selected_catch_ids`); only a hand-built request can send that.
 - Value: medium  ·  Effort: S
 - Risks: none. Touches schema: no. iOS: the same web button in the shell.
+
+## I-342: The "Trophy Case" hint on the catch form breaks into three narrow columns
+- Kind: health
+- Source: qa and visual-reviewer (S2F-251)
+- Status: new
+- Problem: on the catch form the "Trophy Case" hint is laid out as three columns, on phones and on desktop, so the sentence is hard to read.
+- Evidence: seen by hand on main 9bdea374, 2027-01-02; S2F-251 `## QA` and `## Visual`.
+- Proposal: make the hint one block of text with existing classes, and check it at 390 px.
+- Value: low  ·  Effort: S
+- Risks: none. Touches schema: no. iOS: no.
+
+## I-343: The rollback check boots an older release than the one production runs
+- Kind: health
+- Source: migration-guard (S2F-251)
+- Status: new
+- Problem: `db/rollback_safety.yml` names release 3155ec72 with schema 20261228090000, while production runs 9bdea374 with schema 20261231100000. The "Old release on the new schema" check so proves less than it says. `DEPLOYED_SHA` in `bin/ci-upgrade-path` may be behind too (not checked).
+- Evidence: S2F-251 `## Migrations`, `bin/release-watch current`, 2027-01-02.
+- Proposal: move the values to the live release now, and have something remind us or do it after each release with a migration. Overlaps I-206.
+- Value: medium  ·  Effort: S
+- Risks: touches release safety files; check first whether they count as the loop's own gates. Touches schema: no. iOS: no.

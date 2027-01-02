@@ -1,7 +1,7 @@
 ---
 id: S2F-251
 title: Admins see how many anglers opened "Your baits" and how many catches were logged from it
-status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-251-my-baits-admin-metric
 depends_on: [S2F-241, S2F-250]   # S2F-241 (PR 512) brings FROM_LINKS and link_counts and holds the schema slot; S2F-250 brings the page and the flag
@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [migration, admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
-risk: null
+risk: auto_merge/high
 pr: 523
 ---
 
@@ -103,3 +103,112 @@ For the reviewer:
 - `season_review_stats` and `my_baits_stats` share a private `logbook_page_stats` instead of a copy, and the window constant is now `LOGBOOK_PAGE_WINDOW`. The `season_review_stats` examples are untouched and pass.
 - `script/rollback_safety/migration_roundtrip.rb` and its spec also list the new column (not named in the card): that spec pins what `down` destroys.
 - `log_links` in `spec/requests/my_baits_spec.rb` now matches any link to a `/catches/new` address, so the suspended-angler example still catches every log button.
+
+## Review
+Verdict: approve
+
+Round 1, 2027-01-02, `9bdea3742a97a9e46a33ae3a9486cb1b3fa6a61d..db5886ade0cb395aa26f1a9ed0e64111f56acc59`. No blocking findings.
+
+CI: `CI gate` was still running when this was written (Playwright e2e and RSpec non-system unfinished; nothing red). This verdict covers the code only: the gate must be green on `db5886ad` before merge.
+
+The two questions put to this review:
+- **Route `/logbook/baits/catches/new` instead of `?from=my_baits`: accepted.** The card's notes say to follow `main` where PR 512 changed the link, and `main` has exactly this pattern (`new_season_catch`). The reason holds: the served and the bundled iOS rules both end in `/catches/new$` and match path plus query, so the card's link would not open as a modal. It is the same `catches#new` behind the same sign-in and terms checks, reads no id, and is the plain form with the flag off. The route's `from` wins over the query. Both route sweeps (location privacy, native variant) include it, and a spec checks the button against the served rules.
+- **`script/rollback_safety/migration_roundtrip.rb`: weakens nothing.** It lists the new column in the three places `season_review_seen_at` already was: a seeded value, `droppable_values`, and the columns that must be gone after `down`. The inline array became the constant `ADDED_COLUMNS`; the old entry is still in it. No comparison, abort or row count changed, and the spec's expectations grew from one column to two, still exact. The script's own comment on `seed` asks for this edit, so the card should have named it. `db/rollback_safety.yml` and the workflow are untouched.
+
+What was checked:
+- Run by the reviewer on the head: the specs for every criterion, the round trip, all of `spec/routing` and `hotwire_native_spec`: 1703 examples, 0 failures. `bin/app-map --check` and `bin/migration-guard` pass. Playwright was read, not run.
+- Recording: after the flag check, one `update_column`, one-hour edge covered on both sides; nothing recorded on a 404, signed out or before the terms.
+- `logbook_page_stats` is the old `season_review_stats` body with the marker and column as arguments, both from literals. Same window, scope and two queries; the season examples are unchanged.
+- Edited existing specs, none loosened: panel order still checks each exact next panel; `log_links` matches more links than before; the `LOGGED_VIA` list and `verify_data_spec` gain the value and the column.
+- Migration: nullable, no default, lock retries, reversible; `schema.rb` changes only the version and the column.
+- Red first: `5118204b` holds tests only, before `34fd2942`.
+
+Review-only principles: 1 ok, 2 n/a, 3 n/a (no check disabled), 4 n/a, 5 ok (failed save re-renders as before), 6 n/a, 7 ok, 8 ok (no backfill), 9 ok, 10 n/a (own page and admin counts only), 11 ok (existing panel markup, journeys run on desktop and mobile), 12 ok (the PR text's only name is the thread attribution header)
+
+Optional:
+1. `script/rollback_safety/migration_roundtrip.rb:58`: "One of the two" means the two users, but now sits above two columns. "One of the two users" would be clearer.
+
+## QA
+Round 1, 2027-01-02, head `db5886ad`. No tests added, nothing pushed: every criterion already had a named example that would fail if the behaviour broke (judged by reading, not by running mutants).
+
+By hand: the app in development on the branch's schema, seeded QA fixtures, `FEATURE_MY_BAITS=on`, Chromium at 1280 px and as a Pixel 7; a second server with the flag off. Servers stopped, scratch database dropped.
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | pass | The four named request examples and the `mark_shown!` unit example. By hand: QA Angler opening the page took "Anglers who opened it" from 0 to 1, and reopening it did not add another; flag off gave a 404 and the column stayed NULL. One-hour edge covered on both sides in `my_baits_spec.rb`. |
+| 2 | pass | The named request and unit examples; journey "my baits" in CI's Playwright run. By hand: button opens `/logbook/baits/catches/new`, form carries `from=my_baits`; saved directly (desktop) and after a 422 for an empty date (phone and desktop), all three rows `logged_via = my_baits`. The browser blocks an empty date itself, so the script lifted that check to reach the server's refusal. Flag off: no marker in the form at either address. |
+| 3 | pass | The named panel and metrics examples (28-day edge on both sides, accounts excluded, 2 queries); admin journey in CI. By hand as QA Admin: 0/0/0/0%, then 1/0/0/0% after an opening, 1/1/1/100% after a catch, 2/2/2/100% (read on the phone), 2/3/2/100%. No sideways scroll on either width; panel also shows with the flag off. Screenshot: `/mnt/project-files/my-baits/admin-panel.png`. |
+| 4 | pass | By hand: QA Angler (desktop) and QA Friend (phone) are sent from `/admin` to `/`, no panel; signed out goes to sign-in, as do both baits addresses. Existing request example; `e2e/pages.spec.ts` in CI. |
+| 5 | pass | Migration and `verify_data` specs, `bin/migration-guard`; CI "Deployed schema migrates to this commit" and "Old release on the new schema" green. |
+
+Ran: the nine spec files for the criteria at the normal clock and with `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day (537 examples, 0 failures each); `bin/verify --fast` passed; `bin/spec-for` over the card's files: 4291 examples, 0 failures, 64 pending (all need Azurite, which is not running here; CI's Azurite jobs are green). `CI gate` is green on `db5886ad`, with Tests accompany code, RSpec (changed-lines coverage) and the mutation shards. Playwright was not rerun locally. The full `bin/verify` was not run.
+
+Notes, not blocking:
+- "Openers who logged" can pass 100%, as the card decided (nothing capped): someone can log from the link without an opening in the window.
+- Not from this card: on a phone the "Trophy Case" hint on the catch form breaks into three narrow columns. The form is unchanged here; worth an idea.
+
+Verdict: pass
+
+## Risk
+Verdict: auto_merge
+
+Round 1, 2027-01-02, head `db5886ad`, base `origin/main` `9bdea374`. `bin/risk-score` exit 0 (`tmp/risk-S2F-251.json` in the worktree).
+
+- Tier: high, 50 structural points: schema 15 (migration 20270102100000, `db/schema.rb`), routes 5 (`config/routes.rb`), admin 5 (`admin_metrics.rb`, dashboard `_my_baits` and `index`), size 25 (696 lines, 26 files).
+- Changed-line coverage: 100% (16/16); the tier needs 95%.
+- Gaps: none.
+- Hard stops: none.
+- Specs: local `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome): 7724 examples, 0 failures, 64 pending. System specs rest on CI's "RSpec (system)", green on this head.
+- CI: `CI gate` success on `db5886ad`; no failed check.
+- Raise check: nothing raised. The new address `/logbook/baits/catches/new` is the signed-in `catches#new` form and is in the location privacy and native variant sweeps. The admin panel shows counts only. The edits to `script/rollback_safety/migration_roundtrip.rb` and `script/upgrade_path/verify_data.rb` only list the new column; neither path is in `gate_integrity`.
+
+## Migrations
+Verdict: pass
+
+2027-01-02, head `db5886ad`, against origin/main `9bdea374`. One migration, `db/migrate/20270102100000_add_my_baits_seen_at_to_users.rb`.
+
+Script: `bin/migration-guard --base origin/main` exit 0, "pass (1 migration(s))", no findings.
+
+Read by hand: one nullable `users.my_baits_seen_at` datetime, no default, index or backfill; `with_lock_retries`, `disable_ddl_transaction!`, `if_not_exists` / `if_exists`. Its version is newer than main's newest (`20261231100000`). The code on main works on the new schema (expand only; judged by reading). `verify_data.rb` gains only the new column.
+
+Findings (1, not blocking):
+1. `db/rollback_safety.yml:12-13`: the baseline is still `3155ec72` / `20261228090000`, while `bin/release-watch current` shows production on `9bdea374` (schema `20261231100000`). So the green "Old release on the new schema" check booted an older release than the one a rollback would return to. Not unsafe here (an extra nullable column does not affect `9bdea374`). Safe pattern: move both values to the live release, as the file's own comment says, and `DEPLOYED_SHA` in `bin/ci-upgrade-path` with it (not checked).
+
+Round trip (scratch database `spot2fish_guard_s2f_251`, base = main's `schema.rb`):
+
+| Step | Result |
+| --- | --- |
+| drop, create, load main's schema | pass |
+| `db:migrate` | pass |
+| committed `schema.rb` matches | pass (no diff) |
+| `db:rollback STEP=1` | pass |
+| rolled-back dump against main's (version line aside) | pass (empty diff) |
+| `db:migrate` again, `schema.rb` clean | pass |
+| extra: version row deleted, migrate again with the column present | pass (no-op, no diff) |
+
+Also: the migration, rollback round-trip and `verify_data` specs, 44 examples, 0 failures (`spot2fish_guard_s2f_251_spec`). Both scratch databases and the worktree are removed.
+
+## Visual
+Round 1, 2027-01-02, head `db5886ad` against main `9bdea374`. Own worktree, scratch database and port 3061, all removed.
+
+Covered: `/admin` and `/logbook/baits` (QA Angler with two baits, QA Friend with none), at 1280 px and as a Pixel 7 (412 px), light; the new panel also in dark at both widths. `FEATURE_MY_BAITS=on`. Only these pages, as asked: the default page list was not run. Compared with zero pixels of tolerance; main against itself was identical, and the two branch runs gave the same result. Map tiles are blocked here and charts are masked, so neither was compared.
+
+| Page | Difference | Class |
+| --- | --- | --- |
+| `/logbook/baits`, with baits and without, both widths | none, pixel identical (criterion 1, "the page looks the same") | none |
+| `/admin`, both widths | the new "My baits" panel between Season review and Bite reports; the page is 246 px longer on desktop, 383 px on the phone | intended: criterion 3, "`/admin` has a \"My baits\" panel for the last 28 days" |
+| `/admin` with the new panel hidden, both widths | none, pixel identical: everything below the panel only moved down | none |
+
+The panel, looked at with zeros and with filled-in numbers (23 / 21 / 7 / 30%): its tiles have the same positions and sizes as Season review's (four in a row on desktop, two by two on the phone), no clipped text, no sideways scroll, and a text contrast of at least 5.9:1 in light and 8.9:1 in dark. On both baits pages "Log a catch" keeps its filled button style and opens the catch form.
+
+Not from this card, not blocking: on a phone "Anglers who logged from it" wraps with "it" alone on the second line, as in Season review. The "Trophy Case" hint on the catch form breaks into three columns, on desktop too (QA noted it on the phone); the form is unchanged here.
+
+Screenshots: `/home/user/spot2fish_v7/tmp/visual/S2F-251/` (`desktop-` and `mobile-` `panel-light.png`, `panel-dark.png`, `baits-qa-angler.png`, `baits-qa-friend.png`, `form-qa-angler.png`, `form-qa-friend.png`; expected, actual and diff for `/admin` under `results/`).
+
+Verdict: pass
+
+## Privacy
+Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 9bdea374..db5886ad, read only, no specs run.
+- New route `/logbook/baits/catches/new`: the existing `catches#new`, same sign-in and terms; `spot_id` still looked up only among the angler's own spots; `from` comes only from the `FROM_LINKS` list with its flag on; `catch_params` does not permit `logged_via`.
+- `users.my_baits_seen_at`: written only for the signed-in angler, after the flag check; read only by the throttle and the admin count.
+- Admin panel: counts only, no names, emails, spots, coordinates or bait text.
