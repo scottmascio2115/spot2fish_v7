@@ -1081,6 +1081,9 @@ RSpec.describe 'Admin', type: :request do
         # Rendered right after the smart catch form panel.
         ids = response.parsed_body.css('section.admin-section').pluck('id')
         expect(ids.index('personal-bests')).to eq(ids.index('smart-catch-form') + 1)
+        # Then the season review panel (S2F-241), then the bite reports.
+        expect(ids.index('season-review')).to eq(ids.index('personal-bests') + 1)
+        expect(ids.index('bite-reports')).to eq(ids.index('season-review') + 1)
       end
 
       it 'personal bests panel shows zeros with no catches' do
@@ -1148,6 +1151,102 @@ RSpec.describe 'Admin', type: :request do
 
         expect(response).to redirect_to(new_user_session_path)
         expect(response.body).not_to include('Personal bests')
+      end
+    end
+
+    # Season review (S2F-241): admin-only, shown whatever the season_review flag stage.
+    describe 'the season review section on the dashboard' do
+      include ActiveSupport::Testing::TimeHelpers
+
+      let(:now) { Time.zone.local(2026, 12, 30, 12) }
+
+      around { |example| travel_to(now) { example.run } }
+
+      def section
+        response.parsed_body.at_css('#season-review')
+      end
+
+      def tiles
+        section.css('.admin-metric').to_h do |tile|
+          [tile.at_css('.admin-metric__label').text.strip, tile.at_css('.admin-metric__value').text.strip]
+        end
+      end
+
+      def opened(**attrs)
+        create(:user, **attrs).tap { |angler| angler.update_column(:season_review_seen_at, now - 20.days) }
+      end
+
+      it 'dashboard shows the season review panel' do
+        logger = opened
+        2.times { opened }
+        create_list(:catch, 2, :spotless, user: logger, created_at: now - 20.days, logged_via: 'season_review')
+        create(:catch, :spotless, user: logger, created_at: now - 1.day)
+
+        get admin_root_path
+
+        expect(response).to have_http_status(:ok)
+        expect(section.at_css('.admin-section__title').text.strip).to eq('Season review')
+        expect(section.at_css('.admin-chart__hint').text.squish).to eq(
+          'Anglers who opened their season page, and catches logged from its Log a catch button, in the last ' \
+          '28 days. A catch kept on the phone without signal is not marked. Excludes test and house accounts.'
+        )
+        expect(tiles).to eq(
+          'Anglers who opened it' => '3', 'Catches from its link' => '2',
+          'Anglers who logged from it' => '1', 'Openers who logged' => '33%'
+        )
+      end
+
+      it 'season review panel shows zeros with season_review off' do
+        allow(FeatureFlag).to receive(:enabled?).and_call_original
+        allow(FeatureFlag).to receive(:enabled?).with(:season_review, anything).and_return(false)
+
+        get admin_root_path
+
+        expect(tiles).to eq(
+          'Anglers who opened it' => '0', 'Catches from its link' => '0',
+          'Anglers who logged from it' => '0', 'Openers who logged' => '0%'
+        )
+      end
+
+      it 'season review panel shows counts only' do
+        angler = opened(display_name: 'SeasonName', email: 'season@example.com')
+        spot = create(:spot, users: [angler], name: 'Hidden Honey Hole', lat: 28.123456, long: -81.654321)
+        create(:catch, user: angler, spot: spot, created_at: now - 1.day, logged_via: 'season_review')
+
+        get admin_root_path
+
+        expect(tiles['Catches from its link']).to eq('1')
+        html = section.to_html
+        expect(html).not_to include(angler.display_name, angler.email, "/profiles/#{angler.id}")
+        expect(html).not_to include(spot.name, '28.12', '-81.65', "/spots/#{spot.id}")
+        expect(section.css('a, table, tr, li')).to be_empty
+      end
+
+      # The whole path: a member opens the page, follows its button and saves.
+      it 'counts a member who opened the page and logged a catch from it' do
+        sign_out admin
+        member = create(:user)
+        sign_in member
+        get season_review_path(2026)
+        get response.parsed_body.at_css('#season_review a.m3-btn--filled')['href']
+        from = response.parsed_body.at_css('input[name="from"]')['value']
+        post catches_path, params: { from: from, catch: { fish_id: create(:fish).id, caught_at: now.iso8601 } }
+        sign_out member
+        sign_in admin
+
+        get admin_root_path
+
+        expect(tiles.values).to eq(%w[1 1 1 100%])
+      end
+
+      it 'refuses the dashboard, season review included, to a member' do
+        sign_out admin
+        sign_in create(:user)
+
+        get admin_root_path
+
+        expect(response).to redirect_to(root_path)
+        expect(response.body).not_to include('Season review')
       end
     end
 
@@ -1337,6 +1436,14 @@ RSpec.describe 'Admin', type: :request do
       # 4 counted views, plus the 20 estimated for /agentic-flow before counting.
       cells = response.parsed_body.css('#blog-views tfoot tr').children.map { |cell| cell.text.strip }.compact_blank
       expect(cells).to eq(%w[Total 24 3])
+      expect(response.parsed_body.at_css('#blog-views-chart').text).to include('All-time views over time', '24]')
+    end
+
+    it 'leaves the blog views chart out before the first view' do
+      get admin_root_path
+
+      expect(response.parsed_body.at_css('#blog-views')).to be_present
+      expect(response.parsed_body.at_css('#blog-views-chart')).to be_nil
     end
 
     # Shared catch signups (S2F-164): admin-only, shown whatever the catch_share_link flag stage.

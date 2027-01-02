@@ -104,6 +104,10 @@ season_reviews#show:
   public: false
   ci: [e2e/journeys.spec.ts, e2e/gates/accessibility.spec.ts]
   other: Behind the season_review flag (off in production, where the page is a 404), so no production smoke opens it.
+my_baits#show:
+  public: false
+  ci: [e2e/journeys.spec.ts, e2e/gates/accessibility.spec.ts]
+  other: Behind the my_baits flag (off in production, where the page is a 404), so no production smoke opens it.
 trophies#index:
   public: false
   smoke: [e2e/smoke.spec.ts, e2e/features.spec.ts]

@@ -9,6 +9,12 @@
 class CatchesController < ApplicationController
   include CatchFormFromPhone
 
+  # The links whose catches are marked for the admin panels, by the top-level
+  # `from` they add to the form: "Log a catch here" on the spot page (S2F-062)
+  # and Log a catch on the season page (S2F-241). Each is the name of the flag
+  # that gates it and a Catch::LOGGED_VIA value.
+  FROM_LINKS = %w[spot_patterns season_review].freeze
+
   before_action :set_catch, only: %i[edit update destroy]
   before_action :set_viewable_catch, only: %i[show]
   before_action :load_form_collections, only: %i[new create edit update]
@@ -39,8 +45,10 @@ class CatchesController < ApplicationController
   # own spots is preselected; any other id silently gives the plain form, so
   # ids cannot be probed.
   #
-  # Its from=spot_patterns rides in a hidden top-level field (@from), so a
-  # catch saved from the link is marked for the admin What works here panel.
+  # Its from=spot_patterns, or the from=season_review that the route of
+  # /logbook/catches/new sets for the season page's buttons, rides in a hidden
+  # top-level field (@from), so a catch saved from the link is marked for that
+  # link's admin panel (FROM_LINKS). With the flag off it is the plain form.
   #
   # With smart_catch_form (S2F-100) it also opens on the spot of the angler's
   # own catch from the last 12 hours (when the link chose none) and that
@@ -48,7 +56,7 @@ class CatchesController < ApplicationController
   # prefill[...] fields (@prefill, S2F-101).
   def new
     @catch = current_user.catches.build(caught_at: Time.current)
-    @from = 'spot_patterns' if from_spot_patterns?
+    @from = from_link
     preselect_linked_spot
     prefill_from_recent_catches if smart_catch_form?
   end
@@ -105,27 +113,24 @@ class CatchesController < ApplicationController
     catch_record.under_review? && catch_record.user_id != current_user.id && !current_user.admin?
   end
 
-  # Came from the "Log a catch here" link on the spot page (S2F-062). Set by
-  # the server from the top-level `from`, never from catch_params.
-  def from_spot_patterns? = params[:from] == 'spot_patterns' && FeatureFlag.enabled?(:spot_patterns, current_user)
-
-  # The catch being created is marked for the admin count, and a failed save's
-  # re-render keeps the hidden field.
-  def mark_from_spot_patterns
-    @from = 'spot_patterns'
-    @catch.logged_via = 'spot_patterns'
+  # The FROM_LINKS entry the request came from, with its flag on, else nil:
+  # taken from the list, never from the raw param or catch_params.
+  def from_link
+    link = FROM_LINKS.find { |name| name == params[:from] }
+    link if link && FeatureFlag.enabled?(link.to_sym, current_user)
   end
 
-  # How the catch being created was logged, for the admin panels: the spot
-  # page link first, then the smart catch form's prefill marker.
+  # How the catch being created was logged, for the admin panels: the link it
+  # came from first (a failed save's re-render keeps the hidden field, @from),
+  # then the smart catch form's prefill marker.
   def mark_logged_via
-    mark_from_spot_patterns if from_spot_patterns?
+    @catch.logged_via = @from = from_link
     mark_from_prefill if smart_catch_form?
   end
 
   # A catch from a form the smart catch form prefilled (S2F-101): kept when
   # the saved spot and bait equal what was prefilled, changed otherwise
-  # (SmartCatchPrefill). The link's spot_patterns marker wins. A failed save's
+  # (SmartCatchPrefill). The link's marker wins. A failed save's
   # re-render keeps the hidden fields (@prefill).
   def mark_from_prefill
     @prefill = SmartCatchPrefill.from_params(params[:prefill])

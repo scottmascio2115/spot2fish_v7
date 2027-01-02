@@ -1,0 +1,21 @@
+<%# Season review (S2F-241). Counts only: no angler names, emails, spots or
+    links (operations rule). Admin only and shown whatever the season_review
+    flag stage: the counts are zero while it is off. %>
+<% stats = metrics.season_review_stats %>
+<section class="admin-section" id="season-review">
+  <h2 class="admin-section__title">Season review</h2>
+  <p class="admin-chart__hint">Anglers who opened their season page, and catches logged from its Log a catch button, in the last 28 days. A catch kept on the phone without signal is not marked. Excludes test and house accounts.</p>
+  <div class="admin-metric-grid">
+    <% [
+         ['Anglers who opened it', number_with_delimiter(stats[:opened_anglers])],
+         ['Catches from its link', number_with_delimiter(stats[:link_catches])],
+         ['Anglers who logged from it', number_with_delimiter(stats[:link_anglers])],
+         ['Openers who logged', "#{stats[:link_pct]}%"]
+       ].each do |label, value| %>
+      <div class="admin-metric">
+        <span class="admin-metric__label"><%= label %></span>
+        <span class="admin-metric__value"><%= value %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

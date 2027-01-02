@@ -306,12 +306,15 @@ features:
       Behind season_review the logbook links to "Your 2026 on the water"
       (/logbook/:year): a private page that sums up the angler's own year
       (species, months, top spot, top baits).
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year]
+      Behind my_baits it also links to "Your baits" (/logbook/baits): a private
+      page that shows what each bait in the angler's logbook has caught.
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year, /logbook/catches/new, /logbook/baits]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/concerns/catch_cards.rb
       - app/controllers/bite_mode_controller.rb
       - app/controllers/season_reviews_controller.rb
+      - app/controllers/my_baits_controller.rb
       - app/controllers/concerns/client_catch_answers.rb
       - app/controllers/concerns/catch_form_from_phone.rb
       - app/services/client_catch.rb
@@ -320,6 +323,7 @@ features:
       - app/services/bite_mode_session.rb
       - app/services/season_review.rb
       - app/services/bait_tally.rb
+      - app/services/my_baits.rb
       - app/services/smart_catch_defaults.rb
       - app/services/smart_catch_prefill.rb
       - app/services/personal_bests.rb
@@ -327,6 +331,7 @@ features:
       - app/helpers/catches_helper.rb
       - app/views/bite_mode/**
       - app/views/season_reviews/**
+      - app/views/my_baits/**
       - app/assets/stylesheets/components/_bite_mode.scss
       - app/assets/stylesheets/components/_species_summary.scss
       - app/models/catch.rb
@@ -345,6 +350,7 @@ features:
       - db/migrate/20261223100000_add_client_uuid_and_sent_late_to_catches.rb
       - db/migrate/20261224100000_create_deleted_catch_uuids.rb
       - db/migrate/20261228090000_add_caught_at_zone_to_catches.rb
+      - db/migrate/20261231100000_add_season_review_seen_at_to_users.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -358,6 +364,7 @@ features:
       - spec/requests/catch_local_time_spec.rb
       - spec/services/catch_time_spec.rb
       - spec/migrations/add_caught_at_zone_to_catches_spec.rb
+      - spec/migrations/add_season_review_seen_at_to_users_spec.rb
       - spec/controllers/concerns/client_catch_answers_spec.rb
       - spec/controllers/concerns/catch_form_from_phone_spec.rb
       - spec/services/client_catch_spec.rb
@@ -369,6 +376,9 @@ features:
       - spec/services/season_review_spec.rb
       - spec/services/bait_tally_spec.rb
       - spec/requests/season_reviews_spec.rb
+      - spec/requests/season_review_marker_qa_spec.rb
+      - spec/services/my_baits_spec.rb
+      - spec/requests/my_baits_spec.rb
       - spec/services/smart_catch_defaults_spec.rb
       - spec/services/smart_catch_prefill_spec.rb
       - spec/services/personal_bests_spec.rb
@@ -490,15 +500,24 @@ features:
       changed by a GET reload of the bite page; redirects keep since and bait.
       new preselects an own spot from ?spot_id= behind spot_patterns (S2F-061:
       current_user.spots.find_by, any other id gives the plain form).
-      catches.logged_via (S2F-040) is 'bite_mode' for a bite-mode catch and nil
-      otherwise (Catch::LOGGED_VIA, inclusion validation); only
-      BiteModeController#create sets it, catch_params never permits it, and it
-      is never shown to members (read only by AdminMetrics#bite_mode_stats).
-      'spot_patterns' (S2F-062): CatchesController#create sets it when the
-      top-level from=spot_patterns came with the request and spot_patterns is
-      on; new/create carry it in a hidden top-level `from` field (@from) so a
-      failed save keeps it; edit/update never read `from`. Read only by
-      AdminMetrics#spot_patterns_stats.
+      catches.logged_via (S2F-040) says how a catch was logged, nil for the
+      plain form (Catch::LOGGED_VIA, inclusion validation): 'bite_mode' by
+      BiteModeController#create, the others by CatchesController#create.
+      catch_params never permits it, and it is never shown to members (read
+      only by AdminMetrics).
+      Links (CatchesController::FROM_LINKS): 'spot_patterns' (S2F-062, the spot
+      page's Log a catch here) and 'season_review' (S2F-241, both log buttons
+      on the season page) are set when that top-level `from` came with the
+      request and the flag of the same name is on; any other value is ignored.
+      The season buttons open /logbook/catches/new (new_season_catch_path), the
+      same catches#new with `from` set by the route, whatever the query says;
+      with season_review off it is the plain form, never a 404. Keep a query
+      string off that link: the iOS path rules (configurations#ios_v1) match
+      path plus query and end at /catches/new.
+      new/create carry it in a hidden top-level `from` field (@from) so a
+      failed save keeps it; edit/update never read `from`. The offline queue
+      does not keep it. Read by AdminMetrics#spot_patterns_stats and
+      #season_review_stats.
       smart_catch_form (S2F-100): new puts the angler's top 5 own species
       under Your usual, preselects the spot of their own catch from the last
       12 hours, and prefills that spot's recent own bait
@@ -508,7 +527,7 @@ features:
       SmartCatchPrefill, outside catch[...]; the Stimulus spot change never touches them);
       create, with smart_catch_form on, sets logged_via 'smart_form_kept' when
       the saved spot and stripped bait equal them, else 'smart_form_changed',
-      unless spot_patterns already marked it; a failed save re-renders them; a
+      unless a link (FROM_LINKS) already marked it; a failed save re-renders them; a
       missing, lone-key or non-hash prefill is ignored; update never reads it.
       create and bite-mode create clear an own spot's want_to_try via
       WantToTry.clear_for_catch! (S2F-084: one conditional UPDATE, no
@@ -555,7 +574,18 @@ features:
       logbook's link opens last year in January and February when the angler
       has a catch dated last year (CatchesHelper#season_link_year,
       SeasonReview.linked_year). BaitTally counts
-      baits for this page and SpotPatterns.
+      baits for this page and SpotPatterns. Opening a page (full or thin, never
+      a 404) sets users.season_review_seen_at (S2F-241, SeasonReview.mark_shown!:
+      at most once an hour, no updated_at bump), for the admin panel only.
+
+      Your baits (S2F-250, flag my_baits; off is a 404): GET /logbook/baits
+      takes no params. MyBaits reads only current_user.catches with a bait in at
+      most two queries (the catches, the species names) and never loads a spot:
+      the page gives spots as a number, with no name, place, coordinate or zone.
+      Baits are grouped by BaitTally.fold alone (capitals and spacing), never
+      by likeness. The biggest fish is PersonalBests.best_of over all species
+      on the bait; best months need 3 catches on the bait and 2 in the month.
+      CatchesHelper#my_baits_link? puts the link next to the season link.
 
   - id: trophies
     name: Trophy Case
@@ -1166,6 +1196,13 @@ features:
       first; AnglerActivity.anglers only; form = logged_via not bite_mode;
       with_size_pct a whole percent, 0 with no form catches) on every
       dashboard load, whatever the personal_bests flag stage.
+      Season review panel (S2F-241): admin/dashboard/_season_review, right after
+      the personal bests panel, renders AdminMetrics#season_review_stats (two
+      aggregate queries, last 28 days, AnglerActivity.anglers only: anglers by
+      users.season_review_seen_at, catches by created_at with logged_via
+      season_review, and the anglers who logged them; link_pct a whole percent
+      of the openers, 0 with none, not capped at 100) on every dashboard load,
+      whatever the season_review flag stage. Counts only.
       Shared catch signups panel (S2F-164): admin/dashboard/_catch_share_signups,
       right before the blog views panel, renders
       AdminMetrics#catch_share_signup_stats (two aggregate queries over
@@ -1481,7 +1518,7 @@ features:
       Posts are Markdown files in content/blog/; a LinkedIn post links each
       one (blog-post skill: idea, judge, write, critic, Scott). View counts (BlogPageView): one per visitor per day per
       page, posts and the index, shown under a post's title from 100 views and
-      on /admin always. Readers can sort the index newest first (default),
+      on /admin always, with a chart of the running total. Readers can sort the index newest first (default),
       oldest first or by most views (?sort=oldest, ?sort=views), filter it by
       tag (?tag=) and search the whole text (?q=). Learning paths (/blog/paths/:slug)
       take a reader through one topic step by step, and a post points at the next

@@ -113,6 +113,19 @@ RSpec.describe 'Ownership of routes that take a record id', :route_sweep, type: 
     end
   end
 
+  describe 'the baits page' do
+    # Not a rule_for: the path takes no id, and the completeness example below
+    # allows rules only for routes that do.
+    it "my_baits#show: the path names nobody: another angler's catches are not counted" do
+      spot = create(:spot, users: [owner, stranger], name: 'Sharedcove')
+      create_list(:catch, 3, :public, user: owner, spot: spot, bait_used: 'Ownerjig')
+      get my_baits_path
+
+      expect(response.body).to include('No baits in your logbook yet.')
+      expect(response.body).not_to match(/ownerjig|Sharedcove/i)
+    end
+  end
+
   describe 'catches' do
     rule_for 'catches#show', "another angler's private catch is not shown" do
       get catch_path(private_catch)
