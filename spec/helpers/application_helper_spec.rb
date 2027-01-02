@@ -21,6 +21,16 @@ RSpec.describe ApplicationHelper, type: :helper do
     end
   end
 
+  describe '#flash_messages' do
+    it 'keeps the words for the angler and drops the signals between actions' do
+      words = { 'notice' => 'Saved.', 'alert' => 'No.', 'error' => 'Oops.', 'warning' => 'Careful.' }
+      words.merge('quick_marked' => true, 'first_create' => 'spot', 'marked_near' => { 'lat' => '26.7' })
+           .each { |key, value| helper.flash[key] = value }
+
+      expect(helper.flash_messages).to eq(words)
+    end
+  end
+
   describe '#show_mark_spot_fab?' do
     before do
       without_partial_double_verification do

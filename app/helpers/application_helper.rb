@@ -146,6 +146,11 @@ module ApplicationHelper
       (controller_name == 'feed' && params[:type] == 'public_spots')
   end
 
+  # The flash entries that are words for the angler. The rest are signals
+  # between actions (quick_marked, marked_near, first_create, Devise's
+  # timedout) and must never be printed: marked_near holds a position.
+  def flash_messages = flash.to_h.slice('notice', 'alert', 'error', 'warning')
+
   def flash_css_class(type)
     case type
     when 'notice'

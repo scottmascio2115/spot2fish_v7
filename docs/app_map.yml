@@ -101,6 +101,9 @@ features:
       Light and moon card on the spot page: today's and tomorrow's first light,
       sunrise, sunset, last light and moon in the phone's time zone (flag
       spot_light_times).
+      Mark Spot leads into bite mode: a button on the spot just marked, and
+      bite mode at the saved spot when one is marked within 100 meters of it
+      (flag mark_spot_bite_mode).
     routes: [/spots, /spots?filter=want_to_try, /spots/:id, POST /spots/quick, POST /spots/:spot_id/bite_reports, DELETE /spots/:spot_id/bite_reports/:id]
     code:
       - app/controllers/spots_controller.rb
@@ -133,6 +136,7 @@ features:
       - app/views/spot_reports/**
       - app/assets/stylesheets/components/_bite-reports.scss
       - app/services/want_to_try.rb
+      - app/services/mark_spot_bite_mode.rb
       - db/migrate/20261219100000_add_want_to_try_to_spots.rb
       - db/migrate/20261225100000_add_light_times_seen_at_to_user_spots.rb
     specs:
@@ -162,6 +166,8 @@ features:
       - spec/helpers/spot_reports_helper_spec.rb
       - spec/helpers/spots_helper_spec.rb
       - spec/services/want_to_try_spec.rb
+      - spec/services/mark_spot_bite_mode_spec.rb
+      - spec/requests/mark_spot_bite_mode_spec.rb
       - spec/requests/want_to_try_spec.rb
       - spec/requests/want_to_try_catch_spec.rb
       - spec/migrations/add_want_to_try_to_spots_spec.rb
@@ -183,6 +189,10 @@ features:
       first (data-turbo-confirm) when delete_confirm is on (S2F-210).
       Never trust a spot_id from params you don't own. Public listing goes
       through Spot.publicly_listed. Spec: docs/features/quick_spot_mark_requirements.md.
+      MarkSpotBiteMode.saved_spot_near measures to exact coordinates, so it
+      only ever searches the angler's own spots; the position travels to the
+      saved spot's page in the flash, never in the address. new_spot on
+      POST /spots/quick skips the offer.
       What works here (S2F-060/S2F-062): SpotPatterns.visible_to? (owner or
       co-owner with spot_patterns on) decides both whether spots/show renders
       the panel and whether SpotsController#show records the viewer as shown

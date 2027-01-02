@@ -303,3 +303,14 @@ flags:
       - app/helpers/catches_helper.rb
       - app/views/catches/index.html.erb
     metric: "/admin My baits panel (S2F-251): anglers who opened the page, catches logged from its link; required before my_baits goes past admins"
+  mark_spot_bite_mode:
+    added: "2027-01-02"
+    summary: Mark Spot leads into bite mode, a "Fish on? Start bite mode" button on a spot just marked, and bite mode at the saved spot when one is marked within 100 meters of it. Does nothing where bite_mode is off.
+    class: ui
+    code:
+      - app/services/mark_spot_bite_mode.rb
+      - app/controllers/spots_controller.rb
+      - app/views/spots/_just_marked.html.erb
+      - app/views/spots/_marked_near.html.erb
+      - app/views/spots/show.html.erb
+    metric: /admin Bite mode panel (bite-mode share of catches, S2F-040)
