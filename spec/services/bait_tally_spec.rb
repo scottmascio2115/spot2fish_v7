@@ -28,4 +28,15 @@ RSpec.describe BaitTally do
     expect(described_class.top([], 3)).to eq([])
     expect(described_class.top([nil, ' '], 3)).to eq([])
   end
+
+  it 'folds one bait to its key, nil for a blank' do
+    expect([" Green  PUMPKIN\tSenko ", 'jig & minnow'].map { |bait| described_class.fold(bait) })
+      .to eq(['green pumpkin senko', 'jig & minnow'])
+    expect([nil, '', " \t "].map { |bait| described_class.fold(bait) }).to all(be_nil)
+  end
+
+  it 'labels a key with its first letter capitalised' do
+    expect(described_class.label('green pumpkin senko')).to eq('Green pumpkin senko')
+    expect(described_class.label('3 inch grub')).to eq('3 inch grub')
+  end
 end

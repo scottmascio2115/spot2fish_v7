@@ -291,3 +291,15 @@ flags:
       - app/helpers/catches_helper.rb
       - app/views/catches/index.html.erb
     metric: "/admin Season review panel (S2F-241): anglers who opened the page, catches logged from its link; required before season_review goes past admins"
+  my_baits:
+    added: "2027-01-01"
+    summary: '"Your baits", a private page at /logbook/baits that shows what each bait in the angler''s own logbook has caught, and the logbook''s link to it (S2F-250).'
+    class: ui
+    code:
+      - app/controllers/my_baits_controller.rb
+      - app/services/my_baits.rb
+      - app/services/bait_tally.rb
+      - app/views/my_baits/**
+      - app/helpers/catches_helper.rb
+      - app/views/catches/index.html.erb
+    metric: "/admin My baits panel (S2F-251): anglers who opened the page, catches logged from its link; required before my_baits goes past admins"

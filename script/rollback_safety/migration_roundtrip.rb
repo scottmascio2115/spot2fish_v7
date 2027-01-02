@@ -54,6 +54,8 @@ module MigrationRoundtrip
       User.insert!({ email: "#{name}@example.test", encrypted_password: 'x', failed_attempts: 4, locked_at: now,
                      created_at: now, updated_at: now }).rows.dig(0, 0)
     end
+    # One of the two, so the count in droppable_values is of values, not rows.
+    User.where(id: user).update_all(season_review_seen_at: now)
     spot = Spot.insert!({ name: 'Round trip spot', lat: 27.9, long: -82.4, city: 'Tampa', state: 'Florida',
                           created_at: now, updated_at: now }).rows.dig(0, 0)
     trip = Trip.insert!({ name: 'Round trip', start_date: now, end_date: now, creator_id: user,
@@ -74,16 +76,21 @@ module MigrationRoundtrip
   def row_counts = COUNTED.to_h { |table| [table, value("SELECT COUNT(*) FROM #{table}")] }
 
   # What a rollback throws away: the values in the columns and tables that a
-  # newer migration's `down` drops ('table.column' => how many are set). None
-  # today: dropping trip_emails (S2F-074) loses its rows in `up`, not in `down`.
-  def droppable_values = {}
+  # newer migration's `down` drops ('table.column' => how many are set).
+  # trip_emails (S2F-074) is not one: it loses its rows in `up`, not in `down`.
+  def droppable_values
+    {
+      'users.season_review_seen_at' => value('SELECT COUNT(*) FROM users WHERE season_review_seen_at IS NOT NULL')
+    }
+  end
 
   def rolled_back_state
     exists = connection.table_exists?('trip_emails')
     {
       'version' => connection.pool.migration_context.current_version,
       'trip_emails_exists' => exists,
-      'trip_emails_rows' => (value('SELECT COUNT(*) FROM trip_emails') if exists)
+      'trip_emails_rows' => (value('SELECT COUNT(*) FROM trip_emails') if exists),
+      'added_columns_left' => [%w[users season_review_seen_at]].select { |t, c| connection.column_exists?(t, c) }
     }
   end
 

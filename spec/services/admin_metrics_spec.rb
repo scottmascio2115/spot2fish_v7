@@ -758,6 +758,71 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  # Season review (S2F-241): anglers who opened their season page and catches from its link.
+  describe '#season_review_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+    include QueryCounter
+
+    let(:now) { Time.zone.local(2026, 12, 30, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def opened(at, *traits)
+      create(:user, *traits).tap { |angler| angler.update_column(:season_review_seen_at, at) }
+    end
+
+    def log_catch(user, at:, via: 'season_review', **)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via, **)
+    end
+
+    it 'season_review_stats counts openers and link catches over 28 days, excluding test and house accounts' do
+      logger = opened(now - 1.hour)
+      edge = opened(now - 28.days)
+      opened(now - 20.days)
+      opened(now - 28.days - 1.second) # a second past the window
+      create(:user) # never opened it
+      log_catch(logger, at: now - 1.hour)
+      log_catch(logger, at: now - 20.days)
+      [nil, 'bite_mode', 'spot_patterns', 'smart_form_kept'].each { |via| log_catch(logger, at: now - 1.day, via: via) }
+      log_catch(edge, at: now - 28.days)
+      log_catch(edge, at: now - 28.days - 1.second)
+      %i[smoke_test official founder].each { |trait| log_catch(opened(now - 1.hour, trait), at: now - 1.hour) }
+
+      expect(metrics.season_review_stats).to eq(opened_anglers: 3, link_catches: 3, link_anglers: 2, link_pct: 67)
+      # The What works here figures keep their own marker and 7 days.
+      expect(metrics.spot_patterns_stats).to include(link_catches: 1, link_anglers: 1)
+    end
+
+    it 'goes by when the catch was logged, never by its own date' do
+      angler = opened(now - 1.day)
+      log_catch(angler, at: now - 1.day, caught_at: now - 200.days)
+      log_catch(angler, at: now - 40.days, caught_at: now - 1.day)
+
+      expect(metrics.season_review_stats).to include(link_catches: 1, link_pct: 100)
+    end
+
+    it 'with nobody opening it reports 0%' do
+      expect(metrics.season_review_stats).to eq(opened_anglers: 0, link_catches: 0, link_anglers: 0, link_pct: 0)
+
+      opened(now - 29.days)
+      log_catch(create(:user), at: now - 1.day)
+      expect(metrics.season_review_stats).to eq(opened_anglers: 0, link_catches: 1, link_anglers: 1, link_pct: 0)
+    end
+
+    it 'shows the real percent when more anglers logged than opened it' do
+      log_catch(opened(now - 1.day), at: now - 1.day)
+      create_list(:user, 2).each { |angler| log_catch(angler, at: now - 2.days) }
+
+      expect(metrics.season_review_stats).to eq(opened_anglers: 1, link_catches: 3, link_anglers: 3, link_pct: 300)
+    end
+
+    it 'uses at most 2 queries' do
+      4.times { |i| log_catch(opened(now - i.days), at: now - i.days) }
+
+      expect(count_queries { metrics.season_review_stats }).to be <= 2
+    end
+  end
+
   # Trip forecast (S2F-082): anglers shown the forecast frame and the active ones among them.
   describe '#trip_forecast_stats' do
     include ActiveSupport::Testing::TimeHelpers
@@ -1349,6 +1414,31 @@ RSpec.describe AdminMetrics do
       expect(stats.find { |row| row[:label] == post_record.title })
         .to eq(label: post_record.title, total: 2, last_7d: 1, shown: false)
       expect(stats.size).to eq(BlogPost.published.size + 2)
+    end
+  end
+
+  describe '#blog_views_running_total' do
+    let(:today) { Time.zone.today }
+
+    def seed_views(rows)
+      BlogPageView.insert_all(rows.map do |page, on, digest|
+        { page:, viewed_on: on, visitor_digest: digest * 64, created_at: Time.current }
+      end)
+    end
+
+    it 'adds views up day by day to today, flat on quiet days, ending on the table total' do
+      seed_views([[BlogPost.published.first.slug, today - 3, 'a'], [BlogPageView::INDEX, today - 3, 'b'],
+                  [BlogPageView::AGENTIC_FLOW, today - 1, 'c'], ['a-removed-post', today - 1, 'd']])
+
+      metrics = described_class.new
+      # From the 20 estimated for /agentic-flow before counting.
+      expect(metrics.blog_views_running_total)
+        .to eq(today - 3 => 22, today - 2 => 22, today - 1 => 23, today => 23)
+      expect(metrics.blog_view_stats.sum { |row| row[:total] }).to eq(23)
+    end
+
+    it 'is empty before the first view' do
+      expect(described_class.new.blog_views_running_total).to eq({})
     end
   end
 

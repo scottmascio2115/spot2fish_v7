@@ -19,10 +19,19 @@
 
 <div class="row">
   <div class="col-12">
-    <% if (season_year = season_link_year(@catches)) %>
-      <p>
-        <%= link_to season_review_path(season_year), class: 'm3-btn m3-btn--tonal' do %>
-          <%= m3_icon('calendar_month') %> Your <%= season_year %> season
+    <% season_year = season_link_year(@catches) %>
+    <% baits_link = my_baits_link?(@catches) %>
+    <% if season_year || baits_link %>
+      <p class="d-flex flex-wrap gap-2">
+        <% if season_year %>
+          <%= link_to season_review_path(season_year), class: 'm3-btn m3-btn--tonal' do %>
+            <%= m3_icon('calendar_month') %> Your <%= season_year %> season
+          <% end %>
+        <% end %>
+        <% if baits_link %>
+          <%= link_to my_baits_path, class: 'm3-btn m3-btn--tonal' do %>
+            <%= m3_icon('phishing') %> Your baits
+          <% end %>
         <% end %>
       </p>
     <% end %>
