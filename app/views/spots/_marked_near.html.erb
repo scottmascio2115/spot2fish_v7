@@ -8,7 +8,7 @@
       <%= m3_icon('add_location_alt') %> You already saved a spot here: <%= spot.name %>
     </p>
     <p class="md-typescale-body-medium mb-3">We didn't add another one. Log your fish at this spot, or mark a new one.</p>
-    <div class="m3-mark-actions">
+    <div class="m3-quick-rename__row">
       <%= link_to bite_catches_path(spot_id: spot.id), class: 'm3-btn m3-btn--filled' do %>
         <%= m3_icon('phishing') %> Start bite mode
       <% end %>

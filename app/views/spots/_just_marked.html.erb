@@ -8,7 +8,7 @@
       <%= m3_icon('add_location_alt') %> Spot marked! Give it a name you'll remember.
     </p>
     <% if MarkSpotBiteMode.enabled?(current_user) %>
-      <div class="m3-mark-actions mb-3">
+      <div class="m3-quick-rename__row mb-3">
         <%= link_to bite_catches_path(spot_id: spot.id), class: 'm3-btn m3-btn--filled' do %>
           <%= m3_icon('phishing') %> Fish on? Start bite mode
         <% end %>

@@ -195,17 +195,6 @@ md-filled-button.md-skipper {
   md-outlined-text-field { flex: 1 1 16rem; }
 }
 
-// Choices on the spot page after Mark Spot: side by side, full width on a phone.
-.m3-mark-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-
-  @media (max-width: 575.98px) {
-    > *, .m3-btn { width: 100%; }
-  }
-}
-
 // "Add details" expander on the catch form — collapses size/bait/conditions so a
 // first log stays light. Native <details>, open when editing or on error.
 .m3-catch-details {
