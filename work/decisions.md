@@ -1085,3 +1085,4 @@ the bottom. Format:
 - 2027-01-02 orchestrator: S2F-251 (PR 523, db5886ad) passed review, QA, migrations, visual, privacy and risk (auto_merge/high, 100%), CI gate green: ready_to_release. Filed I-342 and I-343.
 - 2027-01-02 orchestrator: PRs 525, 522 and 524 moved main to 50152003; PR 523 caught up at 44ef642b, not a clean catch-up by the rule (shared journeys file, card lines identical), so review, QA and every check rerun, side by side because the card code is unchanged.
 - 2027-01-02 orchestrator: S2F-251 (PR 523, 44ef642b) passed round 2 of review, QA, migrations, visual, privacy and risk (auto_merge/high, 100%), CI gate green: ready_to_release, slot confirmed by the queue thread.
+- 2027-01-02 orchestrator: auto mode denied the release of PR 523 (44ef642b) before the releaser started; Scott's 14:30Z merge message predates the PR and the coordinator found nothing newer, so Scott is asked on a decision card. Not retried.
