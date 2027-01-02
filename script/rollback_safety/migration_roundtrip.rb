@@ -17,6 +17,7 @@ require 'yaml'
 
 module MigrationRoundtrip
   SUFFIX = '_migration_roundtrip'
+  ADDED_COLUMNS = [%w[users season_review_seen_at], %w[users my_baits_seen_at]].freeze
   CONFIG = YAML.load_file(Rails.root.join('db/rollback_safety.yml'))
 
   module_function
@@ -91,8 +92,7 @@ module MigrationRoundtrip
       'version' => connection.pool.migration_context.current_version,
       'trip_emails_exists' => exists,
       'trip_emails_rows' => (value('SELECT COUNT(*) FROM trip_emails') if exists),
-      'added_columns_left' => [%w[users season_review_seen_at], %w[users my_baits_seen_at]]
-        .select { |t, c| connection.column_exists?(t, c) }
+      'added_columns_left' => ADDED_COLUMNS.select { |t, c| connection.column_exists?(t, c) }
     }
   end
 
