@@ -394,6 +394,19 @@ RSpec.describe 'Spots', type: :request do
         expect(pinned_box).to include('checked')
         expect(spotless_box).not_to include('checked')
       end
+
+      it 'offers only catches without a spot or already at this one, newest first' do
+        spot = create(:spot, users: [user])
+        middle = create(:catch, user: user, spot: spot, caught_at: 3.days.ago)
+        oldest = create(:catch, :spotless, user: user, caught_at: 5.days.ago)
+        newest = create(:catch, :spotless, user: user, caught_at: 1.day.ago)
+        create(:catch, user: user, caught_at: 2.days.ago) # at another of the angler's spots
+
+        get edit_spot_path(spot)
+
+        offered = response.parsed_body.css('md-checkbox[name="spot[catch_ids][]"]').pluck('value')
+        expect(offered).to eq([newest, middle, oldest].map { |angler_catch| angler_catch.id.to_s })
+      end
     end
 
     describe 'POST /spots' do
@@ -435,6 +448,15 @@ RSpec.describe 'Spots', type: :request do
 
           expect(response.body).to include('Spot was successfully created.')
           expect(response.body).not_to include('First spot saved')
+        end
+
+        it 'closes the form and reloads the list in the iOS app, which shows the form as a modal' do
+          native_ua = 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone'
+
+          post spots_path, params: valid_params.merge(standalone: '1'), headers: { 'User-Agent' => native_ua }
+
+          expect(user.spots.count).to eq(1)
+          expect(response.location).to include('refresh_historical_location')
         end
 
         it 're-renders the whole form page, still standalone, when the spot is invalid' do
@@ -625,6 +647,22 @@ RSpec.describe 'Spots', type: :request do
         expect(flash[:alert]).to be_present
       end
 
+      it 'says the location was not available when only one coordinate arrives' do
+        [{ lat: '26.7' }, { long: '-82.2' }].each do |half_a_fix|
+          expect { post quick_spots_path, params: half_a_fix }.not_to change(Spot, :count)
+
+          expect(response).to redirect_to(spots_path)
+          expect(flash[:alert]).to include("your location wasn't available")
+        end
+      end
+
+      # Letters, digits and spaces only, so the card's titleize leaves it alone.
+      it 'names the spot after the day and time it was marked, in a form the card can show' do
+        post quick_spots_path, params: { lat: '26.7', long: '-82.2' }
+
+        expect(user.spots.last.name).to match(/\AQuick Spot [A-Z][a-z]{2} \d{1,2} \d{1,2} \d{2} [AP]M\z/)
+      end
+
       it 'creates nothing when coordinates are out of range' do
         expect do
           post quick_spots_path, params: { lat: '999', long: '-82.2' }
@@ -706,6 +744,50 @@ RSpec.describe 'Spots', type: :request do
         expect(attaching.reload.spot).to eq(spot)
         expect(detaching.reload.spot).to be_nil
       end
+
+      # The quick-rename field on the show page sends the name alone.
+      it 'keeps the pinned catches when only the name is sent' do
+        spot = create(:spot, users: [user])
+        pinned = create(:catch, user: user, spot: spot)
+
+        patch spot_path(spot), params: { spot: { name: 'North Jetty' } }
+
+        expect(spot.reload.name).to eq('North Jetty')
+        expect(pinned.reload.spot).to eq(spot)
+      end
+
+      it 'leaves a spot-less catch that was not ticked without a spot' do
+        spot = create(:spot, users: [user])
+        ticked = create(:catch, :spotless, user: user)
+        not_ticked = create(:catch, :spotless, user: user)
+
+        patch spot_path(spot), params: { spot: { catch_ids: ['', ticked.id] } }
+
+        expect(ticked.reload.spot).to eq(spot)
+        expect(not_ticked.reload.spot).to be_nil
+      end
+
+      it "never moves a catch away from another of the angler's spots" do
+        spot = create(:spot, users: [user])
+        elsewhere = create(:catch, user: user)
+
+        expect { patch spot_path(spot), params: { spot: { catch_ids: [elsewhere.id] } } }
+          .not_to(change { elsewhere.reload.spot_id })
+      end
+
+      it 'detaches every catch when what is sent names none of them' do
+        spot = create(:spot, users: [user])
+
+        [[''], ['', 'abc'], [false]].each do |nothing_ticked|
+          pinned = create(:catch, user: user, spot: spot)
+
+          patch spot_path(spot), params: { spot: { catch_ids: nothing_ticked } }.to_json,
+                                 headers: { 'CONTENT_TYPE' => 'application/json' }
+
+          expect(response).to redirect_to(spots_path)
+          expect(pinned.reload.spot).to be_nil, "still pinned after #{nothing_ticked.inspect}"
+        end
+      end
     end
 
     describe 'DELETE /spots/:id' do
@@ -758,6 +840,17 @@ RSpec.describe 'Spots', type: :request do
         expect(response).to redirect_to(spots_path)
         follow_redirect!
         expect(response.body).to include('under review')
+      end
+
+      it 'still lets an admin open an under-review spot to review it' do
+        spot = create(:spot, :public, users: [create(:user)], name: 'Flagged Reef')
+        create(:report, reportable: spot)
+        sign_in create(:user, :admin)
+
+        get spot_path(spot)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Flagged Reef')
       end
 
       it 'still lets the owner view their own under-review spot' do
