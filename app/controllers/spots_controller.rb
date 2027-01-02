@@ -196,11 +196,11 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   def offered_saved_spot?
     return false if params[:new_spot].present?
 
-    position = { 'lat' => Float(params[:lat]), 'long' => Float(params[:long]) } # build_quick_spot checked both
-    saved = MarkSpotBiteMode.saved_spot_near(current_user, *position.values)
+    lat, long = params.values_at(:lat, :long).map { Float(it) } # build_quick_spot checked both
+    saved = MarkSpotBiteMode.saved_spot_near(current_user, lat, long)
     return false unless saved
 
-    flash[:marked_near] = position
+    flash[:marked_near] = { 'lat' => lat, 'long' => long, 'spot_id' => saved.id }
     redirect_to spot_path(saved)
     true
   end

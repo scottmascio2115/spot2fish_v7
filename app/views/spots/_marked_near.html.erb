@@ -1,7 +1,8 @@
 <%# Mark Spot was tapped close to this spot, which the angler already has
     (MarkSpotBiteMode), so nothing was saved yet. Local `position` is where
-    they stood: their own, posted back only if they want a new spot anyway. %>
-<div class="card mb-2" id="marked_near">
+    they stood: their own, posted back only if they want a new spot anyway.
+    Temporary, so Back never brings up a card with an old position. %>
+<div class="card mb-2" id="marked_near" data-turbo-temporary>
   <div class="card-body">
     <p class="md-typescale-title-small mb-1">
       <%= m3_icon('add_location_alt') %> You already saved a spot here: <%= spot.name %>

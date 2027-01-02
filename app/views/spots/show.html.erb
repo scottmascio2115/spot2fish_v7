@@ -1,3 +1,6 @@
+<%# Only for the spot it was set for: if the redirect never loaded, the flash
+    waits for whichever spot page is opened next. %>
+<% marked_near = flash[:marked_near] if flash[:marked_near]&.fetch('spot_id', nil) == @spot.id %>
 <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
   <%= link_to spots_path, class: 'm3-btn m3-btn--text' do %>
     <%= m3_icon('arrow_back') %> Back to Spots
@@ -6,7 +9,7 @@
     <div class="m3-spot-owner-actions">
       <%# Bite mode (S2F-039): one tap per fish at this spot. Left out when the
           card below, after Mark Spot, has its own button for it. %>
-      <% in_card = (flash[:quick_marked] || flash[:marked_near]) && MarkSpotBiteMode.enabled?(current_user) %>
+      <% in_card = (flash[:quick_marked] || marked_near) && MarkSpotBiteMode.enabled?(current_user) %>
       <% if FeatureFlag.enabled?(:bite_mode, current_user) && !in_card %>
         <%= link_to bite_catches_path(spot_id: @spot.id), class: 'm3-btn m3-btn--tonal' do %>
           <%= m3_icon('phishing') %> Bite mode
@@ -24,8 +27,8 @@
 <% if @spot.owned_by?(current_user) %>
   <% if flash[:quick_marked] %>
     <%= render 'spots/just_marked', spot: @spot %>
-  <% elsif flash[:marked_near] %>
-    <%= render 'spots/marked_near', spot: @spot, position: flash[:marked_near] %>
+  <% elsif marked_near %>
+    <%= render 'spots/marked_near', spot: @spot, position: marked_near %>
   <% end %>
 <% end %>
 

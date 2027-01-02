@@ -89,6 +89,24 @@ RSpec.describe 'Mark Spot and bite mode', type: :request do
       expect(response).to redirect_to(spot_path(user.spots.order(:id).last))
     end
 
+    # The redirect can fail on a weak signal, leaving the flash for the next
+    # spot page opened.
+    it 'never offers a different spot when the redirect was lost' do
+      other = create(:spot, users: [user], name: 'Far Cove', lat: 27.9, long: -82.9)
+      mark
+      get spot_path(other)
+
+      expect(page.at_css('#marked_near')).to be_nil
+      expect(bite_links(other)).to contain_exactly(a_string_ending_with('Bite mode'))
+    end
+
+    it 'keeps the offer out of the page Turbo shows again on Back, where the position would be old' do
+      mark
+      follow_redirect!
+
+      expect(page.at_css('#marked_near')['data-turbo-temporary']).not_to be_nil
+    end
+
     it 'says nothing on an ordinary visit to the saved spot' do
       get spot_path(saved)
 
