@@ -1,0 +1,25 @@
+<%# Just quick-marked (GPS one-tap): the spot has a placeholder "Quick Spot <time>"
+    name, so surface an autofocused rename field right here: the rename is zero
+    hunting, just type. Bite mode comes first, above the keyboard: a fish on
+    the line will not wait for a name. %>
+<div class="card mb-2 m3-quick-rename">
+  <div class="card-body">
+    <p class="md-typescale-title-small mb-2">
+      <%= m3_icon('add_location_alt') %> Spot marked! Give it a name you'll remember.
+    </p>
+    <% if MarkSpotBiteMode.enabled?(current_user) %>
+      <div class="m3-mark-actions mb-3">
+        <%= link_to bite_catches_path(spot_id: spot.id), class: 'm3-btn m3-btn--filled' do %>
+          <%= m3_icon('phishing') %> Fish on? Start bite mode
+        <% end %>
+      </div>
+    <% end %>
+    <%= form_with model: spot, url: spot_path(spot), method: :patch,
+                  builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
+      <div class="m3-quick-rename__row">
+        <%= f.md_text_field :name, label: 'Spot name', autofocus: true, required: true %>
+        <%= f.md_submit 'Save name' %>
+      </div>
+    <% end %>
+  </div>
+</div>
