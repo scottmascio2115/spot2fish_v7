@@ -1481,7 +1481,7 @@ features:
       Posts are Markdown files in content/blog/; a LinkedIn post links each
       one (blog-post skill: idea, judge, write, critic, Scott). View counts (BlogPageView): one per visitor per day per
       page, posts and the index, shown under a post's title from 100 views and
-      on /admin always. Readers can sort the index newest first (default),
+      on /admin always, with a chart of the running total. Readers can sort the index newest first (default),
       oldest first or by most views (?sort=oldest, ?sort=views), filter it by
       tag (?tag=) and search the whole text (?q=). Learning paths (/blog/paths/:slug)
       take a reader through one topic step by step, and a post points at the next

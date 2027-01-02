@@ -1352,6 +1352,31 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  describe '#blog_views_running_total' do
+    let(:today) { Time.zone.today }
+
+    def seed_views(rows)
+      BlogPageView.insert_all(rows.map do |page, on, digest|
+        { page:, viewed_on: on, visitor_digest: digest * 64, created_at: Time.current }
+      end)
+    end
+
+    it 'adds views up day by day to today, flat on quiet days, ending on the table total' do
+      seed_views([[BlogPost.published.first.slug, today - 3, 'a'], [BlogPageView::INDEX, today - 3, 'b'],
+                  [BlogPageView::AGENTIC_FLOW, today - 1, 'c'], ['a-removed-post', today - 1, 'd']])
+
+      metrics = described_class.new
+      # From the 20 estimated for /agentic-flow before counting.
+      expect(metrics.blog_views_running_total)
+        .to eq(today - 3 => 22, today - 2 => 22, today - 1 => 23, today => 23)
+      expect(metrics.blog_view_stats.sum { |row| row[:total] }).to eq(23)
+    end
+
+    it 'is empty before the first view' do
+      expect(described_class.new.blog_views_running_total).to eq({})
+    end
+  end
+
   # Shared catch signups (S2F-164): accounts created from a shared catch link
   # (users.signup_source, S2F-163), and how many of them did anything since.
   describe '#catch_share_signup_stats' do

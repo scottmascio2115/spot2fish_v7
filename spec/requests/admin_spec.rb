@@ -1337,6 +1337,14 @@ RSpec.describe 'Admin', type: :request do
       # 4 counted views, plus the 20 estimated for /agentic-flow before counting.
       cells = response.parsed_body.css('#blog-views tfoot tr').children.map { |cell| cell.text.strip }.compact_blank
       expect(cells).to eq(%w[Total 24 3])
+      expect(response.parsed_body.at_css('#blog-views-chart').text).to include('All-time views over time', '24]')
+    end
+
+    it 'leaves the blog views chart out before the first view' do
+      get admin_root_path
+
+      expect(response.parsed_body.at_css('#blog-views')).to be_present
+      expect(response.parsed_body.at_css('#blog-views-chart')).to be_nil
     end
 
     # Shared catch signups (S2F-164): admin-only, shown whatever the catch_share_link flag stage.

@@ -609,6 +609,19 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     end
   end
 
+  # Every blog view so far, adding up day by day: { Date => all views up to and
+  # including that day }, from the first counted day to today, with quiet days
+  # flat. Ends on the sum of blog_view_stats totals: same pages, and the
+  # BEFORE_COUNTING estimate is there from the start. Empty before the first
+  # view. One grouped query.
+  def blog_views_running_total
+    by_day = BlogPageView.where(page: blog_view_pages.map(&:first)).group(:viewed_on).count
+    return {} if by_day.empty?
+
+    total = BlogPageView::BEFORE_COUNTING.values.sum
+    (by_day.keys.min..Time.zone.today).index_with { |day| total += by_day.fetch(day, 0) }
+  end
+
   # The A to F grades of every blog post, newest first (BlogGrade; no queries).
   def blog_grades = BlogGrade.for_all_posts
 
