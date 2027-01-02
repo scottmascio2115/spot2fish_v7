@@ -644,7 +644,10 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
   def blog_view_pages
     [[BlogPageView::AGENTIC_FLOW, 'Agentic workflow page (/agentic-flow)', true],
      [BlogPageView::INDEX, 'Blog index (/blog)', false]] +
-      BlogPost.published.map { |post| [post.slug, post.title, true] }
+      BlogPost.published.map { |post| [post.slug, post.title, true] } +
+      [[CareerChangeEntry::VIEW_KEY, 'Trader to Developer (/blog/career-change)', true]] +
+      CareerChangePost.listed.map { |post| [post.view_key, "Trader to Developer: #{post.title}", true] } +
+      CareerChangeEntry.all.map { |entry| [entry.view_key, "Trader to Developer, #{entry.label}", true] }
   end
 
   private

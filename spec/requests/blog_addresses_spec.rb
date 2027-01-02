@@ -15,7 +15,11 @@ RSpec.describe 'Blog addresses that were ever live' do
               tdd-everything-ai-agent-instructions adversarial-agents]
   }
 
-  addresses = ever_live[:paths].map { |slug| "/blog/paths/#{slug}" } + ever_live[:posts].map { |slug| "/blog/#{slug}" }
+  career_change = %w[/blog/career-change /blog/career-change/weeks-8-11] +
+                  (1..7).map { |week| "/blog/career-change/week-#{week}" }
+
+  addresses = ever_live[:paths].map { |slug| "/blog/paths/#{slug}" } +
+              ever_live[:posts].map { |slug| "/blog/#{slug}" } + career_change
   addresses.each do |address|
     it "#{address} still leads somewhere" do
       get address

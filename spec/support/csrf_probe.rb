@@ -44,6 +44,7 @@ module CsrfProbe
       'agentic_flows#view' => 'the same view-count beacon, from /agentic-flow',
       'blog#view' => 'blog view-count beacon: sendBeacon carries no token and the page is publicly cached; ' \
                      'it only adds a deduplicated daily count (BlogPageView)',
+      'career_change#view' => 'the same view-count beacon, from /blog/career-change',
       'unsubscribes#create' => 'RFC 8058 one-click unsubscribe: mail providers post it with no session or CSRF ' \
                                'token; the signed token in the URL is the credential'
     }.freeze

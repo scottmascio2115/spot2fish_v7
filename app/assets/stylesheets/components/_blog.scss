@@ -32,7 +32,7 @@
 .blog-paths__list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  gap: 0.75rem;
+  gap: 0 1.5rem;
   margin: 1rem 0 0;
   padding: 0;
   list-style: none;
@@ -43,10 +43,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 1rem;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 12px;
-  background: var(--md-sys-color-surface-container);
+  padding: 1rem 0;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
 
   &:hover,
   &:focus-within {
@@ -76,6 +74,7 @@
     padding-top: 0.5rem;
 
     p { margin: 0; }
+    .m3-btn { padding-inline: 0; }
   }
 }
 
@@ -86,8 +85,22 @@
   &--large { font-size: 48px; }
 }
 
+.blog-hero {
+  padding: 1.5rem 0 1.25rem;
+
+  .m3-public-hero__subtitle { margin-bottom: 0.75rem; }
+}
+
 .blog-latest {
   margin: 0;
+}
+
+.blog-about summary {
+  width: max-content;
+  padding: 0.75rem 0;
+  color: var(--md-sys-color-primary);
+  font-weight: 500;
+  cursor: pointer;
 }
 
 .blog-about {
@@ -145,6 +158,22 @@ nav.blog-tags .blog-tag {
   min-height: 40px;
 }
 
+// A post's own tags are quiet links: as chips they competed with the filter's.
+.blog-list .blog-tags {
+  gap: 0 1rem;
+  margin: 0.25rem 0 0;
+
+  .blog-tag {
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--md-sys-color-on-surface-variant);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
 .blog-results {
   margin: 1rem 0 0;
 }
@@ -193,7 +222,7 @@ nav.blog-tags .blog-tag {
 }
 
 .blog-list__item {
-  padding: 1.25rem 0;
+  padding: 1rem 0;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
@@ -301,4 +330,285 @@ nav.blog-tags .blog-tag {
   .m3-public-main:has(> .blog-post) { padding-inline: 0; }
 
   .blog-crumb { display: none; }
+}
+
+// Scott's story and his pages from 2014 (/blog/career-change). A serif sets his words from
+// back then apart from the posts he writes now.
+$career-serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+
+.career-change__stamp {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  color: var(--md-sys-color-primary);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.career-card {
+  position: relative;
+  max-width: 44rem;
+  margin: 0 auto 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-left: 4px solid var(--md-sys-color-primary);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container);
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--md-sys-color-primary);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  &__top {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+
+    img {
+      flex: none;
+      border-radius: 50%;
+    }
+
+    p { margin-bottom: 0.35rem; }
+  }
+
+  // Under the title's link, which covers the card.
+  .m3-btn {
+    position: static;
+    margin-top: 0.75rem;
+  }
+
+  // The whole card is the link, like a learning path's.
+  h2 a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  > p:last-of-type {
+    margin: 0;
+    line-height: 1.6;
+  }
+
+  &__quote {
+    margin: 0.75rem 0 0.5rem;
+    font: italic 1.5rem/1.4 $career-serif;
+  }
+}
+
+.career-change {
+  &__lead {
+    margin: 0 0 0.5rem;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 1.15rem;
+  }
+
+  &__welcome {
+    margin: 0;
+    padding-left: 1.25rem;
+    border-left: 3px solid var(--md-sys-color-outline-variant);
+    font-family: $career-serif;
+    font-size: 1.1rem;
+    line-height: 1.75;
+
+    // Long method names and addresses in the text wrap instead of widening a phone's page.
+    overflow-wrap: anywhere;
+  }
+
+  &__nav {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+
+    p { margin: 1rem 0 0; }
+  }
+
+  &__next {
+    display: block;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container);
+    color: var(--md-sys-color-on-surface);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible { border-color: var(--md-sys-color-primary); }
+
+    span { display: block; }
+
+    span:nth-child(2) { font: italic 1.25rem/1.4 $career-serif; }
+  }
+}
+
+// The story page: chapters down a timeline, the years beside them.
+.career-story {
+  max-width: 58rem;
+
+  .blog-post__header h1 {
+    max-width: 22ch;
+    font-size: clamp(2rem, 5vw, 2.9rem);
+    line-height: 1.15;
+  }
+
+  .career-change__lead { max-width: 38rem; }
+
+  &__chapter {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 0.5rem 2rem;
+    padding: 2.25rem 0;
+    border-top: 1px solid var(--md-sys-color-outline-variant);
+
+    h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+    h3 { margin: 2rem 0 0.4rem; }
+    [id] { scroll-margin-top: 6rem; }
+
+    @include bp.down(sm) { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  &__when {
+    margin: 0;
+    color: var(--md-sys-color-primary);
+    font-size: 1.3rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  &__quote {
+    margin: 1.25rem 0;
+
+    blockquote {
+      margin: 0 0 0.4rem;
+      font: italic 1.7rem/1.4 $career-serif;
+    }
+  }
+
+  &__quote,
+  &__versions {
+    a { text-decoration: underline; }
+  }
+
+  &__picture {
+    margin: 1.5rem 0;
+
+    img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+    }
+  }
+
+  &__versions {
+    margin: 1.25rem 0;
+
+    div {
+      display: grid;
+      grid-template-columns: 9rem minmax(0, 1fr);
+      gap: 0 1rem;
+      padding: 0.6rem 0;
+      border-top: 1px solid var(--md-sys-color-outline-variant);
+
+      @include bp.down(sm) { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    dt { font-weight: 500; }
+    dd { margin: 0; }
+  }
+
+  &__gap {
+    padding: 0.75rem 1rem;
+    border: 2px dashed var(--md-sys-color-outline);
+    border-radius: 12px;
+  }
+}
+
+// Two of his lines as a code diff. Tinted from the surface, so the text keeps
+// its contrast in light and dark.
+.career-diff {
+  overflow: hidden;
+  margin: 0 0 1.25rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+
+  p { margin: 0; }
+
+  &__name {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
+  }
+
+  del,
+  ins {
+    display: block;
+    padding: 0.6rem 1rem 0.6rem 2.25rem;
+    font: 0.95rem/1.6 ui-monospace, Menlo, Consolas, monospace;
+    text-decoration: none;
+
+    &::before { float: left; margin-left: -1.25rem; }
+  }
+
+  del {
+    background: color-mix(in srgb, #cf222e 14%, var(--md-sys-color-surface));
+
+    &::before { content: "-"; }
+  }
+
+  ins {
+    background: color-mix(in srgb, #1a7f37 16%, var(--md-sys-color-surface));
+
+    &::before { content: "+"; }
+  }
+}
+
+.career-change + .blog-about { margin-top: 2.5rem; }
+
+.career-weeks {
+  margin: 1rem 0 0 0.4rem;
+  padding: 0;
+  border-left: 2px solid var(--md-sys-color-outline-variant);
+  list-style: none;
+
+  &__item {
+    position: relative;
+    padding: 0 0 1.75rem 1.5rem;
+
+    &::before {
+      position: absolute;
+      top: 0.35rem;
+      left: -0.45rem;
+      width: 0.75rem;
+      height: 0.75rem;
+      border-radius: 50%;
+      background: var(--md-sys-color-primary);
+      content: "";
+    }
+
+    &:last-child { padding-bottom: 0; }
+  }
+
+  h3 {
+    margin: 0.25rem 0;
+    font: italic 1.35rem/1.4 $career-serif;
+
+    a {
+      color: var(--md-sys-color-on-surface);
+      text-decoration: underline;
+      text-decoration-color: var(--md-sys-color-outline-variant);
+      text-underline-offset: 0.2em;
+
+      &:hover,
+      &:focus-visible { text-decoration-color: currentcolor; }
+    }
+  }
 }

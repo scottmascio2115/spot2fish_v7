@@ -26,8 +26,10 @@ module RouteAccess
     'blog#index' => 'public engineering blog',
     'blog#path' => 'one learning path through the engineering blog (content/blog/paths.yml)',
     'blog#show' => 'one engineering blog post (Markdown from content/blog)',
-    'blog#view' => 'blog view-count beacon from signed-out readers: adds one deduplicated daily count, ' \
-                   'stores no IP or cookie, throttled per IP',
+    'blog#view' => 'blog view-count beacon from signed-out readers: one count a day, no IP or cookie',
+    'career_change#index' => 'the pages Scott wrote in 2014, on the engineering blog',
+    'career_change#show' => 'one week of them (content/blog/career-change)',
+    'career_change#view' => 'their view-count beacon, same rules as blog#view',
     'marketing#best_times_to_fish' => 'SEO page',
 
     # Crawlable directory. Every query derives from Spot.publicly_listed and
@@ -75,8 +77,7 @@ module RouteAccess
 
     # Operations. None carries user data.
     'revisions#show' => 'which commit is answering: read by the post-deploy gate, no user data',
-    'readiness#show' => 'ok/fail word per dependency for the post-deploy gate and the monitor: no data, ' \
-                        'answer cached in-process and throttled per IP',
+    'readiness#show' => 'ok/fail word per dependency for the deploy gate and monitor: no data, throttled',
     # Not open in practice: both answer a bare 404 without the smoke token and
     # can only touch reserved `.invalid` smoke sign-up accounts
     # (spec/requests/smoke_signup_spec.rb). Listed because they have no session.

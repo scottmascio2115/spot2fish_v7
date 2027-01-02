@@ -14,19 +14,21 @@
   <span>Engineering Blog</span>
 </nav>
 
-<section class="m3-public-hero" data-controller="blog-view" data-blog-view-url-value="<%= blog_views_path %>">
+<section class="m3-public-hero blog-hero" data-controller="blog-view" data-blog-view-url-value="<%= blog_views_path %>">
   <h1>Engineering Blog</h1>
   <p class="m3-public-hero__subtitle">
     Short notes from building Spot2Fish: one problem at a time, how it was solved, and what it taught me about
-    the product and the code. The workflow behind it is on <%= link_to 'the agentic flow page', agentic_flow_path %>.
+    the product and the code.
   </p>
   <% if @latest %>
-    <p class="blog-latest">Latest: <%= link_to @latest.title, blog_entry_path(@latest) %></p>
-    <p class="blog-latest"><%= link_to 'See all posts', '#posts' %></p>
+    <p class="blog-latest">Latest: <%= link_to @latest.title, blog_entry_path(@latest) %> · <%= link_to 'All posts', '#posts' %></p>
   <% end %>
 </section>
 
-<%= render 'blog/about' %>
+<%# Scott's story is the page's one card, so it stands out; what follows it is
+    plain rows (Scott, 2026-12-29: the page was getting noisy). %>
+<%= render 'blog/career_change' %>
+<%= render 'blog/about', compact: true %>
 
 <% if @tag_counts.empty? %>
   <p class="blog-empty">The first post is on its way.</p>

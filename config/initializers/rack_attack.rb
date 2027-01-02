@@ -59,9 +59,9 @@ class Rack::Attack # rubocop:disable Style/ClassAndModuleChildren -- reopens the
     req.post? && route_path(req) == '/users/sign_in'
   end
 
-  # A view-count beacon: POST /blog/views, /blog/<slug>/views or
-  # /agentic-flow/views.
-  def self.blog_view_request?(req) = req.post? && route_path(req).match?(%r{\A/(blog(/[\w-]+)?|agentic-flow)/views\z})
+  # A view-count beacon: POST /blog/views, /blog/<slug>/views,
+  # /blog/career-change/<week>/views or /agentic-flow/views.
+  def self.blog_view_request?(req) = req.post? && route_path(req).match?(%r{\A/(blog(/[\w/-]+)?|agentic-flow)/views\z})
 
   # Asking for a password-reset email.
   def self.password_reset_request?(req)

@@ -262,6 +262,12 @@ blog#path:
 blog#show:
   public: true
   smoke: [e2e/pages.spec.ts]
+career_change#index:
+  public: true
+  smoke: [e2e/pages.spec.ts]
+career_change#show:
+  public: true
+  smoke: [e2e/pages.spec.ts]
 sitemap#index:
   public: true
   smoke: [e2e/pages.spec.ts]

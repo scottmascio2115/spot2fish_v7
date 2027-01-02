@@ -1522,15 +1522,22 @@ features:
       oldest first or by most views (?sort=oldest, ?sort=views), filter it by
       tag (?tag=) and search the whole text (?q=). Learning paths (/blog/paths/:slug)
       take a reader through one topic step by step, and a post points at the next
-      step. The index says who Scott is (_about, his own words and photo).
-    routes: [/blog, /blog/:slug, /blog/paths/:slug, /blog/views, /blog/:slug/views]
+      step. The index says who Scott is (_about, his own words and photo), and
+      links "Trader to Developer" (/blog/career-change): his story from trading to
+      building this app, with the pages he wrote each week in 2014 behind it.
+    routes: [/blog, /blog/:slug, /blog/paths/:slug, /blog/views, /blog/:slug/views, /blog/career-change, /blog/career-change/:slug, /blog/career-change/views, /blog/career-change/:slug/views]
     code:
       - app/controllers/blog_controller.rb
+      - app/controllers/career_change_controller.rb
       - app/controllers/concerns/counts_page_views.rb
       - app/helpers/blog_helper.rb
+      - app/helpers/career_change_helper.rb
       - app/models/blog_post.rb
       - app/models/blog_page.rb
       - app/models/blog_path.rb
+      - app/models/career_change_entry.rb
+      - app/models/career_change_post.rb
+      - app/models/career_change_story.rb
       - app/models/concerns/blog_post_checks.rb
       - app/models/blog_page_view.rb
       - app/services/blog_grade.rb
@@ -1540,7 +1547,9 @@ features:
       - app/javascript/controllers/blog_list_controller.js
       - db/migrate/20261221010000_create_blog_page_views.rb
       - app/views/blog/**
+      - app/views/career_change/**
       - app/assets/stylesheets/blog.scss
+      - app/assets/stylesheets/career_2014.scss
       - app/assets/stylesheets/components/_blog.scss
       - content/blog/**
     specs:
@@ -1553,6 +1562,9 @@ features:
       - spec/tasks/blog_rake_spec.rb
       - spec/requests/blog_addresses_spec.rb
       - spec/requests/blog_spec.rb
+      - spec/models/career_change_entry_spec.rb
+      - spec/models/career_change_post_spec.rb
+      - spec/requests/career_change_spec.rb
       - spec/blog/examples_spec.rb
       - spec/agent_loop/blog_teaches_spec.rb
       - spec/agent_loop/blog_critic_spec.rb
@@ -1593,6 +1605,16 @@ features:
       threshold; sorted pages keep /blog as their canonical URL. Admin panel: admin/dashboard/_blog_views
       (AdminMetrics#blog_view_stats), with a totals row that sums every page listed. BlogPageView.totals adds BEFORE_COUNTING, an
       estimate of 20 for /agentic-flow before counting started (Scott 2026-12-27).
+      The career change pages (CareerChangeEntry, content/blog/career-change/) are
+      Scott's words from 2014: never correct, shorten or modernise them, typos
+      included; their spec holds a fingerprint of each. They are not BlogPosts, so
+      the rules for posts don't apply and /blog's list, tags and search leave them out.
+      Each week's page keeps the look of his 2014 site (career_2014.scss: its greens, pills and fonts, always light),
+      so it can't be taken for a new post (Scott 2026-12-29).
+      Their demo-site link is plain text because that site is gone. The story page's
+      dashed boxes (career_change/_gap) are parts only Scott can write: a spec stays red while one is left.
+      The posts that follow the story (CareerChangePost, content/blog/career-change/*.md) go live one at a time
+      with `published: true` and a `date`; until then they show in development only, and one with a "[Scott: ...]" can't be published.
       Grades (Scott 2026-12-29): every post, drafts too, gets A to F in eight
       categories on /admin only (admin/dashboard/_blog_grades, BlogGrade). The
       questions are in content/blog/rubric.yml; BlogGradeMeasures answers the

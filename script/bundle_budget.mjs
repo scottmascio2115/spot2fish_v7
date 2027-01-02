@@ -48,8 +48,11 @@ export const BUDGETS = {
   "application.css": 21_000,
   "agentic_flow.css": 6_000, // /agentic-flow only, so the app's stylesheet doesn't carry it
   // /blog only, likewise. +300 for tags, title search and learning paths,
-  // +300 for the author, path icons and the phone layout of posts.
-  "blog.css": 1_300,
+  // +300 for the author, path icons and the phone layout of posts, +500 for the
+  // 2014 career change pages, a section that looks different from the posts,
+  // +400 for the story in front of them: a timeline of chapters and a diff.
+  "blog.css": 2_200,
+  "career_2014.css": 1_200, // Scott's pages from 2014 only: their look from back then
   "catch_share.css": 600,   // /c/<token> only, likewise
 }
 
@@ -74,7 +77,7 @@ export async function measure() {
     const output = Object.entries(result.metafile.outputs).find(([path]) => basename(path) === name)?.[1]
     return { name, raw: file.contents.length, gzip: gzipped(file.contents), detail: heaviest(output) }
   })
-  for (const name of ["application", "agentic_flow", "blog", "catch_share"]) {
+  for (const name of ["application", "agentic_flow", "blog", "career_2014", "catch_share"]) {
     const css = sass.compile(`app/assets/stylesheets/${name}.scss`, { style: "compressed", loadPaths: ["node_modules"] }).css
     sizes.push({ name: `${name}.css`, raw: Buffer.byteLength(css), gzip: gzipped(Buffer.from(css)), detail: "" })
   }
