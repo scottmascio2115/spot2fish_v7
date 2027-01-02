@@ -31,7 +31,8 @@ RSpec.describe 'My baits', type: :request do
 
   def rows = page.css('li.m3-species-summary__row').map { |row| row.text.squish }
 
-  def log_links = page.css("a[href='#{new_catch_path}']")
+  # Any way to the form, so a second, unmarked button cannot hide.
+  def log_links = page.css("a[href*='/catches/new']")
 
   def logbook_link(**)
     sign_in user
@@ -204,6 +205,90 @@ RSpec.describe 'My baits', type: :request do
     get '/logbook/baits'
     expect(rows.size).to eq(1)
     expect(log_links).to be_empty
+  end
+
+  # S2F-251: users.my_baits_seen_at, for the admin My baits panel.
+  describe 'the opening, for the admin count' do
+    let(:now) { Time.utc(2026, 11, 15, 12) }
+
+    def seen_at = user.reload.my_baits_seen_at
+
+    it 'records the angler as having opened it' do
+      log
+      # The sign-in itself saves the user, so it comes first.
+      sign_in user
+      get catches_path
+      user.update_columns(updated_at: 1.day.ago)
+      expect(seen_at).to be_nil
+
+      expect { get '/logbook/baits' }.not_to(change { user.reload.updated_at })
+      expect(response).to have_http_status(:ok)
+      expect(rows.size).to eq(1)
+      expect(seen_at).to eq(now)
+    end
+
+    it 'records the page without baits too' do
+      open_baits
+
+      expect(page.text).to include('No baits in your logbook yet.')
+      expect(seen_at).to eq(now)
+    end
+
+    it 'does not record again within the hour' do
+      open_baits
+      travel_to(now + 59.minutes)
+      open_baits
+      expect(seen_at).to eq(now)
+
+      travel_to(now + 1.hour)
+      open_baits
+      expect(seen_at).to eq(now + 1.hour)
+    end
+
+    it 'records nothing with my_baits off' do
+      flag_off!
+      open_baits
+
+      expect(response).to have_http_status(:not_found)
+      expect(seen_at).to be_nil
+    end
+
+    it 'records nothing signed out or before the terms are agreed to' do
+      get '/logbook/baits'
+      expect(response).to redirect_to(new_user_session_path)
+
+      user.update_columns(agreed_to_terms: false)
+      open_baits
+      expect(response).to redirect_to('/')
+      expect(User.where.not(my_baits_seen_at: nil)).to be_empty
+    end
+
+    it 'records only the angler who opened it, and nobody from the logbook' do
+      create(:user)
+      log
+      logbook_link
+      expect(seen_at).to be_nil
+
+      open_baits
+      expect(User.where.not(my_baits_seen_at: nil)).to eq([user])
+    end
+  end
+
+  # S2F-251: as the season page's buttons (season_reviews_spec.rb), the marked form keeps an address the iOS
+  # rules match. They match path plus query, every rule that matches adds its properties, a later one wins.
+  it 'the log button opens as a modal without pull-to-refresh under the served iOS rules' do
+    open_baits
+    href = log_links.sole['href']
+    log
+    get '/logbook/baits'
+    expect(log_links.sole['href']).to eq(href)
+
+    get configurations_ios_v1_path
+    matching = response.parsed_body['rules'].select do |rule|
+      rule['patterns'].any? { |pattern| Regexp.new(pattern).match?(href) }
+    end
+    expect(matching.pluck('properties').reduce({}, :merge))
+      .to include('context' => 'modal', 'pull_to_refresh_enabled' => false), href
   end
 
   describe 'the logbook link' do

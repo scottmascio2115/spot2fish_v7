@@ -922,6 +922,100 @@ RSpec.describe 'Catches', type: :request do
         end
       end
 
+      # S2F-251: the Your baits page's log button opens the form at its own address, which
+      # adds a top-level from=my_baits.
+      describe 'from the baits page' do
+        include ActiveSupport::Testing::TimeHelpers
+
+        around { |example| travel_to(Time.utc(2026, 11, 15, 12)) { example.run } }
+
+        def from_field
+          response.parsed_body.css('input[type="hidden"][name="from"]')
+        end
+
+        def flag_off!(flag)
+          allow(FeatureFlag).to receive(:enabled?).and_call_original
+          allow(FeatureFlag).to receive(:enabled?).with(flag, anything).and_return(false)
+        end
+
+        # The page as the angler gets it, without the marker and what differs on every request or names the address.
+        def plain_page
+          page = response.parsed_body
+          page.css('input[name="from"], input[name="authenticity_token"], meta[name^="csp"], meta[name^="csrf"], ' \
+                   'link[rel="canonical"], meta[property="og:url"]').remove
+          page.to_html.gsub(/ nonce="[^"]*"/, '').lines.map(&:strip).compact_blank
+        end
+
+        it 'marks a catch logged from the baits page' do
+          get my_baits_path
+          get response.parsed_body.at_css('#my_baits a.m3-btn--filled')['href']
+          expect(response).to have_http_status(:ok)
+          expect(from_field.pluck('value')).to eq(['my_baits'])
+          expect(from_field.first.ancestors('form').first['action']).to eq(catches_path)
+
+          post catches_path, params: valid_params.merge(from: from_field.first['value'])
+
+          expect(response).to redirect_to(catches_path)
+          expect(Catch.where(user: user).sole.logged_via).to eq('my_baits')
+        end
+
+        it 'keeps the baits marker through a failed save' do
+          post catches_path, params: { from: 'my_baits', catch: valid_params[:catch].merge(caught_at: '') }
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(from_field.pluck('value')).to eq(['my_baits'])
+
+          post catches_path, params: valid_params.merge(from: from_field.first['value'])
+
+          expect(response).to redirect_to(catches_path)
+          expect(Catch.where(user: user).sole.logged_via).to eq('my_baits')
+        end
+
+        it 'ignores from=my_baits with my_baits off' do
+          flag_off!(:my_baits)
+          ['/logbook/baits/catches/new', new_catch_path(from: 'my_baits')].each do |address|
+            get address
+            expect(response).to have_http_status(:ok)
+            expect(response.parsed_body.css("form[action='#{catches_path}']").size).to eq(1)
+            expect(from_field).to be_empty, address
+          end
+
+          post catches_path, params: valid_params.merge(from: 'my_baits')
+          expect(Catch.where(user: user).sole.logged_via).to be_nil
+        end
+
+        it 'goes by its own flag, as the other links do' do
+          flag_off!(:my_baits)
+          %w[my_baits season_review spot_patterns].each do |from|
+            post catches_path, params: valid_params.merge(from: from)
+          end
+          expect(Catch.where(user: user).order(:id).pluck(:logged_via)).to eq([nil, 'season_review', 'spot_patterns'])
+
+          flag_off!(:season_review)
+          post catches_path, params: valid_params.merge(from: 'my_baits')
+          expect(Catch.where(user: user).order(:id).last.logged_via).to eq('my_baits')
+        end
+
+        it "the baits page's address decides the marker, not the query" do
+          %w[from=season_review from=nonsense from= from[]=spot_patterns].each do |query|
+            get "/logbook/baits/catches/new?#{query}"
+            expect(from_field.pluck('value')).to eq(['my_baits']), query
+          end
+        end
+
+        it "the baits page's form is the plain form but for the marker, on the web and in the iPhone app" do
+          [{}, { 'User-Agent' => 'Spot2Fish iOS/1.0 Hotwire Native iOS; Turbo Native iOS; iPhone' }].each do |headers|
+            plain, baits = [new_catch_path, '/logbook/baits/catches/new'].map do |address|
+              get(address, headers:)
+              expect(response).to have_http_status(:ok)
+              plain_page
+            end
+
+            expect(baits).to eq(plain)
+            expect(baits.join).to include('offline-catch-form')
+          end
+        end
+      end
+
       it 'logs the catch spot-less rather than at a spot the user does not own' do
         others_spot = create(:spot, users: [create(:user)])
 

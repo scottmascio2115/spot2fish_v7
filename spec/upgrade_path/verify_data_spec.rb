@@ -55,6 +55,7 @@ RSpec.describe UpgradePath::DataCheck do
     add_column(migrated, 'users', 'signup_source', nil)
     add_column(migrated, 'users', 'share_recheck_done_at', nil)
     add_column(migrated, 'users', 'season_review_seen_at', nil)
+    add_column(migrated, 'users', 'my_baits_seen_at', nil)
     add_column(migrated, 'trips', 'creator_id', nil)
     add_column(migrated, 'catches', 'trophy_revoked_at', nil)
     add_column(migrated, 'catches', 'logged_via', nil)

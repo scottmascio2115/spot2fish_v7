@@ -1626,6 +1626,10 @@ test.describe('angler journeys', () => {
     const seasonReview = admin.locator('#season-review');
     await expect(seasonReview.getByRole('heading', { name: 'Season review', exact: true })).toBeVisible();
     await expect(seasonReview).toContainText('Openers who logged');
+    // S2F-251: the my baits panel (counts only) shows whatever the my_baits flag stage.
+    const myBaits = admin.locator('#my-baits');
+    await expect(myBaits.getByRole('heading', { name: 'My baits', exact: true })).toBeVisible();
+    await expect(myBaits).toContainText('Openers who logged');
     // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
     const biteReports = admin.locator('#bite-reports');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
@@ -5218,6 +5222,11 @@ test.describe('my baits (S2F-250)', () => {
   // Logs a catch through the form. `day` (YYYY-MM-DD) dates it, at midnight.
   const logBait = async (page: Page, entry: BaitCatch) => {
     await page.goto('/catches/new');
+    await fillBait(page, entry);
+  };
+
+  // Fills in and saves the form that is open.
+  const fillBait = async (page: Page, entry: BaitCatch) => {
     if (entry.spot) {
       const select = page.locator('md-outlined-select[name="catch[spot_id]"]');
       await chooseOption(select, select.locator('md-select-option').filter({ hasText: entry.spot }));
@@ -5339,6 +5348,11 @@ test.describe('my baits (S2F-250)', () => {
     await expect(baits(angler)).toContainText('open Add details and fill in Bait / lure');
     await expectReadable(angler);
     await baits(angler).getByRole('link', { name: /log a catch/i }).click();
-    await expect(angler).toHaveURL(/\/catches\/new$/);
+    // S2F-251: the button's marker reaches the form, for the admin count.
+    await expect(angler).toHaveURL(/\/logbook\/baits\/catches\/new$/);
+    await expect(angler.locator('form[action="/catches"] input[type="hidden"][name="from"]')).toHaveValue('my_baits');
+    await fillBait(angler, { species: 'Walleye', bait: 'Worm' });
+    await angler.goto('/logbook/baits');
+    await expect(baits(angler).getByRole('listitem')).toContainText('Worm');
   });
 });

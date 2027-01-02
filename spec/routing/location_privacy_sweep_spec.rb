@@ -37,7 +37,7 @@ RSpec.describe 'Spot location privacy on every page', :route_sweep, type: :reque
       attach_screened_photo(public_catch)
       [catch_share_photo_path(CatchShare.token_for(public_catch))]
     },
-    'catches#new' => -> { [new_catch_path, new_season_catch_path] },
+    'catches#new' => -> { [new_catch_path, new_season_catch_path, new_baits_catch_path] },
     # The viewer's own season; the owner's full page is searched below.
     'season_reviews#show' => lambda {
       create_list(:catch, 3, user: viewer, fish: species)
