@@ -703,6 +703,37 @@ test.describe('angler journeys', () => {
     await expect(angler.locator('#want_to_try_empty')).toContainText('No want-to-try spots yet.');
   });
 
+  // Mark Spot leads into bite mode (flag mark_spot_bite_mode). The position is
+  // the browser's own, as on a phone, in open water away from seeded spots.
+  test('mark spot: a new spot offers bite mode, and marking there again offers the saved one', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'angler' }]);
+    const angler = await signedInPage(browser, anglers.angler);
+    await angler.context().grantPermissions(['geolocation']);
+    await angler.context().setGeolocation({ latitude: 27.6512, longitude: -82.6021 });
+    const markSpot = angler.locator('.m3-fab--mark-spot');
+
+    await angler.goto('/spots');
+    await markSpot.click();
+    await expect(angler).toHaveURL(/\/spots\/\d+$/);
+    const savedUrl = angler.url();
+    await angler.getByRole('link', { name: 'Fish on? Start bite mode' }).click();
+    await expect(angler).toHaveURL(/\/catches\/bite\?spot_id=\d+$/);
+
+    // A few steps away (about 30 meters) the saved spot is offered instead.
+    await angler.context().setGeolocation({ latitude: 27.6515, longitude: -82.6021 });
+    await angler.goto('/spots');
+    await markSpot.click();
+    await expect(angler).toHaveURL(savedUrl);
+    const offer = angler.locator('#marked_near');
+    await expect(offer).toContainText('You already saved a spot here');
+    await expect(offer.getByRole('link', { name: 'Start bite mode' })).toBeVisible();
+
+    // A second spot is still one tap away.
+    await offer.getByRole('button', { name: 'Mark a new spot' }).click();
+    await expect(angler.getByText('Spot marked! Give it a name')).toBeVisible();
+    expect(angler.url()).not.toBe(savedUrl);
+  });
+
   test('trips: create with spots, no emails field, only the creator can delete', async ({ browser }, testInfo) => {
     const run = runId(testInfo);
     const { anglers } = await seedAnglers(run, [{ key: 'creator' }, { key: 'member' }]);

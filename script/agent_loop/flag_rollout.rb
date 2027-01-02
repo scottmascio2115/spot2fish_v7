@@ -13,6 +13,8 @@ module AgentLoop
   #                                      reaches members needs DIR to hold *phone* and *desktop* shots
   #   bin/flag back <name>               one stage down (a red watch; any agent, any time)
   #   bin/flag cleanup                   flags to retire (on and stable), remove (killed) or decide (stale)
+  #   bin/flag announce --drafts DIR     features new to everyone with no DIR/<name>/post.md (or skipped.md)
+  #                                      yet: the feature-video skill drafts their video and post
   #
   # The live stage is the FEATURE_<NAME> config var of Heroku's current release
   # (the plain config-vars endpoint can lag; the release's own config is what
@@ -69,6 +71,25 @@ module AgentLoop
       verdict('cleanup', 'flags' => due)
     end
 
+    # Member features that reached everyone since `announce_from`, are past
+    # their watch and have no draft in `drafts` yet, oldest first. Read from
+    # what is live, not from this run's memory, so a run that dies before the
+    # video is made leaves it to the next one. Drafts only: Scott posts.
+    def announce(drafts:)
+      raise ArgumentError, "announce needs an existing --drafts folder (got #{drafts.inspect})" unless
+        drafts && File.directory?(drafts)
+
+      from = Time.iso8601(registry.fetch('announce_from'))
+      watched = @clock.call - (registry.fetch('watch_minutes') * 60)
+      due = status['flags'].select do |name, f|
+        on_since = f['changed_at'] && Time.iso8601(f['changed_at'])
+        f['stage'] == 'on' && !admin_only?(name) && !flags[name]['killed'] &&
+          on_since&.between?(from, watched) && Dir.glob(File.join(drafts, name, '{post,skipped}.md')).empty?
+      end
+      verdict('announce', 'flags' => due.sort_by { |_, f| f['changed_at'] }
+                                        .to_h { |name, f| [name, f.slice('class', 'changed_at')] })
+    end
+
     def advance(name, approved_by:, screenshots: nil)
       require!(:heroku)
       entry!(name)
@@ -102,12 +123,13 @@ module AgentLoop
 
     def self.cli(argv, out: $stdout, rollout: new)
       command = argv.shift
-      args, approved, shots = parse_flag_args(argv)
+      args, approved, shots, drafts = parse_flag_args(argv)
       result = case command
                when 'status' then rollout.status
                when 'advance' then rollout.advance(args.fetch(0), approved_by: approved, screenshots: shots)
                when 'back' then rollout.back(args.fetch(0))
                when 'cleanup' then rollout.cleanup
+               when 'announce' then rollout.announce(drafts: drafts)
                else raise ArgumentError, "unknown command #{command.inspect}"
                end
       out.puts JSON.pretty_generate(result)
@@ -117,7 +139,7 @@ module AgentLoop
       EXIT[:blind]
     rescue ArgumentError, IndexError => e
       warn "bin/flag: #{e.message}"
-      warn 'usage: bin/flag status | cleanup | back <name> | ' \
+      warn 'usage: bin/flag status | cleanup | announce --drafts DIR | back <name> | ' \
            'advance <name> --approved-by will-it-break,good-for-anglers [--screenshots DIR]'
       EXIT[:usage]
     rescue Error => e
@@ -128,17 +150,18 @@ module AgentLoop
     def self.parse_flag_args(argv)
       args = []
       approved = []
-      shots = nil
+      shots = drafts = nil
       until argv.empty?
         arg = argv.shift
         case arg
         when '--approved-by' then approved = argv.shift.to_s.split(',').map(&:strip)
         when '--screenshots' then shots = argv.shift.to_s
+        when '--drafts' then drafts = argv.shift.to_s
         when /\A--/ then raise ArgumentError, "unknown option #{arg}"
         else args << arg
         end
       end
-      [args, approved, shots]
+      [args, approved, shots, drafts]
     end
 
     # The env key, without loading the app (lib/feature_flag.rb uses Zlib and

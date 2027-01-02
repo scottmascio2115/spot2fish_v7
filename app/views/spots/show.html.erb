@@ -1,11 +1,16 @@
+<%# Only for the spot it was set for: if the redirect never loaded, the flash
+    waits for whichever spot page is opened next. %>
+<% marked_near = flash[:marked_near] if flash[:marked_near]&.fetch('spot_id', nil) == @spot.id %>
 <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
   <%= link_to spots_path, class: 'm3-btn m3-btn--text' do %>
     <%= m3_icon('arrow_back') %> Back to Spots
   <% end %>
   <% if @spot.owned_by?(current_user) %>
     <div class="m3-spot-owner-actions">
-      <%# Bite mode (S2F-039): one tap per fish at this spot. %>
-      <% if FeatureFlag.enabled?(:bite_mode, current_user) %>
+      <%# Bite mode (S2F-039): one tap per fish at this spot. Left out when the
+          card below, after Mark Spot, has its own button for it. %>
+      <% in_card = (flash[:quick_marked] || marked_near) && MarkSpotBiteMode.enabled?(current_user) %>
+      <% if FeatureFlag.enabled?(:bite_mode, current_user) && !in_card %>
         <%= link_to bite_catches_path(spot_id: @spot.id), class: 'm3-btn m3-btn--tonal' do %>
           <%= m3_icon('phishing') %> Bite mode
         <% end %>
@@ -17,24 +22,14 @@
   <% end %>
 </div>
 
-<%# Just quick-marked (GPS one-tap): the spot has a placeholder "Quick Spot <time>"
-    name, so surface an autofocused rename field right here — the rename is zero
-    hunting, just type. Only shown to the owner, only on the quick-mark landing. %>
-<% if @spot.owned_by?(current_user) && flash[:quick_marked] %>
-  <div class="card mb-2 m3-quick-rename">
-    <div class="card-body">
-      <p class="md-typescale-title-small mb-2">
-        <%= m3_icon('add_location_alt') %> Spot marked! Give it a name you'll remember.
-      </p>
-      <%= form_with model: @spot, url: spot_path(@spot), method: :patch,
-                    builder: MaterialFormBuilder, html: { class: 'm3-form' } do |f| %>
-        <div class="m3-quick-rename__row">
-          <%= f.md_text_field :name, label: 'Spot name', autofocus: true, required: true %>
-          <%= f.md_submit 'Save name' %>
-        </div>
-      <% end %>
-    </div>
-  </div>
+<%# Landing from Mark Spot, owner only: name the new spot, or hear that there
+    already is one here. %>
+<% if @spot.owned_by?(current_user) %>
+  <% if flash[:quick_marked] %>
+    <%= render 'spots/just_marked', spot: @spot %>
+  <% elsif marked_near %>
+    <%= render 'spots/marked_near', spot: @spot, position: marked_near %>
+  <% end %>
 <% end %>
 
 <%# Same Material 3 card as the spots index / feed, so the show page stays

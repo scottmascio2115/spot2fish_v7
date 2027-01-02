@@ -13,4 +13,4 @@ disable-model-invocation: true
 3. Offer edits (topic line, tone, length, hook). Apply them to the same file and re-run `bin/linkedin-post check <draft>`.
 4. Only if Scott says to post it: set `status: approved` and `approved_by: scott`, then `bin/linkedin-post publish <draft> --scott-approved` and show him the post URL. Pacing (two a week) still applies; ask him before going past it.
 
-Hard rule: never post without Scott's own words asking for it in this conversation. Blog posts and their LinkedIn posts follow the `blog-post` skill. The feature loop never drafts or posts.
+Hard rule: never post without Scott's own words asking for it in this conversation. Blog posts and their LinkedIn posts follow the `blog-post` skill. The feature loop never drafts or posts. A new feature's video and post for the Spot2Fish page are the `feature-video` skill's.

@@ -47,6 +47,11 @@ email_budget_per_day: 1500
 retire_after_days: 3
 stale_off_days: 28
 
+# A member feature that reaches everyone after this moment gets a video and a
+# LinkedIn post drafted for the Spot2Fish page (`bin/flag announce`, the
+# feature-video skill). Scott reviews and posts them by hand (2027-01-02).
+announce_from: "2027-01-02T15:12:00Z"
+
 flags:
   lapsed_anglers_admin:
     added: "2026-12-13"
@@ -303,3 +308,14 @@ flags:
       - app/helpers/catches_helper.rb
       - app/views/catches/index.html.erb
     metric: "/admin My baits panel (S2F-251): anglers who opened the page, catches logged from its link; required before my_baits goes past admins"
+  mark_spot_bite_mode:
+    added: "2027-01-02"
+    summary: Mark Spot leads into bite mode, a "Fish on? Start bite mode" button on a spot just marked, and bite mode at the saved spot when one is marked within 100 meters of it. Does nothing where bite_mode is off.
+    class: ui
+    code:
+      - app/services/mark_spot_bite_mode.rb
+      - app/controllers/spots_controller.rb
+      - app/views/spots/_just_marked.html.erb
+      - app/views/spots/_marked_near.html.erb
+      - app/views/spots/show.html.erb
+    metric: /admin Bite mode panel (bite-mode share of catches, S2F-040)

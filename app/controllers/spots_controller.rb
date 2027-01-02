@@ -47,10 +47,13 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
   # device's GPS fix alone (no form). The client (bridge--geolocation#mark)
   # POSTs only :lat/:long; we supply a timestamped placeholder name so the
   # angler can keep fishing and rename/enrich the spot later. On success we
-  # send them to the new spot's show page (rename is one tap away).
+  # send them to the new spot's show page (rename is one tap away). Close to a
+  # spot they already have, nothing is saved: they land on that spot's page,
+  # which offers bite mode there, or this same action with new_spot set.
   def quick
     @spot = build_quick_spot
     return redirect_to spots_path, alert: "Couldn't mark this spot — your location wasn't available." unless @spot
+    return if offered_saved_spot?
 
     if @spot.save
       # Signal the show page to surface an autofocused inline rename field so the
@@ -186,6 +189,20 @@ class SpotsController < ApplicationController # rubocop:disable Metrics/ClassLen
       lat: lat, long: long, name: default_quick_name,
       visibility: 'private_spot', user_ids: [current_user.id]
     )
+  end
+
+  # The position goes in the flash, not the address: it is the angler's exact
+  # location, and addresses end up in logs and browser history.
+  def offered_saved_spot?
+    return false if params[:new_spot].present?
+
+    lat, long = params.values_at(:lat, :long).map { Float(it) } # build_quick_spot checked both
+    saved = MarkSpotBiteMode.saved_spot_near(current_user, lat, long)
+    return false unless saved
+
+    flash[:marked_near] = { 'lat' => lat, 'long' => long, 'spot_id' => saved.id }
+    redirect_to spot_path(saved)
+    true
   end
 
   # Coerce a raw coordinate param into a finite float within range, or nil if
