@@ -214,10 +214,17 @@ RSpec.describe 'Home', type: :request do
         expect(providers[sentry + 1]).to start_with('Our email delivery provider')
       end
 
+      it 'privacy policy says a catch keeps the time zone of the phone or computer' do
+        expect(section('Automatically Collected Information')).to include(
+          'When you log a catch, we save the time zone of your phone or computer with it, so its date and time ' \
+          'show correctly. We never show that time zone to anyone else.'
+        )
+      end
+
       it 'privacy policy shows the new last edited date' do
-        expect(policy.text.squish).to include('Last Edited on 2026-12-26')
-        %w[2026-06-15 2026-12-23].each { |old| expect(policy.text).not_to include(old) }
-        expect(section('Contacting Us').last).to end_with('Last Edited on 2026-12-26')
+        expect(policy.text.squish).to include('Last Edited on 2027-01-01')
+        %w[2026-06-15 2026-12-23 2026-12-26].each { |old| expect(policy.text).not_to include(old) }
+        expect(section('Contacting Us').last).to end_with('Last Edited on 2027-01-01')
       end
     end
 
