@@ -1083,3 +1083,4 @@ the bottom. Format:
 - 2027-01-01 19:13Z orchestrator: S2F-231 released (v345, becd75fa), watch healthy. Run 7 is complete; the flag-rollout thread asks Scott about I-262 and moves catch_local_time.
 - 2027-01-02 release-watcher (merge-queue thread): S2F-250 released (Heroku v348, 9bdea374), post-deploy gate and CI gate green, 30-min Sentry watch healthy (weak evidence, I-163). my_baits stays off; admins at most until S2F-251 is released.
 - 2027-01-02 orchestrator: S2F-251 (PR 523, db5886ad) passed review, QA, migrations, visual, privacy and risk (auto_merge/high, 100%), CI gate green: ready_to_release. Filed I-342 and I-343.
+- 2027-01-02 orchestrator: PRs 525, 522 and 524 moved main to 50152003; PR 523 caught up at 44ef642b, not a clean catch-up by the rule (shared journeys file, card lines identical), so review, QA and every check rerun, side by side because the card code is unchanged.

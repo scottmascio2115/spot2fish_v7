@@ -1,7 +1,7 @@
 ---
 id: S2F-251
 title: Admins see how many anglers opened "Your baits" and how many catches were logged from it
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_checks        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-251-my-baits-admin-metric
 depends_on: [S2F-241, S2F-250]   # S2F-241 (PR 512) brings FROM_LINKS and link_counts and holds the schema slot; S2F-250 brings the page and the flag
@@ -14,7 +14,7 @@ fixes_release: null
 release_attempt: 0
 sentry_issues: []
 skills: [migration, admin, test]
-attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
+attempts: { review: 0, qa: 0, tests: 0, conflicts: 1, refine: 0 }
 risk: auto_merge/high
 pr: 523
 ---
@@ -212,3 +212,22 @@ Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 9bdea374..db5886ad, re
 - New route `/logbook/baits/catches/new`: the existing `catches#new`, same sign-in and terms; `spot_id` still looked up only among the angler's own spots; `from` comes only from the `FROM_LINKS` list with its flag on; `catch_params` does not permit `logged_via`.
 - `users.my_baits_seen_at`: written only for the signed-in angler, after the flag check; read only by the throttle and the admin count.
 - Admin panel: counts only, no names, emails, spots, coordinates or bait text.
+
+## Conflicts
+Verdict: resolved
+
+Round 1, 2027-01-02: merged main `50152003` into `db5886ad`; git merged everything, no conflicts and no hand edits. New head `44ef642b0bb37d62241841066d4244d89e3d3cb4`, pushed without force.
+
+Files changed on both sides, each diff read against both parents:
+- `docs/app_map.yml`: main added the Mark Spot bite mode files and notes (PR 525) and the feature-video notes (PR 524); this card added its route, migration, spec and the `catches` and `admin` notes. All entries from both sides are there.
+- `e2e/journeys.spec.ts`: main added the "mark spot" journey; this card extended "admin: dashboard" and "my baits". Separate tests, all kept.
+
+Quick checks on the new head: test DB migrated, `db/schema.rb` unchanged; `bin/migration-guard` and `bin/app-map --check` pass; the card's specs, `spec/routing` and main's `mark_spot_bite_mode` specs 1692 examples, 0 failures; `bin/lint` passes; `bin/verify --fast` passes (4283 examples, 0 failures, 64 pending; its first run was cut off by a 590 s limit set by the resolver, so it was rerun in full); `bin/e2e` journeys "my baits", "season review" and "admin: dashboard" 12 passed (desktop and mobile). Main's new "mark spot" journey was not run here.
+
+Catch-up: not clean
+- old base `9bdea3742a97a9e46a33ae3a9486cb1b3fa6a61d`, old head `db5886ade0cb395aa26f1a9ed0e64111f56acc59`, new main `5015200382bb76c09a2ad1ad8dd81fb38396ec19`, new head `44ef642b0bb37d62241841066d4244d89e3d3cb4`
+- main changed e2e/journeys.spec.ts, which the card's diff touches
+- the card's diff of e2e/journeys.spec.ts differs after the catch-up
+- (registry docs/app_map.yml changed on both sides: allowed)
+
+For information: the `e2e/journeys.spec.ts` difference is only the line numbers in the three `@@` headers, shifted by main's 31 new lines; the added and removed lines are identical.
