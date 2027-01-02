@@ -187,4 +187,27 @@ RSpec.describe MyBaits do
 
     expect(count_queries { expect(empty).to have_attributes(rows: [], total: 0, any?: false) }).to eq(1)
   end
+
+  # S2F-251: for the admin My baits panel.
+  describe '.mark_shown!' do
+    let(:now) { Time.utc(2026, 11, 15, 12) }
+
+    it 'mark_shown! leaves updated_at alone and runs one UPDATE' do
+      user.update_columns(updated_at: at(1, 1))
+      queries = sql_queries { described_class.mark_shown!(user) }
+
+      expect(queries.sole).to start_with('UPDATE "users" SET "my_baits_seen_at"')
+      expect(user.reload).to have_attributes(my_baits_seen_at: now, updated_at: at(1, 1))
+    end
+
+    it 'writes again from one hour on, not a second before' do
+      user.update_columns(my_baits_seen_at: now)
+
+      expect(count_queries { described_class.mark_shown!(user, now: now + 1.hour - 1.second) }).to eq(0)
+      expect(user.reload.my_baits_seen_at).to eq(now)
+
+      described_class.mark_shown!(user, now: now + 1.hour)
+      expect(user.reload.my_baits_seen_at).to eq(now + 1.hour)
+    end
+  end
 end

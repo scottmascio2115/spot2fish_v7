@@ -318,7 +318,7 @@ features:
       (species, months, top spot, top baits).
       Behind my_baits it also links to "Your baits" (/logbook/baits): a private
       page that shows what each bait in the angler's logbook has caught.
-    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year, /logbook/catches/new, /logbook/baits]
+    routes: [/catches, /catches/:id, /catches/bite, /catches/bite/last, /logbook/:year, /logbook/catches/new, /logbook/baits, /logbook/baits/catches/new]
     code:
       - app/controllers/catches_controller.rb
       - app/controllers/concerns/catch_cards.rb
@@ -361,6 +361,7 @@ features:
       - db/migrate/20261224100000_create_deleted_catch_uuids.rb
       - db/migrate/20261228090000_add_caught_at_zone_to_catches.rb
       - db/migrate/20261231100000_add_season_review_seen_at_to_users.rb
+      - db/migrate/20270102100000_add_my_baits_seen_at_to_users.rb
       - db/migrate/20261222200000_add_share_recheck_done_at_to_users.rb
     specs:
       - spec/models/catch_spec.rb
@@ -375,6 +376,7 @@ features:
       - spec/services/catch_time_spec.rb
       - spec/migrations/add_caught_at_zone_to_catches_spec.rb
       - spec/migrations/add_season_review_seen_at_to_users_spec.rb
+      - spec/migrations/add_my_baits_seen_at_to_users_spec.rb
       - spec/controllers/concerns/client_catch_answers_spec.rb
       - spec/controllers/concerns/catch_form_from_phone_spec.rb
       - spec/services/client_catch_spec.rb
@@ -516,18 +518,21 @@ features:
       catch_params never permits it, and it is never shown to members (read
       only by AdminMetrics).
       Links (CatchesController::FROM_LINKS): 'spot_patterns' (S2F-062, the spot
-      page's Log a catch here) and 'season_review' (S2F-241, both log buttons
-      on the season page) are set when that top-level `from` came with the
-      request and the flag of the same name is on; any other value is ignored.
-      The season buttons open /logbook/catches/new (new_season_catch_path), the
+      page's Log a catch here), 'season_review' (S2F-241, both log buttons on
+      the season page) and 'my_baits' (S2F-251, the log button on Your baits)
+      are set when that top-level `from` came with the request and the flag of
+      the same name is on; any other value is ignored. Retiring one of those
+      flags must also change FROM_LINKS, or its marker silently stops.
+      The season buttons open /logbook/catches/new (new_season_catch_path) and
+      the baits button /logbook/baits/catches/new (new_baits_catch_path), the
       same catches#new with `from` set by the route, whatever the query says;
-      with season_review off it is the plain form, never a 404. Keep a query
-      string off that link: the iOS path rules (configurations#ios_v1) match
+      with the flag off it is the plain form, never a 404. Keep a query
+      string off those links: the iOS path rules (configurations#ios_v1) match
       path plus query and end at /catches/new.
       new/create carry it in a hidden top-level `from` field (@from) so a
       failed save keeps it; edit/update never read `from`. The offline queue
-      does not keep it. Read by AdminMetrics#spot_patterns_stats and
-      #season_review_stats.
+      does not keep it. Read by AdminMetrics#spot_patterns_stats,
+      #season_review_stats and #my_baits_stats.
       smart_catch_form (S2F-100): new puts the angler's top 5 own species
       under Your usual, preselects the spot of their own catch from the last
       12 hours, and prefills that spot's recent own bait
@@ -596,6 +601,9 @@ features:
       by likeness. The biggest fish is PersonalBests.best_of over all species
       on the bait; best months need 3 catches on the bait and 2 in the month.
       CatchesHelper#my_baits_link? puts the link next to the season link.
+      Opening the page (with baits or without, never a 404) sets
+      users.my_baits_seen_at (S2F-251, MyBaits.mark_shown!: at most once an
+      hour, no updated_at bump), for the admin panel only.
 
   - id: trophies
     name: Trophy Case
@@ -1213,6 +1221,11 @@ features:
       season_review, and the anglers who logged them; link_pct a whole percent
       of the openers, 0 with none, not capped at 100) on every dashboard load,
       whatever the season_review flag stage. Counts only.
+      My baits panel (S2F-251): admin/dashboard/_my_baits, right after the
+      season review panel, renders AdminMetrics#my_baits_stats: the same
+      figures, window and two queries (both are logbook_page_stats), by
+      users.my_baits_seen_at and logged_via my_baits, whatever the my_baits
+      flag stage. Counts only.
       Shared catch signups panel (S2F-164): admin/dashboard/_catch_share_signups,
       right before the blog views panel, renders
       AdminMetrics#catch_share_signup_stats (two aggregate queries over

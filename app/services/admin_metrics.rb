@@ -11,7 +11,8 @@
 class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregation lives here on purpose; the split is idea I-045
   DEFAULT_DAYS = 30
   WINBACK_WEEKS = 12
-  SEASON_REVIEW_WINDOW = 28.days
+  # Season review and My baits: one window, so the two can be compared.
+  LOGBOOK_PAGE_WINDOW = 28.days
   LAPSED_BUCKETS = ['Active (<30 days)', 'Quiet 30–59 days', 'Quiet 60–89 days', 'Quiet 90+ days'].freeze
 
   # Per week (idx, starts_at, ends_at, quiet_since): anglers with an event in
@@ -428,19 +429,13 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
       link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
   end
 
-  # Season review (S2F-241), last SEASON_REVIEW_WINDOW (the page is looked at
-  # once or twice a season), real non-official anglers (the bite mode
-  # exclusion): anglers who opened a season page (users.season_review_seen_at,
-  # the latest opening), catches logged from its button (logged_via, by
-  # created_at) and the anglers who logged them, and those anglers as a whole
-  # percent of the openers: 0 when nobody opened it, not capped at 100. Counts
-  # only, two aggregate queries.
-  def season_review_stats
-    opened = AnglerActivity.anglers.where(season_review_seen_at: SEASON_REVIEW_WINDOW.ago..).count
-    link_catches, link_anglers = link_counts('season_review', SEASON_REVIEW_WINDOW)
-    { opened_anglers: opened, link_catches: link_catches, link_anglers: link_anglers,
-      link_pct: opened.zero? ? 0 : (link_anglers * 100.0 / opened).round }
-  end
+  # Season review (S2F-241): anglers who opened a season page
+  # (users.season_review_seen_at) and the catches logged from its button; see
+  # logbook_page_stats.
+  def season_review_stats = logbook_page_stats('season_review', :season_review_seen_at)
+
+  # My baits (S2F-251): the same for Your baits (users.my_baits_seen_at).
+  def my_baits_stats = logbook_page_stats('my_baits', :my_baits_seen_at)
 
   # Want to try (S2F-085), real non-official anglers (the bite mode
   # exclusion), soft-deleted spots left out: spots marked want to try now (a
@@ -715,8 +710,22 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
       catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
+  # A logbook page's numbers over the last LOGBOOK_PAGE_WINDOW (such a page is
+  # looked at once or twice a season), real non-official anglers (the bite mode
+  # exclusion): anglers who opened it (`seen_at`, the users column with the
+  # latest opening), catches logged from its button (logged_via `via`, by
+  # created_at) and the anglers who logged them, and those anglers as a whole
+  # percent of the openers: 0 when nobody opened it, not capped at 100. Counts
+  # only, two aggregate queries.
+  def logbook_page_stats(via, seen_at)
+    opened = AnglerActivity.anglers.where(seen_at => LOGBOOK_PAGE_WINDOW.ago..).count
+    link_catches, link_anglers = link_counts(via, LOGBOOK_PAGE_WINDOW)
+    { opened_anglers: opened, link_catches: link_catches, link_anglers: link_anglers,
+      link_pct: opened.zero? ? 0 : (link_anglers * 100.0 / opened).round }
+  end
+
   # [catches logged from the link marked `via` in the last `window`, distinct
-  # anglers who did] for spot_patterns_stats and season_review_stats, in one
+  # anglers who did] for spot_patterns_stats and logbook_page_stats, in one
   # aggregate query.
   def link_counts(via, window)
     Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: window.ago.., logged_via: via)

@@ -17,6 +17,7 @@ require 'yaml'
 
 module MigrationRoundtrip
   SUFFIX = '_migration_roundtrip'
+  ADDED_COLUMNS = [%w[users season_review_seen_at], %w[users my_baits_seen_at]].freeze
   CONFIG = YAML.load_file(Rails.root.join('db/rollback_safety.yml'))
 
   module_function
@@ -55,7 +56,7 @@ module MigrationRoundtrip
                      created_at: now, updated_at: now }).rows.dig(0, 0)
     end
     # One of the two, so the count in droppable_values is of values, not rows.
-    User.where(id: user).update_all(season_review_seen_at: now)
+    User.where(id: user).update_all(season_review_seen_at: now, my_baits_seen_at: now)
     spot = Spot.insert!({ name: 'Round trip spot', lat: 27.9, long: -82.4, city: 'Tampa', state: 'Florida',
                           created_at: now, updated_at: now }).rows.dig(0, 0)
     trip = Trip.insert!({ name: 'Round trip', start_date: now, end_date: now, creator_id: user,
@@ -80,7 +81,8 @@ module MigrationRoundtrip
   # trip_emails (S2F-074) is not one: it loses its rows in `up`, not in `down`.
   def droppable_values
     {
-      'users.season_review_seen_at' => value('SELECT COUNT(*) FROM users WHERE season_review_seen_at IS NOT NULL')
+      'users.season_review_seen_at' => value('SELECT COUNT(*) FROM users WHERE season_review_seen_at IS NOT NULL'),
+      'users.my_baits_seen_at' => value('SELECT COUNT(*) FROM users WHERE my_baits_seen_at IS NOT NULL')
     }
   end
 
@@ -90,7 +92,7 @@ module MigrationRoundtrip
       'version' => connection.pool.migration_context.current_version,
       'trip_emails_exists' => exists,
       'trip_emails_rows' => (value('SELECT COUNT(*) FROM trip_emails') if exists),
-      'added_columns_left' => [%w[users season_review_seen_at]].select { |t, c| connection.column_exists?(t, c) }
+      'added_columns_left' => ADDED_COLUMNS.select { |t, c| connection.column_exists?(t, c) }
     }
   end
 
