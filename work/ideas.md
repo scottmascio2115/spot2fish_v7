@@ -2419,3 +2419,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: drop "another" when there is no path, and underline links in lists too.
 - Value: low  ·  Effort: S
 - Risks: none. Touches schema: no. iOS: no.
+
+## I-321: One-tap Mark Spot names the spot with the wrong time, and often the wrong day
+- Kind: health
+- Source: maintainer (weekly mutation run, 2027-01-02)
+- Status: new
+- Problem: a spot marked with one tap is named after the time in UTC, not the angler's time. Marked at 8:14 PM on June 16 in New York, it is called "Quick Spot Jun 17 12 14 AM".
+- Why anglers would use it: the name is the only clue to which spot this was until they rename it, and evening marks carry tomorrow's date.
+- Evidence: reproduced against `POST /spots/quick` with the clock set. `SpotsController#default_quick_name` uses `Time.current` and no time zone is configured.
+- Proposal: the phone sends its time zone with the location, as the catch form already does (`CatchTime`), and the name uses it, with a request spec for an evening mark. Then add `app/controllers/spots_controller.rb` to `config/mutation.yml`; the seven mistakes that make no difference, with their reasons, are in the pull request of that run. Small and nearby: `catch_ids` holding an object instead of an id answers 500 after the spot is saved (`selected_catch_ids`); only a hand-built request can send that.
+- Value: medium  ·  Effort: S
+- Risks: none. Touches schema: no. iOS: the same web button in the shell.

@@ -256,6 +256,19 @@ RSpec.describe 'Block visibility', type: :request do
     expect(response.body).to include('Blockercove')
   end
 
+  it 'the Public Spots tab lists no spot of the other angler, on either side of a block' do
+    create(:spot, :public, users: [blocked], name: 'Blockedcove')
+    create(:spot, :public, users: [bystander], name: 'Bystandercove')
+
+    { blocked => 'Blockercove', blocker => 'Blockedcove' }.each do |viewer, hidden_spot|
+      sign_in viewer
+      get spots_path(tab: 'public')
+
+      expect(response.body).to include('Bystandercove')
+      expect(response.body).not_to include(hidden_spot)
+    end
+  end
+
   # The one signed-out page that knows who is looking (S2F-160): a member on
   # either side of a block gets the page's own 404, the same one a bad link gets.
   it 'a shared catch link is a 404 on either side of a block' do
