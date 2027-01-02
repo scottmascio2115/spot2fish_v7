@@ -1,0 +1,71 @@
+<%# "Your baits" (S2F-250): what each bait in the angler's own logbook has
+    caught, read by MyBaits. Spots are a number only: no name, link, place,
+    coordinate, map or time zone. %>
+<% content_for :title, 'Your baits' %>
+<% number = ->(value) { number_with_precision(value, precision: 2, strip_insignificant_zeros: true) } %>
+<% can_log = !current_user.posting_suspended? %>
+<div id="my_baits">
+  <h1 class="md-typescale-headline-medium mb-2">Your baits</h1>
+
+  <% if @my_baits.any? %>
+    <p>Capitals and extra spaces don't matter. Different spellings are listed separately, as you typed them.</p>
+    <% if @my_baits.total > MyBaits::SHOWN %>
+      <p>Showing the <%= MyBaits::SHOWN %> baits with the most catches, of <%= @my_baits.total %>.</p>
+    <% end %>
+
+    <div class="card mb-3">
+      <ul class="m3-species-summary__list">
+        <% @my_baits.rows.each do |bait| %>
+          <li class="m3-species-summary__row">
+            <strong><%= bait.label %></strong>
+            <p class="m3-spot-card__meta my-0">
+              <%= pluralize(bait.catch_count, 'catch') %><% if bait.spot_count.positive? %> · <%= pluralize(bait.spot_count, 'spot') %><% end %>
+            </p>
+            <p class="m3-spot-card__meta my-0">
+              <% if bait.species_count == 1 %>
+                Species: <%= capitalize_name(bait.top_species.first.first) %>
+              <% else %>
+                <%= bait.species_count %> species: <%= bait.top_species.map { |name, count| "#{capitalize_name(name)} (#{count})" }.join(', ') %>
+              <% end %>
+            </p>
+            <% if bait.best_months.any? %>
+              <p class="m3-spot-card__meta my-0">
+                Best <%= 'month'.pluralize(bait.best_months.size) %>: <%= bait.best_months.map { |month| Date::ABBR_MONTHNAMES[month] }.join(', ') %>
+              </p>
+            <% end %>
+            <p class="m3-spot-card__meta my-0">
+              <% if (biggest = bait.biggest) %>
+                <% size = [("#{number.(biggest.length)} in" if biggest.length), ("#{number.(biggest.weight)} lb" if biggest.weight)].compact.join(' · ') %>
+                Biggest: <%= link_to "#{capitalize_name(biggest.name)}, #{size}", catch_path(biggest.id) %>
+              <% else %>
+                No size logged yet
+              <% end %>
+            </p>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  <% else %>
+    <div class="card mb-3">
+      <div class="m3-empty-state">
+        <%= m3_icon('phishing') %>
+        <p class="md-typescale-title-medium">No baits in your logbook yet.</p>
+        <p class="mb-0">When you log or edit a catch, open Add details and fill in Bait / lure.</p>
+      </div>
+    </div>
+  <% end %>
+
+  <%# Never inside .m3-empty-state, which would blow up the button's icon too. %>
+  <% if can_log %>
+    <p>
+      <%= link_to new_catch_path, class: 'm3-btn m3-btn--filled' do %>
+        <%= m3_icon('add_circle') %> Log a catch
+      <% end %>
+    </p>
+  <% end %>
+  <p>
+    <%= link_to catches_path, class: 'm3-btn m3-btn--text' do %>
+      <%= m3_icon('arrow_back') %> Back to your logbook
+    <% end %>
+  </p>
+</div>

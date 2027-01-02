@@ -79,21 +79,10 @@ RSpec.describe Trip, type: :model do
     expect(own_after_create).to be_empty
   end
 
-  # The old Emails field's addresses (S2F-072): no model reads or writes them any
-  # more. Rows are inserted with raw SQL, the way they were left behind.
+  # The old Emails field's addresses: no code reads or writes them (S2F-072) and
+  # their table is dropped (S2F-074). Deleting a trip must work without it.
   describe 'stored invite emails' do
     let(:connection) { ActiveRecord::Base.connection }
-
-    def store_invite_email(trip, email)
-      connection.execute(ActiveRecord::Base.sanitize_sql(
-                           ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
-                            'VALUES (?, ?, now(), now())', trip.id, email]
-                         ))
-    end
-
-    def stored_invite_emails
-      connection.select_rows('SELECT trip_id, email FROM trip_emails ORDER BY email')
-    end
 
     it 'has no trip_emails association or emails accessor' do
       expect(described_class.reflect_on_association(:trip_emails)).to be_nil
@@ -102,32 +91,26 @@ RSpec.describe Trip, type: :model do
       expect(Object.const_defined?(:TripEmail)).to be(false)
     end
 
-    it 'removes only its own stored invite emails when destroyed' do
+    it 'removes only itself when destroyed' do
       trip = create(:trip)
       other = create(:trip)
-      store_invite_email(trip, 'a@example.test')
-      store_invite_email(trip, 'b@example.test')
-      store_invite_email(other, 'c@example.test')
 
       trip.destroy!
 
       expect(described_class.exists?(trip.id)).to be(false)
-      expect(stored_invite_emails).to eq([[other.id, 'c@example.test']])
+      expect(described_class.exists?(other.id)).to be(true)
     end
 
     it 'destroys a trip that has no stored invite emails' do
       trip = create(:trip)
-      store_invite_email(create(:trip), 'c@example.test')
+      create(:trip)
 
       expect { trip.destroy! }.to change(described_class, :count).by(-1)
-      expect(stored_invite_emails.size).to eq(1)
     end
 
-    # What S2F-074 leaves behind, and what a rollback to this release finds.
-    # The DROP runs inside the example's transaction, so it is rolled back.
     it 'destroys a trip when the trip_emails table is gone' do
       trip = create(:trip)
-      connection.execute('DROP TABLE trip_emails')
+      expect(connection.table_exists?('trip_emails')).to be(false)
 
       expect { trip.destroy! }.not_to raise_error
       expect(described_class.exists?(trip.id)).to be(false)
@@ -137,18 +120,17 @@ RSpec.describe Trip, type: :model do
     # before S2F-074's release phase dropped it) must not make destroy query it.
     it 'destroys a trip when the schema cache still lists the dropped trip_emails table' do
       trip = create(:trip)
-      expect(connection.schema_cache.data_source_exists?('trip_emails')).to be(true)
-      connection.execute('DROP TABLE trip_emails')
+      expect(connection.table_exists?('trip_emails')).to be(false)
+      allow(connection.schema_cache).to receive(:data_source_exists?).and_call_original
+      allow(connection.schema_cache).to receive(:data_source_exists?).with('trip_emails').and_return(true)
 
       expect { trip.destroy! }.not_to raise_error
       expect(described_class.exists?(trip.id)).to be(false)
     end
 
-    # S2F-072 QA: the rows are removed in the destroy's transaction, so a
-    # destroy that rolls back leaves them in place.
-    it 'keeps its stored invite emails when the destroy is rolled back' do
+    # S2F-072 QA: the clean-up runs in the destroy's transaction.
+    it 'keeps the trip when the destroy is rolled back' do
       trip = create(:trip)
-      store_invite_email(trip, 'a@example.test')
 
       described_class.transaction do
         trip.destroy!
@@ -156,7 +138,6 @@ RSpec.describe Trip, type: :model do
       end
 
       expect(described_class.exists?(trip.id)).to be(true)
-      expect(stored_invite_emails).to eq([[trip.id, 'a@example.test']])
     end
   end
 end

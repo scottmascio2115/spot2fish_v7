@@ -66,12 +66,16 @@ module AgentLoop
     NUMBER = /\b(?:\d[\d:,.]*|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|hundred)\b/i
     SHORT_SENTENCE = 7
     LONG_WORD = 9
+    # A LinkedIn post's first line names its topic: "On load testing" (Scott, 2026-12-31).
+    TOPIC_LINE = /\A\s*On [^\n]{2,56}[^\s.!?:,;][ \t]*\n[ \t]*\n/
 
     # The words a reader sees as Scott's: no front matter, notes, headings,
-    # images, code, addresses, hashtags or the "Most viewed" list.
+    # images, code, addresses, hashtags, the "Most viewed" list or a LinkedIn
+    # post's topic line ("On load testing").
     def self.prose(markdown)
       text = markdown.sub(/\A---\s*\n.*?\n---\s*\n/m, '')
-      text = text[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1] || text
+      post = text[/^## Post\s*\n(.*?)(?=^## |\z)/m, 1]
+      text = post.sub(TOPIC_LINE, '') if post
       text.sub(/^Most viewed Spot2Fish Engineering Blog posts\s*\n+(?:\d+\..*\n?)+/, '')
           .gsub(/^```.*?^```/m, '').gsub(/!\[[^\]]*\]\([^)]*\)/, '').gsub(/\[([^\]]*)\]\([^)]*\)/, '\1')
           .gsub(/^#+ .*$/, '').gsub(/^(?:#\w+\s*)+$/, '').gsub(/`[^`\n]*`/, 'code').gsub(%r{https?://\S+}, '')
@@ -99,6 +103,27 @@ module AgentLoop
     def self.paragraphs(markdown)
       prose(markdown).split(/\n\s*\n/).grep_v(/\A\s*(?:>|-|\d+\.|\|)/)
                      .map { |text| sentence_lengths(text.tr("\n", ' ')).size }.select(&:positive?)
+    end
+
+    # What is off about the paragraphs, or nil.
+    def self.long_paragraphs(markdown)
+      sizes = paragraphs(markdown)
+      average = sizes.sum.to_f / [sizes.size, 1].max
+      return if average <= PARAGRAPH_SENTENCES
+
+      "long paragraphs: #{average.round(1)} sentences on average, at most #{PARAGRAPH_SENTENCES}; " \
+        "he writes one to three (the longest has #{sizes.max})"
+    end
+
+    # The rules Scott added for posts dated 2027 and later.
+    def self.new_rules(text, date)
+      found = []
+      named = date >= NO_DATES_FROM ? dates(text) : []
+      found << "names a date in the wording: #{named.join(', ')}" if named.any?
+      # A post that isn't out yet gets the new tone before it is published.
+      return found if date < TONE_FROM || text.match?(/^published: false\s*$/)
+
+      found + [long_paragraphs(text)].compact
     end
 
     # Every date or holiday in what a reader sees.
@@ -216,7 +241,7 @@ module AgentLoop
       text = read(path)
       prose = self.class.prose(text)
       found = problems(text) + AiTells.found(self.class.shown(text), titles: AiTells.blog_titles(root))
-      found += new_rules(text, File.basename(path)[/\A\d{4}-\d\d-\d\d/].to_s)
+      found += self.class.new_rules(text, File.basename(path)[/\A\d{4}-\d\d-\d\d/].to_s)
       out.puts "#{found.empty? ? 'ok  ' : 'FAIL'} #{path}"
       found.each { |problem| out.puts "  - #{problem}" }
       out.puts "  #{summary(prose)}" if numbers
@@ -224,25 +249,6 @@ module AgentLoop
     end
 
     private
-
-    # The rules Scott added for posts dated 2027 and later.
-    def new_rules(text, date)
-      found = []
-      dates = date >= NO_DATES_FROM ? self.class.dates(text) : []
-      found << "names a date in the wording: #{dates.join(', ')}" if dates.any?
-      # A post that isn't out yet gets the new tone before it is published.
-      return found if date < TONE_FROM || text.match?(/^published: false\s*$/)
-
-      found + [long_paragraphs(self.class.paragraphs(text))].compact
-    end
-
-    def long_paragraphs(sizes)
-      average = sizes.sum.to_f / [sizes.size, 1].max
-      return if average <= PARAGRAPH_SENTENCES
-
-      "long paragraphs: #{average.round(1)} sentences on average, at most #{PARAGRAPH_SENTENCES}; " \
-        "he writes one to three (the longest has #{sizes.max})"
-    end
 
     def off(measure, measured)
       value = measured[:values].fetch(measure.name)

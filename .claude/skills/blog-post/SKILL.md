@@ -64,7 +64,7 @@ Scott (2026-12-29): judging is part of writing the post, and he doesn't get a dr
 
 1. `bin/linkedin-post status`. If `token_warning` is set, tell Scott once (renew with `bin/linkedin-auth` or the developer portal, then update `LINKEDIN_ACCESS_TOKEN` and `work/announcements/settings.yml`).
 2. Get the three most viewed posts from production (`BlogPageView.totals`, "Blog views" on /admin; ties go to the newer post). A cloud session can't read /admin or Heroku logs, so run a read-only one-off dyno; the method is in project memory, `user_outreach.md`. If that fails, ask Scott for the top three.
-3. Spawn the `announcer` with `linkedin <blog post path>` and those titles. Keep it short: Scott cut an earlier one down to a line on why, one paragraph and the link. It ends with this list (Scott, 2026-12-21, "so people come back"), after the blog link and before the hashtags:
+3. Spawn the `announcer` with `linkedin <blog post path>` and those titles. It opens with its topic on a line of its own, like "On load testing" (Scott, 2026-12-31). Keep it short: Scott cut an earlier one down to a line on why, one paragraph and the link. It ends with this list (Scott, 2026-12-21, "so people come back"), after the blog link and before the hashtags (one topic, then the two that end every post, from `work/announcements/settings.yml`):
 
    ```
    Most viewed Spot2Fish Engineering Blog posts

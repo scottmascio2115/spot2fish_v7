@@ -45,15 +45,17 @@ module MigrationRoundtrip
     ActiveRecord::Base.descendants.each(&:reset_column_information)
   end
 
-  # Rows in every table the migrations touch, written without callbacks (no
-  # mail, no jobs). Values in the columns a rollback drops are set, so the
-  # report can say what happens to them.
+  # Rows in the core tables, written without callbacks (no mail, no jobs), so
+  # "keeps every row" means something. When a newer migration's `down` drops a
+  # column or table, set a value in it here and list it in droppable_values.
   def seed
     now = Time.current
     user, member = %w[owner member].map do |name|
       User.insert!({ email: "#{name}@example.test", encrypted_password: 'x', failed_attempts: 4, locked_at: now,
                      created_at: now, updated_at: now }).rows.dig(0, 0)
     end
+    # One of the two, so the count in droppable_values is of values, not rows.
+    User.where(id: user).update_all(season_review_seen_at: now)
     spot = Spot.insert!({ name: 'Round trip spot', lat: 27.9, long: -82.4, city: 'Tampa', state: 'Florida',
                           created_at: now, updated_at: now }).rows.dig(0, 0)
     trip = Trip.insert!({ name: 'Round trip', start_date: now, end_date: now, creator_id: user,
@@ -65,41 +67,30 @@ module MigrationRoundtrip
     Catch.insert!({ user_id: user, fish_id: fish, spot_id: spot, caught_at: now, trophy_revoked_at: now,
                     created_at: now, updated_at: now })
     EmailProspect.insert!({ email: 'prospect@example.test', created_at: now, updated_at: now })
-    # trip_emails has no model since S2F-072; S2F-074 drops the table.
-    connection.execute(ActiveRecord::Base.sanitize_sql(
-                         ['INSERT INTO trip_emails (trip_id, email, created_at, updated_at) ' \
-                          "VALUES (?, 'guest@example.test', now(), now())", trip]
-                       ))
     connection.execute('INSERT INTO solid_queue_jobs (queue_name, class_name, created_at, updated_at) ' \
                        "VALUES ('default', 'WelcomeEmailJob', now(), now())")
   end
 
-  COUNTED = %w[users spots trips fishes user_spots spot_trips trip_users catches email_prospects trip_emails].freeze
+  COUNTED = %w[users spots trips fishes user_spots spot_trips trip_users catches email_prospects].freeze
 
   def row_counts = COUNTED.to_h { |table| [table, value("SELECT COUNT(*) FROM #{table}")] }
 
-  # What a rollback throws away: the values in the columns and tables it drops.
+  # What a rollback throws away: the values in the columns and tables that a
+  # newer migration's `down` drops ('table.column' => how many are set).
+  # trip_emails (S2F-074) is not one: it loses its rows in `up`, not in `down`.
   def droppable_values
     {
-      'trips.creator_id' => value('SELECT COUNT(*) FROM trips WHERE creator_id IS NOT NULL'),
-      'users.failed_attempts' => value('SELECT COUNT(*) FROM users WHERE failed_attempts > 0'),
-      'users.locked_at' => value('SELECT COUNT(*) FROM users WHERE locked_at IS NOT NULL'),
-      'catches.trophy_revoked_at' => value('SELECT COUNT(*) FROM catches WHERE trophy_revoked_at IS NOT NULL'),
-      'solid_queue_jobs' => value('SELECT COUNT(*) FROM solid_queue_jobs')
+      'users.season_review_seen_at' => value('SELECT COUNT(*) FROM users WHERE season_review_seen_at IS NOT NULL')
     }
   end
 
   def rolled_back_state
+    exists = connection.table_exists?('trip_emails')
     {
       'version' => connection.pool.migration_context.current_version,
-      'solid_queue_tables' => connection.tables.grep(/\Asolid_queue_/).size,
-      'added_columns_left' => [%w[trips creator_id], %w[users failed_attempts], %w[users locked_at],
-                               %w[catches trophy_revoked_at]].select { |t, c| connection.column_exists?(t, c) },
-      'unique_indexes_left' => %w[user_spots spot_trips trip_users email_prospects].flat_map do |table|
-        connection.indexes(table).select(&:unique).map(&:name)
-      end,
-      'foreign_keys_left' => %w[spot_trips trip_users].sum { |table| connection.foreign_keys(table).size },
-      'email_prospects_email_nullable' => connection.columns('email_prospects').find { |c| c.name == 'email' }.null
+      'trip_emails_exists' => exists,
+      'trip_emails_rows' => (value('SELECT COUNT(*) FROM trip_emails') if exists),
+      'added_columns_left' => [%w[users season_review_seen_at]].select { |t, c| connection.column_exists?(t, c) }
     }
   end
 

@@ -3,8 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe BlogGradeMeasures do
-  def measures(body = 'Text.', title: 'A post')
-    meta = { 'slug' => 'a-post', 'title' => title, 'summary' => 'S', 'date' => '2026-12-29', 'tags' => ['tdd'] }
+  def measures(body = 'Text.', title: 'A post', date: '2026-12-29')
+    meta = { 'slug' => 'a-post', 'title' => title, 'summary' => 'S', 'date' => date, 'tags' => ['tdd'] }
     described_class.new(BlogPost.new(path: 'a-post.md', meta:, body:))
   end
 
@@ -26,6 +26,12 @@ RSpec.describe BlogGradeMeasures do
     expect(points(:voice, approved)).to eq(2)
     expect(measures("#{approved}\n\nThis is a robust fix.").voice).to match([1, /stock AI word: robust/])
     expect(points(:voice, 'It is not what one would expect! ' * 40)).to eq(0)
+  end
+
+  it 'counts long paragraphs against the voice from 2027 on' do
+    approved = Rails.root.join('content/blog/2026-12-19-roll-back-first-debug-second.md').read.sub(/\A---.*?^---$/m, '')
+
+    expect(measures(approved, date: '2027-01-08').voice).to match([1, /long paragraphs/])
   end
 
   it 'scores plain words over long ones' do

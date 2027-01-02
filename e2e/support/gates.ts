@@ -107,6 +107,7 @@ export function pagesFor(role: Role, world: World): GatePage[] {
     { name: 'catch', path: `/catches/${world.my_catch_id}` },
     { name: 'new catch', path: '/catches/new' },
     { name: 'season review', path: `/logbook/${new Date().getUTCFullYear()}` },
+    { name: 'my baits', path: '/logbook/baits' },
     { name: 'trophy case', path: '/trophies' },
     ...(world.trophy_id ? [{ name: 'trophy', path: `/trophies/${world.trophy_id}` }] : []),
     { name: 'post', path: `/posts/${world.post_id}` },

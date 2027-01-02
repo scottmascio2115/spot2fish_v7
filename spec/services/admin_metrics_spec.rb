@@ -758,6 +758,71 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  # Season review (S2F-241): anglers who opened their season page and catches from its link.
+  describe '#season_review_stats' do
+    include ActiveSupport::Testing::TimeHelpers
+    include QueryCounter
+
+    let(:now) { Time.zone.local(2026, 12, 30, 12) }
+
+    around { |example| travel_to(now) { example.run } }
+
+    def opened(at, *traits)
+      create(:user, *traits).tap { |angler| angler.update_column(:season_review_seen_at, at) }
+    end
+
+    def log_catch(user, at:, via: 'season_review', **)
+      create(:catch, :spotless, user: user, created_at: at, logged_via: via, **)
+    end
+
+    it 'season_review_stats counts openers and link catches over 28 days, excluding test and house accounts' do
+      logger = opened(now - 1.hour)
+      edge = opened(now - 28.days)
+      opened(now - 20.days)
+      opened(now - 28.days - 1.second) # a second past the window
+      create(:user) # never opened it
+      log_catch(logger, at: now - 1.hour)
+      log_catch(logger, at: now - 20.days)
+      [nil, 'bite_mode', 'spot_patterns', 'smart_form_kept'].each { |via| log_catch(logger, at: now - 1.day, via: via) }
+      log_catch(edge, at: now - 28.days)
+      log_catch(edge, at: now - 28.days - 1.second)
+      %i[smoke_test official founder].each { |trait| log_catch(opened(now - 1.hour, trait), at: now - 1.hour) }
+
+      expect(metrics.season_review_stats).to eq(opened_anglers: 3, link_catches: 3, link_anglers: 2, link_pct: 67)
+      # The What works here figures keep their own marker and 7 days.
+      expect(metrics.spot_patterns_stats).to include(link_catches: 1, link_anglers: 1)
+    end
+
+    it 'goes by when the catch was logged, never by its own date' do
+      angler = opened(now - 1.day)
+      log_catch(angler, at: now - 1.day, caught_at: now - 200.days)
+      log_catch(angler, at: now - 40.days, caught_at: now - 1.day)
+
+      expect(metrics.season_review_stats).to include(link_catches: 1, link_pct: 100)
+    end
+
+    it 'with nobody opening it reports 0%' do
+      expect(metrics.season_review_stats).to eq(opened_anglers: 0, link_catches: 0, link_anglers: 0, link_pct: 0)
+
+      opened(now - 29.days)
+      log_catch(create(:user), at: now - 1.day)
+      expect(metrics.season_review_stats).to eq(opened_anglers: 0, link_catches: 1, link_anglers: 1, link_pct: 0)
+    end
+
+    it 'shows the real percent when more anglers logged than opened it' do
+      log_catch(opened(now - 1.day), at: now - 1.day)
+      create_list(:user, 2).each { |angler| log_catch(angler, at: now - 2.days) }
+
+      expect(metrics.season_review_stats).to eq(opened_anglers: 1, link_catches: 3, link_anglers: 3, link_pct: 300)
+    end
+
+    it 'uses at most 2 queries' do
+      4.times { |i| log_catch(opened(now - i.days), at: now - i.days) }
+
+      expect(count_queries { metrics.season_review_stats }).to be <= 2
+    end
+  end
+
   # Trip forecast (S2F-082): anglers shown the forecast frame and the active ones among them.
   describe '#trip_forecast_stats' do
     include ActiveSupport::Testing::TimeHelpers
@@ -1352,6 +1417,31 @@ RSpec.describe AdminMetrics do
     end
   end
 
+  describe '#blog_views_running_total' do
+    let(:today) { Time.zone.today }
+
+    def seed_views(rows)
+      BlogPageView.insert_all(rows.map do |page, on, digest|
+        { page:, viewed_on: on, visitor_digest: digest * 64, created_at: Time.current }
+      end)
+    end
+
+    it 'adds views up day by day to today, flat on quiet days, ending on the table total' do
+      seed_views([[BlogPost.published.first.slug, today - 3, 'a'], [BlogPageView::INDEX, today - 3, 'b'],
+                  [BlogPageView::AGENTIC_FLOW, today - 1, 'c'], ['a-removed-post', today - 1, 'd']])
+
+      metrics = described_class.new
+      # From the 20 estimated for /agentic-flow before counting.
+      expect(metrics.blog_views_running_total)
+        .to eq(today - 3 => 22, today - 2 => 22, today - 1 => 23, today => 23)
+      expect(metrics.blog_view_stats.sum { |row| row[:total] }).to eq(23)
+    end
+
+    it 'is empty before the first view' do
+      expect(described_class.new.blog_views_running_total).to eq({})
+    end
+  end
+
   # Shared catch signups (S2F-164): accounts created from a shared catch link
   # (users.signup_source, S2F-163), and how many of them did anything since.
   describe '#catch_share_signup_stats' do
@@ -1661,13 +1751,34 @@ RSpec.describe AdminMetrics do
       count = ->(*, payload) { queries << payload[:sql] unless payload[:name] == 'SCHEMA' }
       stats = ActiveSupport::Notifications.subscribed(count, 'sql.active_record') { metrics.catch_time_stats }
 
-      expect(stats).to eq(form: 3, form_zoned: 2, form_pct: 67)
+      expect(stats).to include(form: 3, form_zoned: 2, form_pct: 67)
       expect(queries.size).to eq(1)
+    end
+
+    # S2F-231: a late catch counts only as late, so the groups add up to all.
+    it 'catch_time_stats counts each catch once' do
+      angler = create(:user)
+      zone = 'America/New_York'
+      log_catch(angler, zone:)
+      3.times { |i| log_catch(angler, logged_via: 'bite_mode', zone: (zone if i < 2)) }
+      2.times { log_catch(angler, logged_via: 'bite_mode', sent_late: true, zone:) }
+      4.times { |i| log_catch(angler, sent_late: true, zone: (zone if i.zero?)) }
+      log_catch(angler, sent_late: true, zone:, at: now - 7.days)
+      # Too old, or not a real angler's.
+      [{ sent_late: true }, { logged_via: 'bite_mode' }].each do |attrs|
+        log_catch(angler, zone:, at: now - 7.days - 1.second, **attrs)
+        log_catch(create(:user, :smoke_test), zone:, **attrs)
+      end
+
+      stats = metrics.catch_time_stats
+      expect(stats).to eq(form: 1, form_zoned: 1, form_pct: 100, bite: 3, bite_zoned: 2, late: 7, late_zoned: 4)
+      expect(stats.values_at(:form, :bite, :late).sum).to eq(angler.catches.where(created_at: 7.days.ago..).count)
     end
 
     it 'catch_time_stats is all zeros with no form catches' do
       log_catch(create(:user), logged_via: 'bite_mode')
-      expect(metrics.catch_time_stats).to eq(form: 0, form_zoned: 0, form_pct: 0)
+      expect(metrics.catch_time_stats)
+        .to eq(form: 0, form_zoned: 0, form_pct: 0, bite: 1, bite_zoned: 0, late: 0, late_zoned: 0)
     end
   end
 

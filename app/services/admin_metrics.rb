@@ -11,6 +11,7 @@
 class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregation lives here on purpose; the split is idea I-045
   DEFAULT_DAYS = 30
   WINBACK_WEEKS = 12
+  SEASON_REVIEW_WINDOW = 28.days
   LAPSED_BUCKETS = ['Active (<30 days)', 'Quiet 30–59 days', 'Quiet 60–89 days', 'Quiet 90+ days'].freeze
 
   # Per week (idx, starts_at, ends_at, quiet_since): anglers with an event in
@@ -68,13 +69,17 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     'COUNT(DISTINCT catches.user_id) FILTER (WHERE catches.sent_late)'
   ].freeze
 
-  # Catch times (S2F-230): the two counts catch_time_stats reads, in order:
-  # catches from the form (not bite mode, not sent late), those with a time zone.
-  CATCH_TIME_FORM_SQL = "NOT catches.sent_late AND catches.logged_via IS DISTINCT FROM 'bite_mode'"
-  CATCH_TIME_COUNTS_SQL = [
-    "COUNT(*) FILTER (WHERE #{CATCH_TIME_FORM_SQL})",
-    "COUNT(catches.caught_at_zone) FILTER (WHERE #{CATCH_TIME_FORM_SQL})"
-  ].freeze
+  # Catch times (S2F-230, S2F-231): the counts catch_time_stats reads, in order:
+  # for each group its catches and those with a time zone. A catch is in one
+  # group only: one sent late counts as late, however it was logged.
+  CATCH_TIME_GROUPS_SQL = {
+    form: "NOT catches.sent_late AND catches.logged_via IS DISTINCT FROM 'bite_mode'",
+    bite: "NOT catches.sent_late AND catches.logged_via = 'bite_mode'",
+    late: 'catches.sent_late'
+  }.freeze
+  CATCH_TIME_COUNTS_SQL = CATCH_TIME_GROUPS_SQL.values.flat_map do |group|
+    ["COUNT(*) FILTER (WHERE #{group})", "COUNT(catches.caught_at_zone) FILTER (WHERE #{group})"]
+  end.freeze
 
   # Smart catch form (S2F-101): the five counts smart_catch_form_stats reads,
   # in order: all catches, form catches (all but bite mode), prefilled form
@@ -401,11 +406,14 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
 
   # Catch times (S2F-230), last 7 days by created_at, real non-official anglers:
   # catches from the form, how many have a time zone, and that share as a whole
-  # percent (0 with none). Counts only, never which zones; one aggregate query.
+  # percent (0 with none); then catches from bite mode and catches sent late,
+  # and how many of each have one (S2F-231). Counts only, never which zones; one
+  # aggregate query.
   def catch_time_stats
-    form, zoned = personal_bests_catches.where(created_at: 7.days.ago..)
-                                        .pick(*CATCH_TIME_COUNTS_SQL.map { |sql| Arel.sql(sql) })
-    { form: form, form_zoned: zoned, form_pct: form.zero? ? 0 : (zoned * 100.0 / form).round }
+    form, form_zoned, bite, bite_zoned, late, late_zoned =
+      personal_bests_catches.where(created_at: 7.days.ago..).pick(*CATCH_TIME_COUNTS_SQL.map { |sql| Arel.sql(sql) })
+    { form:, form_zoned:, form_pct: form.zero? ? 0 : (form_zoned * 100.0 / form).round,
+      bite:, bite_zoned:, late:, late_zoned: }
   end
 
   # What works here (S2F-062), last 7 days, real non-official anglers (the
@@ -415,9 +423,23 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
   # only, two aggregate queries.
   def spot_patterns_stats
     shown = AnglerActivity.anglers.where(spot_patterns_seen_at: 7.days.ago..).count
-    link_catches, link_anglers = spot_patterns_link_counts
+    link_catches, link_anglers = link_counts('spot_patterns', 7.days)
     { shown_anglers: shown, link_catches: link_catches, link_anglers: link_anglers,
       link_pct: shown.zero? ? 0 : (link_anglers * 100.0 / shown).round }
+  end
+
+  # Season review (S2F-241), last SEASON_REVIEW_WINDOW (the page is looked at
+  # once or twice a season), real non-official anglers (the bite mode
+  # exclusion): anglers who opened a season page (users.season_review_seen_at,
+  # the latest opening), catches logged from its button (logged_via, by
+  # created_at) and the anglers who logged them, and those anglers as a whole
+  # percent of the openers: 0 when nobody opened it, not capped at 100. Counts
+  # only, two aggregate queries.
+  def season_review_stats
+    opened = AnglerActivity.anglers.where(season_review_seen_at: SEASON_REVIEW_WINDOW.ago..).count
+    link_catches, link_anglers = link_counts('season_review', SEASON_REVIEW_WINDOW)
+    { opened_anglers: opened, link_catches: link_catches, link_anglers: link_anglers,
+      link_pct: opened.zero? ? 0 : (link_anglers * 100.0 / opened).round }
   end
 
   # Want to try (S2F-085), real non-official anglers (the bite mode
@@ -602,6 +624,19 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
     end
   end
 
+  # Every blog view so far, adding up day by day: { Date => all views up to and
+  # including that day }, from the first counted day to today, with quiet days
+  # flat. Ends on the sum of blog_view_stats totals: same pages, and the
+  # BEFORE_COUNTING estimate is there from the start. Empty before the first
+  # view. One grouped query.
+  def blog_views_running_total
+    by_day = BlogPageView.where(page: blog_view_pages.map(&:first)).group(:viewed_on).count
+    return {} if by_day.empty?
+
+    total = BlogPageView::BEFORE_COUNTING.values.sum
+    (by_day.keys.min..Time.zone.today).index_with { |day| total += by_day.fetch(day, 0) }
+  end
+
   # The A to F grades of every blog post, newest first (BlogGrade; no queries).
   def blog_grades = BlogGrade.for_all_posts
 
@@ -680,11 +715,11 @@ class AdminMetrics # rubocop:disable Metrics/ClassLength -- every admin aggregat
       catches_per_active_angler: all.zero? ? 0.0 : (all.to_f / loggers).round(1) }
   end
 
-  # [catches logged from the What works here link, distinct anglers who did]
-  # for spot_patterns_stats, in one aggregate query.
-  def spot_patterns_link_counts
-    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: 7.days.ago..,
-                         logged_via: 'spot_patterns')
+  # [catches logged from the link marked `via` in the last `window`, distinct
+  # anglers who did] for spot_patterns_stats and season_review_stats, in one
+  # aggregate query.
+  def link_counts(via, window)
+    Catch.unscoped.where(user_id: AnglerActivity.anglers.select(:id), created_at: window.ago.., logged_via: via)
          .pick(Arel.sql('COUNT(*)'), Arel.sql('COUNT(DISTINCT catches.user_id)'))
   end
 

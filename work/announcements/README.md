@@ -9,4 +9,4 @@ Nothing is posted without Scott's "post it" about that exact draft (`bin/linkedi
 
 Every post has to sound like the ones Scott approved. `voice.md` is the guide, `voice_reference.yml` lists the approved posts, and `bin/voice-check` compares a draft with them (also in CI, and inside `bin/linkedin-post check` and `publish`).
 
-`settings.yml` holds the pacing (2 posts a week) and the token's expiry date. `posted.yml` lists every post that went out (source, draft, LinkedIn URN, time) and stops a draft being posted twice.
+`settings.yml` holds the pacing (2 posts a week), the hashtags and the token's expiry date. `posted.yml` lists every post that went out (source, draft, LinkedIn URN, time) and stops a draft being posted twice.

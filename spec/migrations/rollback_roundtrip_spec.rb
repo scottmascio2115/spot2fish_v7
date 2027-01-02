@@ -77,13 +77,13 @@ RSpec.describe 'rolling back the migrations added since the deployed release', :
   end
 
   it 'rolls them all back: the added tables, columns, constraints and unique indexes are gone' do
+    # S2F-074 drops a table, so its down brings it back, empty; S2F-241 adds a
+    # column, so its down takes it away.
     expect(result['rolled_back']).to eq(
       'version' => [deployed, *irreversible.keys.map(&:to_i)].max,
-      'solid_queue_tables' => 0,
-      'added_columns_left' => [],
-      'unique_indexes_left' => [],
-      'foreign_keys_left' => 0,
-      'email_prospects_email_nullable' => true
+      'trip_emails_exists' => true,
+      'trip_emails_rows' => 0,
+      'added_columns_left' => []
     )
   end
 
@@ -101,10 +101,8 @@ RSpec.describe 'rolling back the migrations added since the deployed release', :
   # Not a wish: the known price of running `down`. The runbook quotes this
   # list, so a migration that changes it has to change both.
   it 'loses, and only loses, the values held in the columns and tables that down drops' do
-    expect(result['droppable_before'].values).to all(be_positive)
-    expect(result['droppable_after']).to eq(
-      'trips.creator_id' => 0, 'users.failed_attempts' => 0, 'users.locked_at' => 0,
-      'catches.trophy_revoked_at' => 0, 'solid_queue_jobs' => 0
-    )
+    # Dropping trip_emails (S2F-074) is not in the list: it loses its rows in up, not in down.
+    expect(result['droppable_before']).to eq('users.season_review_seen_at' => 1)
+    expect(result['droppable_after']).to eq('users.season_review_seen_at' => 0)
   end
 end

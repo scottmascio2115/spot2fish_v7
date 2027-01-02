@@ -19,15 +19,20 @@ Scott (2026-12-31) chose a new tone for every blog post and LinkedIn post from n
 
 ### What he likes in the posts he reads
 
-Scott sent two posts by another engineer whose writing he likes (2026-12-31). Borrow these habits, never the sentences:
+Scott sent four posts by another engineer whose writing he likes (2026-12-31). Borrow these habits, never the sentences:
 
 - **One idea, all the way through.** Name it in plain words near the top, use the same words for it each time, and come back to it at the end. If a section doesn't serve that idea, it belongs in another post.
 - **A small true story right after the claim.** It works best when the obvious fix made things worse or hid the cause. Say what it looked like first, then what it turned out to be, and only when it really went that way.
+- **Explain a hard idea with one everyday thing.** Pick something the reader already knows, such as money growing in savings or checking a locked door twice, and stay with that one comparison. Then go back to the real case. Skip it when plain words do the job.
+- **Build it up in order.** Start with the simplest version, or how he did it before, and add one step at a time, saying what each step fixed and what it left.
+- **Teach from what he does.** Name a thing, say what it is in one plain sentence, then show how he uses it: "Here's what I do today." When there's more than one good way, say that this one is his.
+- **Hand over from one section to the next** with a few words that say why it comes next.
+- **Make the last step small enough to take today.** The one thing to do at the end is a first step, not a plan.
 - **Open a section with its point,** the way the post opens, and then show it.
 - **Answer the reader who disagrees.** Once per post, say the fairest objection in a sentence and answer it, or admit it's right. No jabs at the people who hold it.
 - **An opinion is his, and sounds like it.** "I think that was right." Use "I" for what he did and thinks, "you" for what the reader can do, and "we" only for people who were really there. An opinion he hasn't given is a question for him.
 
-Don't borrow the rest of that style: one-word sentences in a row, "not this, but that" turns, a saying at the end of every section, big predictions, and claims about the industry without a source. His posts also keep what those leave out: real numbers, what didn't work, and something to copy.
+Don't borrow the rest of that style: one-word sentences in a row, "not this, but that" turns, a saying at the end of every section, telling the reader time is running out, big predictions, and claims about the industry without a source. His posts also keep what those leave out: real numbers, what didn't work, and something to copy.
 
 ## How Scott writes
 
@@ -53,8 +58,8 @@ Scott (2026-12-21) wants the posts to build on each other. Start where the last 
 - The "X, not Y" closer used as a punchline ("a bug report, not a note"). Once in a long piece at most.
 - Lists of exactly three adjectives or three parallel clauses. Real lists are whatever length they are.
 - Every paragraph ending on a tidy one-line moral.
-- LinkedIn: no labelled lines like "Product lesson:" / "Technical lesson:", no post made of one-sentence lines, no emoji bullets, no bold. At most one question at the end, and only one Scott would actually want answers to. Two or three hashtags.
-- Openers that announce the post ("This is a short note about...", "Let's talk about..."). Start with the point.
+- LinkedIn: no labelled lines like "Product lesson:" / "Technical lesson:", no post made of one-sentence lines, no emoji bullets, no bold. At most one question at the end, and only one Scott would actually want answers to. Three hashtags, from the set in `settings.yml`.
+- Openers that announce the post ("This is a short note about...", "Let's talk about..."). Start with the point. On LinkedIn a short topic line goes above it ("On load testing", Scott, 2026-12-31).
 
 ## Never mention
 

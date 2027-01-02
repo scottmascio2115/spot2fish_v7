@@ -2308,6 +2308,30 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: mark a changed "When?" in the form itself, instead of comparing digits. Judge before the flag goes to everyone.
 - Risks: `application.js` is close to its size limit.
 
+## I-290: The new season page opens hours late for anglers ahead of UTC
+- Date: 2026-12-30 · Kind: health · Source: qa (S2F-230 on PR 499) · Status: new
+- Problem: which years have a season page goes by the UTC year. In Auckland at 8:30 AM on January 1, the catch card says January 1, but the logbook links to last year's page and `/logbook/<new year>` is a 404 until midnight UTC. It lasts at most 14 hours a year, only in zones ahead of UTC, and corrects itself.
+- Proposal: also open the year of the angler's own latest catch.
+- Risks: small; the `season_review` flag is off.
+
+## I-291: Accounts the old trip form made for invited people may still exist
+- Date: 2027-01-01 · Kind: health · Source: privacy-auditor (PR 488) · Status: needs-scott
+- Problem: the July release (954fc19) made an account for each address typed into the trip form, with the terms marked as agreed. Dropping `trip_emails` (S2F-074) does not touch such accounts, so the address of someone who never signed up may still be stored, and the Anglers directory may list them under a name taken from it. Nobody has checked whether production has any.
+- Proposal: first count them (accounts that never signed in and have no content), counts only; then Scott decides whether to delete them.
+- Risks: user_data_deletion, so Scott approves it. A wrong rule could catch real members who never came back.
+
+## I-292: Test tidy-up after the select menu race
+- Date: 2027-01-01 · Kind: health · Source: reviewer and qa (PR 488) · Status: new
+- Problem: the browser test helper now waits for a select's menu to close, so the journey "spots: Save straight after choosing a visibility ... even when the menu is still closing" no longer tests what its title says. `docs/test_reliability.md` has no row for the race (CI run 53062472263). Two RSpec runs at once on one machine also fail each other's `spec/redis` examples, because both flush the same Redis database, and Ruby crashed once in `spec/support/self_signed_tls_relay.rb:63` (not reproduced).
+- Proposal: make that journey press Save while the menu closes, add the row, and give each worktree its own Redis test database.
+- Risks: tests only.
+
+## I-293: The Redis test specs only work on database 15
+- Date: 2027-01-01 · Kind: health · Source: risk-scorer (PR 513) · Status: new
+- Problem: `spec/redis/tls_spec.rb` writes to Redis database 15 by number, so it fails for anyone who sets `REDIS_TEST_URL` to another database, which is what parallel worktrees need (see I-292).
+- Proposal: read the database number from `REDIS_TEST_URL`.
+- Risks: tests only.
+
 ## I-280: "I'm here": one tap on the catch form picks the saved spot you're standing at
 - Kind: feature
 - Source: brainstormer
@@ -2470,3 +2494,14 @@ Newest at the bottom. Status: `new` | `picked` | `carded` | `needs-scott` (waits
 - Proposal: `d-flex flex-wrap gap-2` on that paragraph in `app/views/catches/index.html.erb` (untested), no new CSS. Do it before `my_baits` goes past admins.
 - Value: low  ·  Effort: S
 - Risks: none. Touches schema: no. iOS: no.
+
+## I-321: One-tap Mark Spot names the spot with the wrong time, and often the wrong day
+- Kind: health
+- Source: maintainer (weekly mutation run, 2027-01-02)
+- Status: new
+- Problem: a spot marked with one tap is named after the time in UTC, not the angler's time. Marked at 8:14 PM on June 16 in New York, it is called "Quick Spot Jun 17 12 14 AM".
+- Why anglers would use it: the name is the only clue to which spot this was until they rename it, and evening marks carry tomorrow's date.
+- Evidence: reproduced against `POST /spots/quick` with the clock set. `SpotsController#default_quick_name` uses `Time.current` and no time zone is configured.
+- Proposal: the phone sends its time zone with the location, as the catch form already does (`CatchTime`), and the name uses it, with a request spec for an evening mark. Then add `app/controllers/spots_controller.rb` to `config/mutation.yml`; the seven mistakes that make no difference, with their reasons, are in the pull request of that run. Small and nearby: `catch_ids` holding an object instead of an id answers 500 after the spot is saved (`selected_catch_ids`); only a hand-built request can send that.
+- Value: medium  ·  Effort: S
+- Risks: none. Touches schema: no. iOS: the same web button in the shell.

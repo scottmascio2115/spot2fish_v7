@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { test, expect, type Browser, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {
   NATIVE_USER_AGENT, PASSWORD, UNSAFE_PHOTO_HEIGHT, backdoor, chooseOption, expectFitsScreen, expectFlash, expectNoBrokenFrame, fontsReady, insideOneThrottleWindow, isMobile, mailFor, navigate, newVisitor, pngFixture,
@@ -1595,6 +1595,7 @@ test.describe('angler journeys', () => {
     // S2F-230: the catch times panel (counts only) shows whatever the catch_local_time flag stage.
     const catchTimes = admin.locator('#catch-times');
     await expect(catchTimes.getByRole('heading', { name: 'Catch times', exact: true })).toBeVisible();
+    for (const group of ['Bite mode catches', 'Catches sent late']) await expect(catchTimes).toContainText(group);
     await expect(catchTimes).toContainText('Share with a time zone');
     // S2F-062: the what works here panel (counts only) shows whatever the flag stage.
     const spotPatterns = admin.locator('#spot-patterns');
@@ -1621,6 +1622,10 @@ test.describe('angler journeys', () => {
     await expect(personalBests.getByRole('heading', { name: 'Personal bests', exact: true })).toBeVisible();
     await expect(personalBests).toContainText('Share with a size');
     await expect(personalBests.getByRole('heading', { name: 'By week', exact: true })).toBeVisible();
+    // S2F-241: the season review panel (counts only) shows whatever the season_review flag stage.
+    const seasonReview = admin.locator('#season-review');
+    await expect(seasonReview.getByRole('heading', { name: 'Season review', exact: true })).toBeVisible();
+    await expect(seasonReview).toContainText('Openers who logged');
     // S2F-092: the bite reports panel (counts only) shows whatever the spot_bite_reports flag stage.
     const biteReports = admin.locator('#bite-reports');
     await expect(biteReports.getByRole('heading', { name: 'Bite reports', exact: true })).toBeVisible();
@@ -4355,10 +4360,10 @@ test.describe('catch form offline (S2F-203)', () => {
     expect(await page.evaluate(() => new Date().getTimezoneOffset())).not.toBe(0);
     await expect(form(page)).toContainText(HINT);
     await expect(status(page)).toHaveText('');
-    // S2F-230: in the phone's own time. The zone travels with the queue from S2F-231.
+    // In the phone's own time (S2F-230), which the catch keeps while it waits (S2F-231).
     const inPhoneTime = (text: string) => page.evaluate((local) => new Date(local).getTime(), text);
-    const opened = await inPhoneTime(await value(page, 'caught_at'));
-    expect(Math.abs(opened - Date.now())).toBeLessThan(3 * 60_000);
+    const opened = await value(page, 'caught_at');
+    expect(Math.abs(await inPhoneTime(opened) - Date.now())).toBeLessThan(3 * 60_000);
 
     await page.context().setOffline(true);
     await fill(page, name, { weight: '3.5', length: '18', bait_used: 'Wacky Senko' });
@@ -4385,8 +4390,10 @@ test.describe('catch form offline (S2F-203)', () => {
     await expect.poll(() => stored(page)).toBe(0);
     await logged(page, name, 1);
     await expect(cards(page, name)).toContainText('3.5 lb · 18.0 in');
+    await expect(cards(page, name)).toContainText(await page.evaluate((local) => new Date(local)
+      .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), opened));
     await page.goto(`/catches/${((await cards(page, name).getAttribute('id')) as string).replace('catch_', '')}/edit`);
-    expect(await value(page, 'caught_at')).toBe(new Date(opened).toISOString().slice(0, 16));
+    expect(await value(page, 'caught_at')).toBe(opened);
     expect(await value(page, 'bait_used')).toBe('Wacky Senko');
     expect(await value(page, 'spot_id')).toBe(String(spotId));
     await expect(share(page)).toHaveJSProperty('checked', true);
@@ -4946,6 +4953,114 @@ test.describe('catch times (S2F-230)', () => {
     await away.goto(path);
     expect(await shown(away)).toBe(evening);
   });
+
+  // S2F-231: bite mode, and catches the phone kept.
+  const speciesButton = (page: Page) => page.locator('.m3-bite-mode__species').getByRole('button').first();
+  const zones = (page: Page) => page.locator('.m3-bite-mode [name="caught_at_zone"]')
+    .evaluateAll((fields) => [...new Set(fields.map((input) => (input as HTMLInputElement).value))]);
+
+  async function biteModeIn(browser: Browser, testInfo: TestInfo, timezoneId: string) {
+    const { page, angler, name } = await phoneIn(browser, testInfo, timezoneId);
+    const spot = await backdoor<{ id: number }>('spot', { user_id: angler.id, name: `Evening Bite ${runId(testInfo)}`, lat: 28.4,
+      long: -81.3, visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    return { page, name, bitePath: `/catches/bite?spot_id=${spot.id}` };
+  }
+
+  for (const zone of ['America/New_York', 'America/Los_Angeles']) {
+    test(`bite mode: a fish keeps the phone's time zone (${zone})`, async ({ browser }, testInfo) => {
+      const { page, name, bitePath } = await biteModeIn(browser, testInfo, zone);
+      const { evening, date } = await yesterday(page);
+      await page.clock.install({ time: await page.evaluate((text) => new Date(text).getTime(), evening) });
+      await page.goto(bitePath);
+      await expect.poll(() => zones(page)).toEqual([zone]);
+
+      await page.locator('.m3-bite-mode__bait-change summary').click();
+      await page.getByLabel('Bait / lure').fill('Spinnerbait');
+      await page.getByRole('button', { name: 'Use this bait' }).click();
+      await expect(page.locator('#bite_bait')).toHaveText('Bait: Spinnerbait');
+      expect(page.url()).not.toMatch(/zone|America/);
+      await expect.poll(() => zones(page)).toEqual([zone]);
+
+      const tapped = (await speciesButton(page).innerText()).trim();
+      await speciesButton(page).click();
+      await expect(page.locator('#bite_tally')).toContainText(`1 ${tapped}`);
+      await page.locator('.m3-bite-mode__other summary').click();
+      await page.locator('.m3-bite-mode__other select[name="fish_id"]').selectOption({ label: name });
+      await page.locator('.m3-bite-mode__other').getByRole('button', { name: 'Log' }).click();
+      await expect(page.locator('#bite_tally')).toContainText(`1 ${name}`);
+
+      for (const fish of [tapped, name]) {
+        const path = await editPath(page, fish);
+        await expect(cards(page, fish)).toContainText(date);
+        await page.goto(path);
+        // The page's clock runs on while the test does.
+        expect(await shown(page)).toMatch(new RegExp(`^${evening.slice(0, 14)}3\\d$`));
+      }
+    });
+  }
+
+  // The time is the server's now, so the zone is one where it is another day
+  // than in UTC at the moment, whenever this runs.
+  test('bite mode: a fish keeps the phone\'s time zone, without the offline queue', async ({ browser }, testInfo) => {
+    const zone = new Date().getUTCHours() < 10 ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
+    const { page, bitePath } = await biteModeIn(browser, testInfo, zone);
+    await page.goto(bitePath);
+    await expect.poll(() => zones(page)).toEqual([zone]);
+    // What the page is with offline_catch_queue off: Turbo sends the taps.
+    await page.locator('.m3-bite-mode').evaluate((element) => element.setAttribute('data-controller', 'catch-zone'));
+
+    const today = () => page.evaluate(() => new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+    const sent = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/catches/bite');
+    const days = [await today()];
+    const tapped = (await speciesButton(page).innerText()).trim();
+    await speciesButton(page).click();
+    expect((await sent).headers()['content-type']).toContain('application/x-www-form-urlencoded');
+    await expect(page.locator('#bite_tally')).toContainText(`1 ${tapped}`);
+    days.push(await today()); // another one just past midnight
+
+    const path = await editPath(page, tapped);
+    await expect(cards(page, tapped)).toContainText(new RegExp(days.join('|')));
+    await page.goto(path);
+    await opensNow(page);
+  });
+
+  test('waiting catches: the form and bite mode show one kind of time', async ({ browser }, testInfo) => {
+    const { page, name, bitePath } = await biteModeIn(browser, testInfo, 'America/Los_Angeles');
+    const noAnswer = (route: Route) => (route.request().method() === 'POST' ? route.abort('connectionreset') : route.fallback());
+    for (const url of ['**/catches', '**/catches/bite']) await page.context().route(url, noAnswer);
+
+    // Both in the minute the form opened.
+    await page.goto('/catches/new');
+    await opensNow(page);
+    const opened = await shown(page);
+    await page.clock.setFixedTime(await page.evaluate((text) => new Date(text).getTime() + 20_000, opened));
+    await pickSpecies(page, name);
+    await save(page);
+    await expect(form(page).getByRole('status')).toHaveText('Saved on this phone. It will be sent when you have signal.');
+    await page.goto(bitePath);
+    await expect.poll(() => zones(page)).toEqual(['America/Los_Angeles']);
+    const tapped = (await speciesButton(page).innerText()).trim();
+    await speciesButton(page).click();
+    await expect(page.locator('.m3-bite-mode__waiting')).toHaveText('Saved on this phone. 2 waiting for signal.');
+
+    await page.goto('/catches');
+    const waiting = page.locator('[data-controller~="offline-waiting"]');
+    const [time, date] = await page.evaluate((text) => [
+      new Date(text).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+      new Date(text).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })], opened);
+    await expect(waiting.locator('[data-slot="time"]')).toHaveText([time, time]);
+
+    // Sent, both have that time and day in the logbook.
+    for (const url of ['**/catches', '**/catches/bite']) await page.context().unroute(url);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(waiting.locator('[data-offline-waiting-target="title"]')).toHaveText('2 sent');
+    for (const fish of [name, tapped]) {
+      const path = await editPath(page, fish);
+      await expect(cards(page, fish)).toContainText(date);
+      await page.goto(path);
+      expect(await shown(page)).toBe(opened);
+    }
+  });
 });
 
 // S2F-240 (season_review): "Your 2026 on the water", from the angler's own
@@ -5064,7 +5179,9 @@ test.describe('season review (S2F-240)', () => {
     await expect(season(angler)).not.toContainText('Catches by month');
     await expectReadable(angler);
     await season(angler).getByRole('link', { name: /log a catch/i }).click();
-    await expect(angler).toHaveURL(/\/catches\/new$/);
+    // S2F-241: the button's marker reaches the form, for the admin count.
+    await expect(angler).toHaveURL(/\/logbook\/catches\/new$/);
+    await expect(angler.locator('form[action="/catches"] input[type="hidden"][name="from"]')).toHaveValue('season_review');
     await saveCatch(angler, { species: 'Walleye', day: caught.iso });
 
     await angler.goto(`/logbook/${caught.year}`);
@@ -5089,5 +5206,139 @@ test.describe('season review (S2F-240)', () => {
     await expect(season(angler)).toContainText(`You logged 1 catch in ${year}.`);
     await angler.goto(`/logbook/${year + 1}`);
     await expect(season(angler)).toContainText(`No catches logged in ${year + 1}.`);
+  });
+});
+
+test.describe('my baits (S2F-250)', () => {
+  type BaitCatch = { species: string; bait?: string; spot?: string; length?: string; day?: string };
+  const baits = (page: Page) => page.locator('#my_baits');
+  const cards = (page: Page) => page.locator('turbo-frame[id^="catch_"]');
+  const baitsLink = (page: Page) => page.getByRole('link', { name: 'Your baits' });
+
+  // Logs a catch through the form. `day` (YYYY-MM-DD) dates it, at midnight.
+  const logBait = async (page: Page, entry: BaitCatch) => {
+    await page.goto('/catches/new');
+    if (entry.spot) {
+      const select = page.locator('md-outlined-select[name="catch[spot_id]"]');
+      await chooseOption(select, select.locator('md-select-option').filter({ hasText: entry.spot }));
+    }
+    const picker = page.locator('.m3-combobox');
+    await picker.locator('md-outlined-text-field').click();
+    await picker.locator('md-outlined-text-field').pressSequentially(entry.species);
+    await picker.locator('[role="option"]').filter({ hasText: entry.species }).first().click();
+    await page.locator('.m3-catch-details__summary').click();
+    if (entry.bait) await typeInto(page, '#catch_bait_used', entry.bait, { clear: true });
+    if (entry.length) await typeInto(page, '#catch_length', entry.length);
+    if (entry.day) {
+      const when = page.locator('md-outlined-text-field[name="catch[caught_at]"]');
+      await when.evaluate((field, value) => { (field as HTMLInputElement).value = value; }, `${entry.day}T00:00`);
+    }
+    await submitForm(page, page.locator('form[action="/catches"] md-filled-button[type="submit"]'));
+    await expectFlash(page, 'Catch was successfully logged.');
+  };
+
+  // The day a card shows: the month as the page names it, and the form's own date.
+  const cardDay = async (card: Locator) => {
+    const [, month, day, year] = /([A-Z][a-z]{2}) (\d{1,2}), (\d{4})/.exec(await card.innerText()) as RegExpExecArray;
+    const number = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(month) / 3 + 1;
+    return { month, iso: `${year}-${String(number).padStart(2, '0')}-${day.padStart(2, '0')}` };
+  };
+
+  const expectReadable = async (page: Page) => {
+    await fontsReady(page);
+    await expectFitsScreen(page);
+    expect((await new AxeBuilder({ page }).include('#my_baits').analyze()).violations).toEqual([]);
+  };
+
+  test('my baits: what each bait has caught, from the logbook', async ({ browser }, testInfo) => {
+    const run = runId(testInfo);
+    const { anglers, fish } = await seedAnglers(run, [{ key: 'angler' }], { fish: true });
+    const species = (fish as { name: string }).name;
+    const spotName = `Bait Point ${run}`;
+    await backdoor('spot', { user_id: anglers.angler.id, name: spotName, lat: 28.4, long: -81.3,
+      visibility: 'private_spot', city: 'Stubhaven', state: 'Florida' });
+    const angler = await signedInPage(browser, anglers.angler);
+
+    // One long word as a bait: it has to stay inside the card on a phone.
+    await logBait(angler, { species: 'Walleye', bait: 'Worm'.repeat(20) });
+    await angler.goto('/catches');
+    const caught = await cardDay(cards(angler).first());
+    await logBait(angler, { species, bait: 'Green Senko', length: '14', spot: spotName, day: caught.iso });
+    await logBait(angler, { species, bait: 'green  senko', length: '18', spot: spotName, day: caught.iso });
+    await logBait(angler, { species: 'Walleye', bait: 'GREEN SENKO', spot: spotName, day: caught.iso });
+
+    // On a phone both logbook links are whole and apart.
+    await angler.setViewportSize({ width: 390, height: 844 });
+    await angler.goto('/catches');
+    await expect(cards(angler)).toHaveCount(4);
+    await fontsReady(angler);
+    await expectFitsScreen(angler);
+    const boxes = [];
+    for (const link of [angler.getByRole('link', { name: /Your \d{4} season/ }), baitsLink(angler)]) {
+      await expect(link).toBeVisible();
+      expect(await link.evaluate((element) => element.scrollWidth <= element.clientWidth), 'the label is not cut off').toBe(true);
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      boxes.push(box);
+    }
+    const [season, own] = boxes;
+    expect(season.x + season.width <= own.x || season.y + season.height <= own.y, 'the links do not overlap').toBe(true);
+
+    // Narrower phones wrap them onto two lines: still a gap between the two.
+    for (const width of [360, 320]) {
+      await angler.setViewportSize({ width, height: 844 });
+      await expectFitsScreen(angler);
+      const first = (await angler.getByRole('link', { name: /Your \d{4} season/ }).boundingBox())!;
+      const second = (await baitsLink(angler).boundingBox())!;
+      const gap = Math.max(second.x - (first.x + first.width), second.y - (first.y + first.height));
+      expect(gap, `the links do not touch at ${width} px`).toBeGreaterThanOrEqual(4);
+    }
+    await angler.setViewportSize({ width: 390, height: 844 });
+
+    await baitsLink(angler).click();
+    await expect(angler).toHaveURL(/\/logbook\/baits$/);
+    await expect(angler.getByRole('heading', { level: 1 })).toHaveText('Your baits');
+    const rows = baits(angler).getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0).locator('strong')).toHaveText('Green senko');
+    await expect(rows.nth(0)).toContainText('3 catches · 1 spot');
+    await expect(rows.nth(0)).toContainText(`2 species: ${species} (2), Walleye (1)`);
+    await expect(rows.nth(0)).toContainText(`Best month: ${caught.month}`);
+    await expect(rows.nth(0)).toContainText(`Biggest: ${species}, 18 in`);
+    await expect(rows.nth(1)).toContainText('1 catch');
+    await expect(rows.nth(1)).toContainText('Species: Walleye');
+    await expect(rows.nth(1)).toContainText('No size logged yet');
+    await expect(rows.nth(1)).not.toContainText('Best month');
+    await expect(baits(angler)).toContainText('Different spellings are listed separately');
+    await expect(baits(angler)).not.toContainText('Bait Point');
+    await expect(baits(angler)).not.toContainText('Stubhaven');
+    await expectReadable(angler);
+
+    await rows.nth(0).getByRole('link').click();
+    await expect(angler).toHaveURL(/\/catches\/\d+$/);
+    await angler.goto('/logbook/baits');
+    await expect(baits(angler).getByRole('link', { name: /log a catch/i })).toBeVisible();
+    await baits(angler).getByRole('link', { name: /back to your logbook/i }).click();
+    await expect(angler).toHaveURL(/\/catches$/);
+  });
+
+  test('my baits: no bait yet, says where to add one', async ({ browser }, testInfo) => {
+    const { anglers } = await seedAnglers(runId(testInfo), [{ key: 'angler' }]);
+    const angler = await signedInPage(browser, anglers.angler);
+
+    // An empty logbook has no link; one catch, bait or not, brings it.
+    await angler.goto('/catches');
+    await expect(angler.getByText('No catches logged yet')).toBeVisible();
+    await expect(baitsLink(angler)).toHaveCount(0);
+    await logBait(angler, { species: 'Walleye' });
+    await angler.goto('/catches');
+    await baitsLink(angler).click();
+
+    await expect(baits(angler)).toContainText('No baits in your logbook yet.');
+    await expect(baits(angler)).toContainText('open Add details and fill in Bait / lure');
+    await expectReadable(angler);
+    await baits(angler).getByRole('link', { name: /log a catch/i }).click();
+    await expect(angler).toHaveURL(/\/catches\/new$/);
   });
 });
