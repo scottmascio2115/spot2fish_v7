@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: ready_to_release        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
