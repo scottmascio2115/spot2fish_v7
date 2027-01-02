@@ -1,7 +1,7 @@
 ---
 id: S2F-251
 title: Admins see how many anglers opened "Your baits" and how many catches were logged from it
-status: in_dev        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: in_review        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-251-my-baits-admin-metric
 depends_on: [S2F-241, S2F-250]   # S2F-241 (PR 512) brings FROM_LINKS and link_counts and holds the schema slot; S2F-250 brings the page and the flag
@@ -16,7 +16,7 @@ sentry_issues: []
 skills: [migration, admin, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 0, refine: 0 }
 risk: null
-pr: null
+pr: 523
 ---
 
 ## Why
@@ -75,3 +75,31 @@ Fixed choices the developer must follow. Do not invent alternatives.
 - 2027-01-01 judge: approve (gate 1 round 1): 5 observable criteria with Verify paths, one additive nullable column, counts only, no registry edit. Starts once S2F-250 and S2F-241 are merged and the schema slot is free; see the `Judge:` lines
 
 <!-- Agents append sections below this line: ## Dev, ## Review, ## QA, ## Risk, ## Tests, ## Migrations, ## Visual, ## Privacy, ## Conflicts, ## Release -->
+
+## Dev
+PR: https://github.com/scottmascio2115/spot2fish_v7/pull/523 (head db5886ade0cb395aa26f1a9ed0e64111f56acc59, from origin/main 9bdea374)
+
+Quick checks, 2027-01-02, all passed: `bin/verify --fast`, `bin/lint`, `bin/tests-accompany-code`, `bin/app-map --check`, `bin/migration-guard` (pass, 1 migration), `bin/changed-lines-coverage --only ruby` (16 of 16 lines, 4 of 4 branches), `bin/mutation-test --subject app/models/catch.rb` (10 of 10 killed), the added specs under `SPEC_CLOCK` utc-midnight, month-end, year-end and leap-day.
+`bin/e2e`: journeys "my baits", "season review" and "admin: dashboard" 12 passed (desktop and mobile); pages "admin pages are refused to a member" passed.
+`CI gate`: still running at hand-off. Already green on this head: system specs, "Old release on the new schema" (Rollback safety), "Deployed schema migrates to this commit" (Upgrade path), RuboCop, lint, Brakeman. Still running: RSpec (non-system), Playwright e2e, the mutation shards.
+
+**The link: which way and why.** The button opens `/logbook/baits/catches/new` (`new_baits_catch_path`), not `new_catch_path(from: 'my_baits')`. On main S2F-241's season button opens `/logbook/catches/new`, whose route sets `from`, because the iOS path rules (`'/catches/new$'`) match path plus query, so `?from=` would lose the modal. The card says to follow main. The new path ends in `/catches/new`, so the rules served today and those bundled in the app match it; no change in `ios/`. `/catches/new?from=my_baits` still marks too, as for the other links.
+The page has one log button on main, shown with and without baits, where the card says both.
+
+Red first (commit 1, before any code):
+- `bin/rspec spec/requests/my_baits_spec.rb`, "records the angler as having opened it", "records the page without baits too", "does not record again within the hour", "records nothing with my_baits off": `undefined method 'my_baits_seen_at' for an instance of User`
+- `bin/rspec spec/services/my_baits_spec.rb`, "mark_shown! ... one UPDATE": `undefined method 'mark_shown!' for class MyBaits`
+- `bin/rspec spec/models/catch_spec.rb`, "accepts my_baits as logged_via": `expected #<Catch ...>` to be valid
+- `bin/rspec spec/requests/admin_spec.rb`, "my baits panel shows zeros with my_baits off": `undefined method 'css' for nil`; "counts a member who opened the page and logged a catch from it": no `input[name="from"]` (`undefined method '[]' for nil`); "dashboard shows the my baits panel" and "my baits panel shows counts only": `MissingAttributeError` on `my_baits_seen_at`; panel order: `expected: 13 got: nil`
+- `bin/rspec spec/services/admin_metrics_spec.rb`, `#my_baits_stats`: `MissingAttributeError` on `my_baits_seen_at`
+- `bin/rspec spec/upgrade_path/verify_data_spec.rb`: `users: unexpected new column(s) my_baits_seen_at`
+- `bin/rspec spec/migrations/add_my_baits_seen_at_to_users_spec.rb`: `cannot load such file -- .../20270102100000_add_my_baits_seen_at_to_users.rb`
+- `bin/rspec spec/routing/location_privacy_sweep_spec.rb`: `undefined local variable or method 'new_baits_catch_path'`
+- `bin/e2e e2e/journeys.spec.ts -g "my baits|admin: dashboard"`: URL pattern `/logbook/baits/catches/new` received `/catches/new`; "My baits" heading `element(s) not found`
+
+Files: migration 20270102100000 and `db/schema.rb`, `my_baits.rb`, `my_baits_controller.rb`, `my_baits/show.html.erb`, `catches_controller.rb`, `catch.rb`, `admin_metrics.rb`, `admin/dashboard/_my_baits.html.erb` and `index.html.erb`, `routes.rb`, `verify_data.rb`, `migration_roundtrip.rb`, `docs/app_map.yml`, specs.
+
+For the reviewer:
+- `season_review_stats` and `my_baits_stats` share a private `logbook_page_stats` instead of a copy, and the window constant is now `LOGBOOK_PAGE_WINDOW`. The `season_review_stats` examples are untouched and pass.
+- `script/rollback_safety/migration_roundtrip.rb` and its spec also list the new column (not named in the card): that spec pins what `down` destroys.
+- `log_links` in `spec/requests/my_baits_spec.rb` now matches any link to a `/catches/new` address, so the suspended-angler example still catches every log button.

@@ -1,7 +1,7 @@
 ---
 id: S2F-250
 title: An angler can open "Your baits", a private page that shows what each bait in their logbook has caught
-status: deploying        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
+status: released        # proposed | approved | in_dev | in_review | in_qa | in_checks | ready_to_release | deploying | released | rolled_back | blocked | needs_scott | rejected
 idea: I-113
 branch: card/S2F-250-my-baits-page
 depends_on: []          # can start beside PR 512 (S2F-241) and PR 513 (S2F-231)
@@ -262,3 +262,7 @@ Catch-up: clean (old base `becd75faf9e3623eaf127a1aae477fe7a149c8e4`, old head `
 
 ## Findings after the catch-up
 1. I-341 (visual-reviewer): at 360 and 320 px the season and "Your baits" buttons on the logbook wrap onto two lines with no gap, so the pills touch. Add a gap with existing utility classes on that paragraph in `app/views/catches/index.html.erb` (suggested: `d-flex flex-wrap gap-2`, untested); no new CSS. Prove it in the first "my baits" journey: at 360 px the two links do not touch. The full check round reruns anyway, because PR 513 changed `e2e/journeys.spec.ts`.
+
+## Release
+- Merged 2027-01-02 14:31Z inside PR 520 (9bdea374), which contains PRs 512, 517 and 521. Flag `my_baits` off.
+- Released as Heroku v348 at 14:34Z. Post-deploy gate and main's CI gate green; the 30-minute Sentry watch was healthy (weak evidence while I-163 is open). Watched by the merge-queue thread, which recorded v345 as the rollback target for the earlier plan.

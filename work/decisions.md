@@ -1081,3 +1081,4 @@ the bottom. Format:
 - 2027-01-02 orchestrator: PRs 518 and 519 moved main to 388426a7; PR 517 caught up clean at 74ce363b (diff identical, risk auto_merge/high for S2F-241 + S2F-250 together, 100%, CI gate green).
 - 2027-01-02 orchestrator: the queue thread merged PR 520 (9bdea374, 14:31Z, on Scott's 14:30Z ask), which contains PRs 512, 517 and 521: S2F-250 is deploying, that thread watches it. S2F-251 starts on that commit and holds the schema slot.
 - 2027-01-01 19:13Z orchestrator: S2F-231 released (v345, becd75fa), watch healthy. Run 7 is complete; the flag-rollout thread asks Scott about I-262 and moves catch_local_time.
+- 2027-01-02 release-watcher (merge-queue thread): S2F-250 released (Heroku v348, 9bdea374), post-deploy gate and CI gate green, 30-min Sentry watch healthy (weak evidence, I-163). my_baits stays off; admins at most until S2F-251 is released.
