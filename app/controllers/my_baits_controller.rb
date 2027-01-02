@@ -10,6 +10,7 @@ class MyBaitsController < ApplicationController
       return render 'errors/not_found', status: :not_found, formats: :html
     end
 
+    MyBaits.mark_shown!(current_user)
     @my_baits = MyBaits.new(current_user)
   end
 end

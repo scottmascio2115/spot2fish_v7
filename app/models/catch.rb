@@ -17,14 +17,15 @@ class Catch < ApplicationRecord
   # How a catch was logged, when not through the plain form (nil). Set only by
   # the server: BiteModeController ('bite_mode'), and CatchesController#create
   # for a catch from the "What works here" link ('spot_patterns', S2F-062), from
-  # the season page's Log a catch button ('season_review', S2F-241) or from a
-  # form the smart catch form prefilled, saved with the prefilled spot and bait
-  # unchanged or not ('smart_form_kept'/'smart_form_changed', S2F-101);
-  # catch_params never permits it. A plain marker for the admin panels
+  # the Log a catch button of the season page ('season_review', S2F-241) or of
+  # Your baits ('my_baits', S2F-251) or from a form the smart catch form
+  # prefilled, saved with the prefilled spot and bait unchanged or not
+  # ('smart_form_kept'/'smart_form_changed', S2F-101); catch_params never
+  # permits it. A plain marker for the admin panels
   # (AdminMetrics#bite_mode_stats, #spot_patterns_stats, #season_review_stats,
-  # #smart_catch_form_stats), never shown to members. Catches from before
-  # S2F-040 are nil and count as form catches.
-  LOGGED_VIA = %w[bite_mode spot_patterns season_review smart_form_kept smart_form_changed].freeze
+  # #my_baits_stats, #smart_catch_form_stats), never shown to members. Catches
+  # from before S2F-040 are nil and count as form catches.
+  LOGGED_VIA = %w[bite_mode spot_patterns season_review my_baits smart_form_kept smart_form_changed].freeze
 
   belongs_to :user
   belongs_to :spot, optional: true

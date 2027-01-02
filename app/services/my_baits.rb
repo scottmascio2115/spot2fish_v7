@@ -15,6 +15,8 @@ class MyBaits
   # least MONTH_MIN of them: one fish in May is not a pattern.
   READY_AT = 3
   MONTH_MIN = 2
+  # How often an angler's "opened" marker may be rewritten (S2F-251).
+  SEEN_THROTTLE = 1.hour
   COLUMNS = %i[id fish_id spot_id bait_used caught_at caught_at_zone length weight].freeze
 
   Row = Struct.new(*COLUMNS) do
@@ -26,6 +28,17 @@ class MyBaits
   # biggest: a Biggest, or nil when no catch has a length or weight.
   Bait = Data.define(:label, :catch_count, :spot_count, :species_count, :top_species, :best_months, :biggest)
   Biggest = Data.define(:id, :name, :length, :weight)
+
+  # Records that `user` opened the page, for the admin My baits panel (S2F-251):
+  # users.my_baits_seen_at, written at most once per SEEN_THROTTLE and without
+  # bumping updated_at. Only MyBaitsController#show calls it, once the page is
+  # going to render.
+  def self.mark_shown!(user, now: Time.current)
+    seen_at = user.my_baits_seen_at
+    return if seen_at && seen_at > now - SEEN_THROTTLE
+
+    user.update_column(:my_baits_seen_at, now)
+  end
 
   def initialize(user)
     @user = user

@@ -11,9 +11,9 @@ class CatchesController < ApplicationController
 
   # The links whose catches are marked for the admin panels, by the top-level
   # `from` they add to the form: "Log a catch here" on the spot page (S2F-062)
-  # and Log a catch on the season page (S2F-241). Each is the name of the flag
-  # that gates it and a Catch::LOGGED_VIA value.
-  FROM_LINKS = %w[spot_patterns season_review].freeze
+  # and Log a catch on the season page (S2F-241) and on Your baits (S2F-251).
+  # Each is the name of the flag that gates it and a Catch::LOGGED_VIA value.
+  FROM_LINKS = %w[spot_patterns season_review my_baits].freeze
 
   before_action :set_catch, only: %i[edit update destroy]
   before_action :set_viewable_catch, only: %i[show]
@@ -45,10 +45,11 @@ class CatchesController < ApplicationController
   # own spots is preselected; any other id silently gives the plain form, so
   # ids cannot be probed.
   #
-  # Its from=spot_patterns, or the from=season_review that the route of
-  # /logbook/catches/new sets for the season page's buttons, rides in a hidden
-  # top-level field (@from), so a catch saved from the link is marked for that
-  # link's admin panel (FROM_LINKS). With the flag off it is the plain form.
+  # Its from=spot_patterns, or the `from` that the routes of
+  # /logbook/catches/new (season_review) and /logbook/baits/catches/new
+  # (my_baits) set for those pages' buttons, rides in a hidden top-level field
+  # (@from), so a catch saved from the link is marked for that link's admin
+  # panel (FROM_LINKS). With the flag off it is the plain form.
   #
   # With smart_catch_form (S2F-100) it also opens on the spot of the angler's
   # own catch from the last 12 hours (when the link chose none) and that

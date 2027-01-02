@@ -56,6 +56,8 @@ Rails.application.routes.draw do
   get 'logbook/catches/new', to: 'catches#new', as: :new_season_catch, defaults: { from: 'season_review' }
   # What each bait in the signed-in angler's own logbook has caught (S2F-250).
   get 'logbook/baits', to: 'my_baits#show', as: :my_baits
+  # Its Log a catch button (S2F-251): a third address of the plain form, a path for the reason given at the season one.
+  get 'logbook/baits/catches/new', to: 'catches#new', as: :new_baits_catch, defaults: { from: 'my_baits' }
 
   resources :trophies, only: %i[index show] do
     resources :comments, only: %i[index create destroy]
