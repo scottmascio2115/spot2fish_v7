@@ -15,7 +15,7 @@ release_attempt: 0
 sentry_issues: []
 skills: [spot-privacy, frontend, test]
 attempts: { review: 0, qa: 0, tests: 0, conflicts: 2, refine: 1 }
-risk: auto_merge/medium
+risk: auto_merge/high
 pr: 517
 ---
 
@@ -159,7 +159,12 @@ Verdict: approve
 Round 3, 2027-01-01, `2024b4dc235b02169e399db0682879cbd7584b70..c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5`, full diff read. No blocking findings.
 Earlier: round 1, approve, 0 findings, `75c67b40..37aecab9`; round 2, approve, 0 findings, `becd75fa..ceb2e691`.
 
-Conditions: the base `2024b4dc` is PR 512's head, not main (main is `becd75fa`), so this verdict holds only if PR 512 reaches main first, with that content. `CI gate` was not looked at on `c546a09b`; it must be green before merge.
+Diff identity: same, 2027-01-02 (`bin/catch-up-check`: clean; the two diffs are also the same line for line, `index` lines aside). The earlier verdict is kept.
+- Old: `becd75faf9e3623eaf127a1aae477fe7a149c8e4..c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5`
+- New: `388426a7cfe8cc1bc3421e187a1b8cde12937bd6..74ce363b9831755f3710a21ad0d7f048e887c613`
+- Both ranges hold S2F-241 (`2024b4dc`, still inside the new head) and this card. S2F-241's own code is covered by the review in its card, not by this one: approved at exactly `2024b4dc` (round 3, in the copy of the card on `origin/claude/project-thread-jspg1a`; the copy on this branch still stops at `f25d8c95`). Main's nine changed files overlap with none of the branch's.
+
+Condition: `CI gate` must be green on `74ce363b`; it was not looked at here. The round 3 condition that PR 512 merges first is dropped: PR 517 now ships both cards in one release (coordinator, 2027-01-02).
 
 What was checked:
 - Same card diff as approved in round 2: every line it adds or removes matches `becd75fa..ceb2e691`, except the shared `routes` line in `docs/app_map.yml`, which now lists `/logbook/catches/new` and `/logbook/baits`. The rest is moved context.
@@ -222,16 +227,15 @@ Verdict: pass
 ## Risk
 Verdict: auto_merge
 
-Round 3, 2027-01-01, head `c546a09b` (PR 512's head `2024b4dc` merged in) against base `2024b4dc235b02169e399db0682879cbd7584b70`, PR 517. PR 512 ships to main first under S2F-241.
-Earlier rounds: round 1, `37aecab9` on `75c67b40`: auto_merge, medium, 53/53, 0 gaps. Round 2, `ceb2e691` on `becd75fa`: auto_merge, medium, 53/53, 0 gaps.
+Round 4, 2027-01-02, head `74ce363b` (clean catch-up) against origin/main `388426a7`, PR 517. PR 517 now ships S2F-241 and S2F-250 in one release, so this combined score decides; the card-only base `2024b4dc` was not run.
+Earlier rounds, all auto_merge with 0 gaps: 1 `37aecab9` on `75c67b40` (medium, 53/53); 2 `ceb2e691` on `becd75fa` (medium, 53/53); 3 `c546a09b` on `2024b4dc` (medium, 53/53; against main high, 75/75).
 
-- Script: `bin/risk-score --base 2024b4dc` exit 0, auto_merge. Tier medium, 25 structural points (+5 routes `config/routes.rb`, +20 size: 19 files, 893 lines). JSON: `/home/user/wt/S2F-250/tmp/risk-S2F-250.json`.
-- Changed-line coverage: 100% (53/53); medium tier needs 90%.
-- Against origin/main `becd75fa` (both cards together): exit 0, auto_merge, tier high, 50 points (schema +15, routes +5, admin +5, size +25: 40 files, 1803 lines), coverage 75/75 (needs 95%), 0 gaps, no hard stop. Nothing appears only there that S2F-241 would need to answer as a hard stop.
-- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome for system specs): 7677 examples, 0 failures, 64 pending.
-- CI on `c546a09b`: `CI gate` success, no failed check (`RSpec (system)`, `Playwright e2e` and the four mutation jobs success).
+- Script: `bin/risk-score --base origin/main` exit 0, auto_merge. Tier high, 50 structural points (schema +15, routes +5, admin +5, size +25: 40 files, 1803 lines). JSON: `/home/user/wt/S2F-250/tmp/risk-S2F-250.json`.
+- Changed-line coverage: 100% (75/75); high tier needs 95%.
+- Local: `bin/rspec --exclude-pattern "spec/system/**/*_spec.rb"` (cloud session, no Chrome for system specs): 7678 examples, 0 failures, 64 pending.
+- CI on `74ce363b`: `CI gate` success, no failed or running check (`RSpec (system)`, `Playwright e2e` and the four mutation jobs success).
 - Hard stops: none.
-- Gaps: none (0). Nothing to raise: the merge keeps both new `logbook/...` routes, and neither collides with `logbook/:year` (four digits only).
+- Gaps: none (0). Sanity check of the combined diff, S2F-241 parts included, found no reason to raise: the migration adds one nullable column with lock retries, and the new admin panel shows counts only.
 
 ## Privacy
 Verdict: pass, 0 findings (0/0/0). privacy-auditor, range 75c67b40..37aecab9, all 19 changed files read, no specs run.
@@ -245,24 +249,16 @@ Round 2, head ceb2e691 on main becd75fa: pass, 0 findings. Same 19 files; only a
 Round 3, head c546a09b (card diff 2024b4dc..c546a09b): pass, 0 findings. App and config changes identical to round 2; the two new logbook routes both need sign-in and accepted terms and do not overlap.
 
 ## Conflicts
-Round 2, 2027-01-01. PR 512's head (S2F-241, `2024b4dc`, which contains main `becd75fa`) merged as `c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5` and pushed. PR 517 may reach main only after PR 512.
-Earlier: round 1, `origin/main` `becd75fa` merged as `4e78dfd5`, no conflicts, resolved.
+Round 3, 2027-01-02. `origin/main` `388426a7cfe8cc1bc3421e187a1b8cde12937bd6` merged as `74ce363b9831755f3710a21ad0d7f048e887c613` and pushed. No conflicts, no hand edits. PR 517 still contains PR 512's head `2024b4dc` and ships in one release with PR 512 (merge commit).
+Earlier: round 1, main `becd75fa` merged as `4e78dfd5`, no conflicts, resolved. Round 2, PR 512's head `2024b4dc` merged as `c546a09b`, `config/routes.rb` and `docs/app_map.yml` conflicted, both sides kept, resolved (catch-up: not clean).
 
-Conflicts, both settled by keeping both sides, S2F-241's entry first:
-- `config/routes.rb`: S2F-241 adds `/logbook/catches/new` (`new_season_catch`), the card adds `/logbook/baits` (`my_baits`), on the same lines. Both kept; S2F-241's comment stays right under the season route it refers to.
-- `docs/app_map.yml`, feature `catches`: the `routes` line lists both new routes; the summary keeps the card's "Your baits" sentence; the spec list keeps `season_review_marker_qa_spec.rb` and the two `my_baits` specs.
+Main brought the privacy policy page, its examples in `spec/requests/home_spec.rb` and `work/` records.
 
-Merged by git, read and compared: `e2e/journeys.spec.ts`, `season_reviews_spec.rb`, `location_privacy_sweep_spec.rb`, `native_variant_sweep_spec.rb`. Nothing lost or doubled. `git diff 2024b4dc HEAD` has the card's 19 files and exactly its old added and removed lines, except the shared `routes` line in the app map, which now holds both routes.
-
-Quick checks on the merge, test DB migrated: both cards' specs, `spot_patterns_spec` and `spec/routing` 1742 examples, 0 failures; `bin/app-map --check` ok; `bin/lint` passed; `bin/verify --fast` passed (4231 examples, 0 failures, 64 pending; Vitest 325); `bin/e2e` "my baits", "season review" and the admin dashboard journey 12 of 12, desktop and mobile. `CI gate` not watched.
+Quick checks on the merge: `home_spec.rb`, the card's request and service specs, the season review and admin request specs and `spec/routing`: 1518 examples, 0 failures; `bin/app-map --check` ok. `bin/verify --fast` and `bin/e2e` not run this round; `CI gate` not watched.
 
 Verdict: resolved
 
-Catch-up: not clean (old base `becd75faf9e3623eaf127a1aae477fe7a149c8e4`, old head `ceb2e691b8bff25e86c5e20188f6f02bbf4be7dc`, new main `2024b4dc235b02169e399db0682879cbd7584b70` (PR 512's head, not main yet), new head `c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5`)
-- merging the old head with the new main conflicts
-- main changed `config/routes.rb`, `e2e/journeys.spec.ts`, `spec/requests/season_reviews_spec.rb`, `spec/routing/location_privacy_sweep_spec.rb` and `spec/routing/native_variant_sweep_spec.rb`, which the card's diff touches
-- the card's diff of `config/routes.rb`, `docs/app_map.yml`, `e2e/journeys.spec.ts` and `spec/requests/season_reviews_spec.rb` differs after the catch-up
-- (registry `docs/app_map.yml` changed on both sides: allowed)
+Catch-up: clean (old base `becd75faf9e3623eaf127a1aae477fe7a149c8e4`, old head `c546a09b15bb0fdccc75ddbf3c1084f4392d0bf5`, new main `388426a7cfe8cc1bc3421e187a1b8cde12937bd6`, new head `74ce363b9831755f3710a21ad0d7f048e887c613`)
 
 ## Findings after the catch-up
 1. I-341 (visual-reviewer): at 360 and 320 px the season and "Your baits" buttons on the logbook wrap onto two lines with no gap, so the pills touch. Add a gap with existing utility classes on that paragraph in `app/views/catches/index.html.erb` (suggested: `d-flex flex-wrap gap-2`, untested); no new CSS. Prove it in the first "my baits" journey: at 360 px the two links do not touch. The full check round reruns anyway, because PR 513 changed `e2e/journeys.spec.ts`.
