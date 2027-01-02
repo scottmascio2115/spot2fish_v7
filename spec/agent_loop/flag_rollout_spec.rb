@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
 require 'stringio'
 require 'tmpdir'
 require_relative '../../script/agent_loop/flag_rollout'
@@ -29,6 +30,7 @@ RSpec.describe AgentLoop::FlagRollout do
       email_budget_per_day: 1500
       retire_after_days: 3
       stale_off_days: 28
+      announce_from: "2026-12-13T12:00:00Z"
       flags:
         stats: { class: admin_only, added: "2026-12-10" }
         card: { class: ui, added: "2026-12-10" }
@@ -246,6 +248,70 @@ RSpec.describe AgentLoop::FlagRollout do
     end
   end
 
+  describe '#announce' do
+    let(:drafts) { Dir.mktmpdir }
+
+    def turned_on(name, age_seconds)
+      config["FEATURE_#{name.upcase}"] = 'on'
+      list << release(200 - list.size, "Set FEATURE_#{name.upcase} config vars", age_seconds)
+    end
+
+    def due(with = rollout) = with.announce(drafts: drafts)['flags'].keys
+
+    it 'lists the member features that reached everyone, oldest first' do
+      turned_on('card', 2 * 3600)
+      turned_on('notice', 5 * 3600)
+      expect(rollout.announce(drafts: drafts)['flags'])
+        .to eq('notice' => { 'class' => 'email', 'changed_at' => (now - (5 * 3600)).iso8601 },
+               'card' => { 'class' => 'ui', 'changed_at' => (now - (2 * 3600)).iso8601 })
+      expect(due).to eq(%w[notice card])
+    end
+
+    it 'includes a privacy feature Scott turned on himself' do
+      turned_on('map', 2 * 3600)
+      expect(due).to eq(%w[map])
+    end
+
+    it 'leaves out admin-only flags, and features that are not on for everyone' do
+      turned_on('stats', 2 * 3600)
+      turned_on('card', 2 * 3600)
+      config['FEATURE_CARD'] = 'pct:25'
+      expect(due).to be_empty
+    end
+
+    it 'leaves out features that were on before Scott asked, and killed ones' do
+      turned_on('card', 25 * 3600)
+      turned_on('dead', 2 * 3600)
+      config['FEATURE_OLD'] = 'on' # older than the release history
+      expect(due).to be_empty
+    end
+
+    it 'waits for the 30-minute watch, because a red one turns the flag back' do
+      turned_on('card', (30 * 60) - 1)
+      expect(due).to be_empty
+      list.last['created_at'] = (now - (30 * 60)).iso8601
+      expect(due).to eq(%w[card])
+    end
+
+    it 'stops listing a feature once its post is drafted or it was judged too small' do
+      turned_on('card', 2 * 3600)
+      turned_on('notice', 2 * 3600)
+      FileUtils.mkdir_p([File.join(drafts, 'card'), File.join(drafts, 'notice')])
+      File.write(File.join(drafts, 'card', 'card.mp4'), 'x')
+      expect(due).to contain_exactly('card', 'notice')
+
+      File.write(File.join(drafts, 'card', 'post.md'), 'x')
+      File.write(File.join(drafts, 'notice', 'skipped.md'), 'x')
+      expect(due).to be_empty
+    end
+
+    it 'refuses a folder that is not there, which would list finished features again' do
+      [nil, File.join(drafts, 'gone')].each do |folder|
+        expect { rollout.announce(drafts: folder) }.to raise_error(ArgumentError, /existing --drafts folder/)
+      end
+    end
+  end
+
   describe '.cli' do
     def run(*argv, with: rollout)
       out = StringIO.new
@@ -259,6 +325,11 @@ RSpec.describe AgentLoop::FlagRollout do
       list.unshift(release(161, 'Deploy x', 60))
       expect(run('advance', 'card', '--approved-by', 'will-it-break,good-for-anglers', with: rollout).first).to eq(1)
       expect(run('advance', 'map', '--approved-by', 'will-it-break,good-for-anglers', with: rollout).first).to eq(2)
+    end
+
+    it 'runs announce with its folder, and calls it a usage error without one' do
+      expect(run('announce', '--drafts', Dir.mktmpdir)).to match([0, a_hash_including('verdict' => 'announce')])
+      expect { expect(run('announce', with: rollout).first).to eq(64) }.to output(/existing --drafts folder/).to_stderr
     end
 
     it 'runs status, cleanup and back' do

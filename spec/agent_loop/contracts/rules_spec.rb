@@ -224,6 +224,7 @@ RSpec.describe 'Rules the agents must keep' do
       'feature-loop' => /never merge except through the releaser, and never deploy/,
       'feedback' => /never reply to a reviewer or user/,
       'flag-rollout' => /advance without both approvals/,
+      'feature-video' => /Nothing here posts/,
       'blog-post' => /Never publish either one without Scott's yes/,
       'mod-queue' => /Never allow, remove, delete, or edit any record/,
       'privacy-audit' => /It never edits code or comments on GitHub/,

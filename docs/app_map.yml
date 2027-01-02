@@ -1886,6 +1886,7 @@ features:
       - spec/tasks/smoke_test_spec.rb
       - spec/factories_spec.rb
       - spec/agent_loop/**
+      - spec/javascript/feature_video_timeline.test.js
       - spec/ci/**
       - spec/lib/rubocop/**
       - spec/lib/erb_linters/**
@@ -1916,6 +1917,9 @@ features:
       user) with FEATURE_<NAME>=admins|pct:N|on is the per-feature kill switch;
       every flag has an entry in docs/feature_flags.yml (checked by
       spec/agent_loop/flag_registry_spec.rb) and bin/flag moves it a stage.
+      Once a member feature is on for everyone, `bin/flag announce` lists it
+      and the feature-video skill drafts its video and LinkedIn post with
+      bin/feature-video (script/feature_video/); Scott posts them by hand.
       docs/env_vars.yml is the list of environment variables the app reads
       (names and meanings only, never values); spec/config/env_vars_inventory_spec.rb
       keeps it in sync with the code under app/, config/, lib/ and the Procfile.

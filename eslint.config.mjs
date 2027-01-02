@@ -84,6 +84,13 @@ export default tseslint.config(
     rules: houseRules,
   },
   {
+    // Node scripts whose page.evaluate callbacks run in the browser.
+    files: ["script/feature_video/*.mjs"],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { ...globals.node, ...globals.browser } },
+    rules: houseRules,
+  },
+  {
     files: ["e2e/**/*.ts", "playwright.config.ts"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: { globals: globals.node },
