@@ -47,6 +47,11 @@ email_budget_per_day: 1500
 retire_after_days: 3
 stale_off_days: 28
 
+# A member feature that reaches everyone after this moment gets a video and a
+# LinkedIn post drafted for the Spot2Fish page (`bin/flag announce`, the
+# feature-video skill). Scott reviews and posts them by hand (2027-01-02).
+announce_from: "2027-01-02T15:12:00Z"
+
 flags:
   lapsed_anglers_admin:
     added: "2026-12-13"

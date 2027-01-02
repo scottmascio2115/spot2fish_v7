@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- The picture of a feature video at one moment: bin/feature-video copies this
+     next to the screenshots, calls setUp(video.json) once and show(seconds) per frame. -->
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { width: 1080px; height: 1350px; overflow: hidden; background: #0d3f7d; font-family: Inter, sans-serif; color: #fff; position: relative }
+  #logo { position: absolute; left: 60px; top: 44px; width: 92px; background: #fff; border-radius: 50% }
+  #brand { position: absolute; left: 172px; top: 68px; font-size: 34px; font-weight: 600 }
+  #caption { position: absolute; left: 60px; width: 960px; font-weight: 700; font-size: 62px; line-height: 1.16; letter-spacing: -1px; text-wrap: balance }
+  #phone { position: absolute; left: 168px; width: 744px; height: 1400px; border: 12px solid #10151c; border-bottom: 0; border-radius: 64px 64px 0 0; overflow: hidden; background: #fff; isolation: isolate }
+  #phone img { position: absolute; left: 0; width: 720px }
+  #dot { position: absolute; border-radius: 50%; width: 110px; height: 110px; margin: -55px; background: rgba(255, 167, 38, .55); border: 5px solid #ffa726 }
+  #end { position: absolute; inset: 0; background: #0d3f7d; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 60px }
+  #end img { width: 330px; background: #fff; border-radius: 50%; margin-bottom: 56px }
+  #end b { font-size: 108px; line-height: 1.05; letter-spacing: -3px; text-wrap: balance }
+  #end p { font-size: 50px; margin-top: 22px; text-wrap: balance }
+  #end span { font-size: 54px; font-weight: 700; margin-top: 70px; background: #fff; color: #0d3f7d; border-radius: 60px; padding: 22px 52px }
+</style>
+<div id="phone"></div><div id="caption"></div><div id="dot"></div>
+<img id="logo" src="logo.png"><div id="brand">Spot2Fish</div>
+<div id="end"><img src="logo.png"><b id="name"></b><p id="tagline"></p><span>spot2fish.com</span></div>
+<script>
+  const SCALE = 720 / 390, MOVE = .45, FADE = .2
+  const $ = (id) => document.getElementById(id)
+  const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x) }
+  const current = (list, at) => Math.max(0, list.findLastIndex((item) => item.at <= at + 1e-6))
+  const images = {}
+  let video
+
+  window.setUp = async (data) => {
+    video = data
+    $("name").textContent = video.name
+    $("tagline").textContent = video.tagline
+    for (const { image } of video.shots) {
+      if (images[image]) continue
+      images[image] = new Image()
+      images[image].src = `${image}.png`
+      $("phone").append(images[image])
+    }
+    await Promise.all([...document.images].map((img) => img.decode()))
+    await document.fonts.ready
+  }
+
+  const place = (shot, opacity, layer) => {
+    Object.assign(images[shot.image].style, { opacity, zIndex: layer, top: `${-(shot.scroll ?? 0) * SCALE}px` })
+  }
+
+  window.show = (at) => {
+    const index = current(video.shots, at), shot = video.shots[index], before = video.shots[Math.max(0, index - 1)]
+    const since = at - shot.at
+    const top = before.top + (shot.top - before.top) * ease(since / MOVE)
+    $("phone").style.top = `${top}px`
+    Object.values(images).forEach((img) => { img.style.opacity = 0 })
+    if (index) place(before, 1, 0)
+    place(shot, index ? ease(since / FADE) : 1, 1)
+
+    const line = current(video.captions, at), caption = video.captions[line]
+    $("caption").textContent = caption.text
+    $("caption").style.opacity = line ? ease((at - caption.at) / FADE) : 1
+    $("caption").style.top = `${top > 440 ? 190 : 160}px`
+
+    const tap = (video.taps ?? []).find((t) => at >= t.at - .45 && at <= t.at + .3)
+    $("dot").style.display = tap ? "" : "none"
+    if (tap) {
+      const q = at - tap.at, on = video.shots[current(video.shots, tap.at)]
+      $("dot").style.left = `${180 + tap.x * SCALE}px`
+      $("dot").style.top = `${on.top + 12 + (tap.y - (on.scroll ?? 0)) * SCALE}px`
+      $("dot").style.opacity = q < 0 ? ease((q + .45) / .25) : 1 - ease(q / .3)
+      $("dot").style.transform = `scale(${q < 0 ? 1.25 - .45 * ease((q + .25) / .25) : .8 + q * 1.5})`
+    }
+
+    const ending = ease((at - video.end) / .35)
+    $("end").style.opacity = ending
+    $("end").style.display = ending ? "" : "none"
+  }
+</script>

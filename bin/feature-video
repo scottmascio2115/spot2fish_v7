@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Makes a narrated, captioned feature video for the Spot2Fish LinkedIn page
+# (.claude/skills/feature-video). Writes files only: nothing here posts.
+#
+#   bin/feature-video setup             Kokoro voice and its model, once per container (about 350 MB in /tmp)
+#   bin/feature-video voice DIR         one wav per line in DIR/video.json, and how long each one is
+#   bin/feature-video check DIR         does the timeline hold together, and is the made-up data fit to show
+#   bin/feature-video still DIR 1,5,9   test pictures of those seconds: DIR/still-*.png
+#   bin/feature-video build DIR         check, render every frame, mix: DIR/video.mp4
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")/../script/feature_video" && pwd)"
+tools="${VIDEO_TOOLS_DIR:-/tmp/feature-video-tools}"
+usage() { sed -n '5,9s/^# *//p' "$0" >&2; exit 64; }
+
+# Pinned, so that the voice is the one Scott picked and the files are the ones
+# that were tried.
+models=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+sums="7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5  kokoro-v1.0.onnx
+bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin"
+
+command="${1:-}"
+[[ -n "$command" ]] || usage
+if [[ "$command" != setup ]]; then
+  [[ $# -ge 2 && -f "$2/video.json" ]] || { echo "bin/feature-video: no video.json in '${2:-}'" >&2; usage; }
+  dir="$(cd "$2" && pwd)"
+fi
+
+case "$command" in
+  setup)
+    mkdir -p "$tools"
+    cd "$tools"
+    [[ -x venv/bin/python ]] || python3 -m venv venv
+    venv/bin/pip install -q kokoro-onnx==0.7.0 soundfile==0.14.0
+    for file in kokoro-v1.0.onnx voices-v1.0.bin; do
+      grep " $file\$" <<<"$sums" | sha256sum -c --status 2>/dev/null || curl -sSfL --retry 3 -o "$file" "$models/$file"
+    done
+    sha256sum -c <<<"$sums"
+    ;;
+  voice)
+    [[ -x "$tools/venv/bin/python" ]] || { echo "bin/feature-video: run 'bin/feature-video setup' first" >&2; exit 1; }
+    "$tools/venv/bin/python" "$here/voice.py" "$dir" "$tools"
+    ;;
+  check | build) node "$here/$command.mjs" "$dir" ;;
+  still)
+    [[ $# -eq 3 ]] || usage
+    node "$here/build.mjs" "$dir" "$3"
+    ;;
+  *) usage ;;
+esac
